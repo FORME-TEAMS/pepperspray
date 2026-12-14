@@ -106,6 +106,14 @@ npm ci
 
 If the installed npm version cannot consume the old lockfile, stop and record the error before regenerating or upgrading the lockfile.
 
+After the main server is running, open a second Windows PowerShell window from the repository root and start the proxy:
+
+```powershell
+.\recovery\scripts\Start-PeppersprayProxy.ps1
+```
+
+The launcher checks Node.js and the required installed modules, keeps the repository's existing process environment overrides, and defaults to loopback-only binding.
+
 Proxy defaults are loopback-only. For a controlled LAN test, set these environment variables deliberately in the Windows process environment:
 - `PEPPERSPRAY_SERVER_ADDRESS` — address of the legacy chat TCP listener (default `127.0.0.1`);
 - `PEPPERSPRAY_CHAT_PORT` — chat TCP port (default `8081`);
