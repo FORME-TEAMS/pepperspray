@@ -1,4 +1,5 @@
 using System;
+using System.Threading;
 using MySqlConnector;
 
 namespace pepperspray.SharedServices
@@ -15,6 +16,7 @@ namespace pepperspray.SharedServices
         }
 
         private string connectionString = string.Empty;
+        private readonly ReaderWriterLockSlim operationLock = new ReaderWriterLockSlim(LockRecursionPolicy.NoRecursion);
 
         public Database()
         {
@@ -65,12 +67,20 @@ namespace pepperspray.SharedServices
                 throw new ArgumentNullException(nameof(action));
             }
 
-            var connectionString = this.GetConnectionString();
-            using (var connection = new MariaDbDatabaseConnection(connectionString))
+            this.operationLock.EnterReadLock();
+            try
             {
-                // Adapter query methods materialize their result sets before returning,
-                // so no reader or lazy enumerable outlives this connection scope.
-                return action(connection);
+                var connectionString = this.GetConnectionString();
+                using (var connection = new MariaDbDatabaseConnection(connectionString))
+                {
+                    // Adapter query methods materialize their result sets before returning,
+                    // so no reader or lazy enumerable outlives this connection scope.
+                    return action(connection);
+                }
+            }
+            finally
+            {
+                this.operationLock.ExitReadLock();
             }
         }
 
@@ -81,10 +91,18 @@ namespace pepperspray.SharedServices
                 throw new ArgumentNullException(nameof(action));
             }
 
-            var connectionString = this.GetConnectionString();
-            using (var connection = new MariaDbDatabaseConnection(connectionString))
+            this.operationLock.EnterWriteLock();
+            try
             {
-                action(connection);
+                var connectionString = this.GetConnectionString();
+                using (var connection = new MariaDbDatabaseConnection(connectionString))
+                {
+                    action(connection);
+                }
+            }
+            finally
+            {
+                this.operationLock.ExitWriteLock();
             }
         }
 
