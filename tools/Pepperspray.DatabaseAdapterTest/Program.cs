@@ -140,12 +140,18 @@ static void RunAllAdapterChecks(MariaDbDatabaseConnection db)
     Check(db.UserFind(user.Username).Id == user.Id, "UserFind(username)");
     Check(db.UserFind(user.Id).Token == user.Token, "UserFind(id)");
     Check(db.UserFindByToken(user.Token).Id == user.Id, "UserFindByToken");
-    Check(db.UserFind(user.Id).LastSeenAt.Ticks == baseTicks.Ticks, "User DateTime tick read");
+    var loadedUser = db.UserFind(user.Id);
+    Check(loadedUser.LastSeenAt.Ticks == baseTicks.Ticks, "User LastSeenAt BIGINT tick read");
+    Check(loadedUser.CreatedAt.Ticks == user.CreatedAt.Ticks, "User CreatedAt BIGINT tick read");
+    Check(loadedUser.LastSeenAt.Kind == DateTimeKind.Unspecified, "User DateTime Kind compatibility");
     user.Currency = 99;
     user.LastSeenAt = baseTicks.AddSeconds(3);
+    user.CreatedAt = baseTicks.AddMinutes(2);
     db.UserUpdate(user);
-    Check(db.UserFind(user.Id).Currency == 99, "UserUpdate");
-    Check(db.UserFind(user.Id).LastSeenAt.Ticks == user.LastSeenAt.Ticks, "User DateTime tick update");
+    var updatedUser = db.UserFind(user.Id);
+    Check(updatedUser.Currency == 99, "UserUpdate");
+    Check(updatedUser.LastSeenAt.Ticks == user.LastSeenAt.Ticks, "User LastSeenAt BIGINT tick update");
+    Check(updatedUser.CreatedAt.Ticks == user.CreatedAt.Ticks, "User CreatedAt BIGINT tick update");
     
     // Character CRUD, case-insensitive and exact lookup, and per-user enumeration.
     var character = new Character
