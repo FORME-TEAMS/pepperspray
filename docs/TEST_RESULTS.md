@@ -232,3 +232,15 @@ Record every build, startup, protocol, database and feature test here. Do not ma
 - **Limitations:** does not yet prove that the main Pepperspray server project builds, that its existing Database service uses MariaDB, or that all seven legacy CRUD method groups work against the new provider.
 - **Follow-up:** preserve the existing `DatabaseConnection` method contract and convert the main server project to SDK-style `net8.0` before switching the runtime database implementation.
 - **Security:** MySqlConnector dependency in the smoke-test project is 2.6.2; password was entered interactively and was not included in the repository or pasted output.
+
+
+### 2026-12-14 — Initial MariaDB adapter and isolated CRUD harness added
+
+- **Branch:** `recovery/direct-net8-mariadb`
+- **Files:** `pepperspray/SharedServices/Database.MariaDb.cs`, `tools/Pepperspray.DatabaseAdapterTest/`
+- **Implementation:** added a MariaDB/Dapper implementation for the original database operations across Character, User, PhotoSlot, FriendLiaison, Gift, OfflineMessage and BlacklistRecord. Existing operation names and not-found semantics are retained; query results are materialized before returning to avoid deferred enumeration on pooled connections.
+- **Date compatibility:** a Dapper type handler maps legacy DateTime values to/from BIGINT .NET ticks and recreates DateTime with Unspecified kind, matching the original tick-only SQLite representation.
+- **Safety of test harness:** it creates seven connection-local TEMPORARY TABLEs with the same names as the production tables. Those temporary tables shadow permanent tables only on the test connection; adapter CRUD assertions therefore do not alter permanent application rows.
+- **Coverage authored:** insert/update/delete/find/list/count operations and blacklist/friend query semantics across the seven model groups.
+- **Result:** implementation and test harness committed; compilation and execution NOT YET RUN. Do not treat adapter as integrated or verified.
+- **Next:** owner runs `dotnet run --project .\tools\Pepperspray.DatabaseAdapterTest\Pepperspray.DatabaseAdapterTest.csproj`; fix any compiler/runtime issues; then convert the main server project and wire the tested adapter.
