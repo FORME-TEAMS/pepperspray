@@ -63,6 +63,7 @@ jobs:
           $loginServer = Get-Content -LiteralPath ".\pepperspray\LoginServer\LoginServerListener.cs" -Raw
           $clientModel = Get-Content -LiteralPath ".\pepperspray\SharedServices\Models\Client.cs" -Raw
           $loginService = Get-Content -LiteralPath ".\pepperspray\SharedServices\LoginService.cs" -Raw
+          $protocolMessage = Get-Content -LiteralPath ".\pepperspray\ChatServer\Protocol\Message.cs" -Raw
 
           if ($loginServer -match 'Log\.(?:Verbose|Debug|Information|Warning)\([^\r\n]*(?:SerializeObject\(ev\)|\{token\})') {
             throw "LoginServerListener contains a raw request or session-token log."
