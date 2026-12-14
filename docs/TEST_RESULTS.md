@@ -244,3 +244,18 @@ Record every build, startup, protocol, database and feature test here. Do not ma
 - **Coverage authored:** insert/update/delete/find/list/count operations and blacklist/friend query semantics across the seven model groups.
 - **Result:** implementation and test harness committed; compilation and execution NOT YET RUN. Do not treat adapter as integrated or verified.
 - **Next:** owner runs `dotnet run --project .\tools\Pepperspray.DatabaseAdapterTest\Pepperspray.DatabaseAdapterTest.csproj`; fix any compiler/runtime issues; then convert the main server project and wire the tested adapter.
+
+
+### 2026-12-14 — MariaDB adapter test reached DateTime tick mismatch
+
+- **Branch:** `recovery/direct-net8-mariadb`
+- **Machine:** Owner Windows PowerShell; .NET 8 SDK 8.0.428; XAMPP MariaDB 10.11.16
+- **Component:** `tools/Pepperspray.DatabaseAdapterTest` and `pepperspray/SharedServices/Database.MariaDb.cs`
+- **Test type:** integration
+- **Actual output:** compilation completed with CS8618 nullable-reference warnings in test POCOs; MariaDB password prompt succeeded; UserInsert, UserFind(username), UserFind(id), UserFindByToken passed; assertion `User DateTime tick read` failed.
+- **Result:** FAIL at exact LastSeenAt tick comparison; database connectivity and preceding User operations passed. No evidence that later CRUD assertions ran.
+- **Root cause status:** implicit global Dapper DateTime type-handler conversion was not reliable in this integration path. Exact stored/raw value was not yet separately printed, so the precise low-level behavior remains unconfirmed.
+- **Correction committed:** removed the implicit global DateTime handler. User/Character/Gift writes now pass explicit `.Ticks` BIGINT parameters; reads project BIGINT columns into `long` DTO properties and explicitly construct `DateTime(ticks, DateTimeKind.Unspecified)`. Extended assertions cover User LastSeenAt and CreatedAt read/update and Kind compatibility. CS8618 warnings in adapter/test POCO strings were suppressed with null-forgiving initializers without changing runtime data.
+- **Commit:** adapter/test changes are on `recovery/direct-net8-mariadb`; see latest branch files.
+- **Result after correction:** NOT RUN — awaiting owner rerun.
+- **Follow-up:** pull latest branch and rerun `dotnet run --project .\tools\Pepperspray.DatabaseAdapterTest\Pepperspray.DatabaseAdapterTest.csproj`.
