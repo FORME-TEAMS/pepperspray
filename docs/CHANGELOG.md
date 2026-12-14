@@ -5,17 +5,25 @@ All notable changes to the recovery documentation and Remastered work are record
 ## 2026-12-14
 
 ### Added
-- Repository landing page and recovery roadmap v1.0.
+- Repository landing page and recovery roadmap v1.1.
 - Initial project status and verified repository baseline.
-- Initial static audit of the legacy solution, dependencies, configuration paths, compatibility risks and security findings.
-- Windows build preparation guide.
-- Read-only PowerShell preflight script for Windows.
-- Initial architecture/recovery decisions.
-- Test-results log template.
+- Static audit of the legacy solution, dependencies, configuration paths, compatibility risks and security findings.
+- Windows-only build and first-startup guide.
+- Read-only PowerShell preflight script.
+- Loopback-only sample runtime configuration.
+- PowerShell runtime-data initializer that generates a per-install token salt and preserves existing configuration.
+- PowerShell foreground launcher for the built server.
+- Architecture/recovery decisions and test-results log template.
+
+### Changed
+- Windows is now explicitly the only supported server build/runtime/deployment platform.
+- Socket.IO proxy listener addresses and ports can be configured through Windows environment variables and default to loopback.
+- Authentication and proxy log messages redact password hashes, session tokens and forwarded payload contents.
+- Git ignores generated runtime configuration, SQLite data and proxy log files.
 
 ### Notes
-- Documentation and preflight work branch: `recovery/phase-0-foundation`.
-- Draft documentation PR: [#1](https://github.com/FORME-TEAMS/pepperspray/pull/1).
+- All recovery work is on `recovery/phase-0-foundation`.
+- Draft review: [PR #1](https://github.com/FORME-TEAMS/pepperspray/pull/1).
 - Legacy `master` source has not been modified.
 - No Windows build or runtime validation has been performed yet.
 - GitHub Issues are disabled; the status document is the current task tracker.
