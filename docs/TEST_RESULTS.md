@@ -288,3 +288,19 @@ Record every build, startup, protocol, database and feature test here. Do not ma
 - The two wrapper probes and the updated harness have **not** yet been executed by the owner. No build or runtime success is claimed.
 - Integration constraint: the legacy old-style main csproj still compiles `SharedServices/Database.cs` (SQLite). The SDK-style .NET 8 conversion must exclude that file and include `Database.MariaDb.Service.cs` and `Database.MariaDb.cs`.
 - Next: owner runs the updated harness; then convert the main project and perform the first Windows restore/build.
+
+### 2026-12-14 — MariaDB service lifecycle + legacy CRUD integration PASS (46 assertions)
+
+- **Branch:** `recovery/direct-net8-mariadb`
+- **Machine:** Owner Windows PowerShell; .NET 8 SDK 8.0.428 available; XAMPP MariaDB 10.11.16 at `127.0.0.1:3306`; schema `pepperspray_dev`; account `LifeGold`
+- **Component:** `tools/Pepperspray.DatabaseAdapterTest`, `Database.MariaDb.Service.cs`, `Database.MariaDb.cs`
+- **Test type:** integration / service lifecycle / legacy CRUD compatibility
+- **Command:** `dotnet run --project .\tools\Pepperspray.DatabaseAdapterTest\Pepperspray.DatabaseAdapterTest.csproj`
+- **Credential handling:** owner supplied `PEPPERSPRAY_DB_PASSWORD` through a hidden PowerShell `Read-Host -AsSecureString` flow; no password was included in the transcript or source.
+- **Service lifecycle probes (3):** `Database.Read`, materialized `IEnumerable` after connection disposal, and `Database.Write` — all PASS.
+- **Legacy CRUD assertions (43):** User, Character, PhotoSlot, FriendLiaison, Gift, OfflineMessage and BlacklistRecord — all PASS, including BIGINT DateTime tick read/update and DateTime Kind compatibility.
+- **Actual result:** 46 individual PASS lines and final `RESULT: PASS` summary.
+- **Data safety:** service probes are read-only; CRUD assertions use seven connection-local MariaDB TEMPORARY TABLEs which shadow permanent tables only on the test connection.
+- **Result:** PASS for the MariaDB adapter and `Database` service boundary test.
+- **Limitations:** the main server project has not yet been restored or built; this does not prove process startup, DI runtime behaviour, login, room/chat compatibility or client connection.
+- **Follow-up:** restore/build the new side-by-side SDK-style project `pepperspray/pepperspray.net8.csproj` on Windows.
