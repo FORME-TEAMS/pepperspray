@@ -13,6 +13,7 @@ All notable changes to the recovery documentation and Remastered work are record
 - Loopback-only sample runtime configuration.
 - PowerShell runtime-data initializer that generates a per-install token salt and preserves existing configuration.
 - PowerShell foreground launchers for the main server and Socket.IO proxy.
+- Windows GitHub Actions workflow for PowerShell syntax, local config generation and Node syntax checks.
 - Architecture/recovery decisions and test-results log template.
 
 ### Changed
