@@ -498,3 +498,13 @@ Record every build, startup, protocol, database and feature test here. Do not ma
 - **Interpretation:** this is an ambiguity in the diagnostic harness's reflection lookup for legacy serializer methods, not evidence that the assembly binding itself failed. The harness deliberately refused to patch metadata because the exception was not FileNotFoundException/FileLoadException. No production binary was modified.
 - **Correction committed:** reflection lookup now enumerates exact-signature candidates, reports available methods if none exist, and deterministically selects a non-generic candidate (then metadata-token order) if duplicate-looking overloads exist. Nullable warning in exception unwrapping also corrected.
 - **Result:** harness correction committed; owner rerun and Windows CI result pending. Assembly identity issue remains unresolved.
+
+---
+
+### 2026-12-14 — Legacy serialization round-trip PASS in explicit resolver context
+
+- **Owner command:** `dotnet run --project .\\tools\\Pepperspray.LegacyAssemblyTest\\Pepperspray.LegacyAssemblyTest.csproj`.
+- **Actual result:** original, unmodified `UnityEngine.dll` and `ThreeDXChat.Networking.dll` loaded in the harness's custom collectible `LegacyAssemblyLoadContext`; legacy `NodeServerEvent` serialized and deserialized successfully; event name and payload survived the round-trip.
+- **Important interpretation:** this harness load context explicitly resolves dependency names to files in the test directory and does not enforce the requested assembly version as the default application resolver would. Therefore this PASS proves the legacy serializer works when UnityEngine is successfully supplied; it does **not** prove that the main server's default .NET 8 assembly resolver can satisfy the Networking reference (1.0.0.0) with the UnityEngine binary (0.0.0.0).
+- **No metadata patch was applied.** The previous claim "no assembly-reference compatibility patch is required" is too broad and is withdrawn. No production files were changed by the test.
+- **Next gate:** add a separate-process test of the default .NET 8 AssemblyLoadContext using the same two DLLs, then reproduce the exact `Parser.SerializeMessage(new Message(...))` path. Compare default-context and explicit-resolver outcomes before deciding whether a custom resolver or a packaging/reference correction is appropriate.
