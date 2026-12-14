@@ -5,6 +5,7 @@ on:
   push:
     branches:
       - recovery/direct-net8-mariadb
+      - feature/chat-runtime-reliability
     paths:
       - "pepperspray/**"
       - "tools/Pepperspray.DatabaseAdapterTest/**"
