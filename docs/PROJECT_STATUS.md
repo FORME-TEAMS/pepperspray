@@ -47,6 +47,7 @@
 | .NET 8 SDK-style project conversion | Not started | Next implementation task |
 | Main server build on .NET 8 | Not run | No build claim |
 | .NET 8 MariaDB smoke test | PASS (owner-run) | Owner output confirms MySqlConnector connected to MariaDB 10.11.16 at 127.0.0.1:3306 using `LifeGold`; all seven tables found; Dapper INSERT/SELECT and BIGINT .NET-tick round-trip passed. This is an isolated smoke test, not yet main-server integration |
+| Legacy MariaDB CRUD adapter | Initial implementation drafted; awaiting owner integration test | `pepperspray/SharedServices/Database.MariaDb.cs` implements all 7 legacy entity groups and existing `DatabaseConnection` operation names. Separate test harness uses connection-local temporary tables so permanent application rows are not changed. Not yet compiled or run on owner's Windows machine |
 | Server startup / client compatibility | Not run | No runtime claim |
 | Security review | In progress | Targeted log redactions exist; weak legacy password/token design and protocol risks remain |
 
@@ -102,7 +103,9 @@ Source: owner-provided `dotnet --info`, `dotnet --list-sdks` and `dotnet --list-
 - [x] Changed the smoke test to request its password through hidden console input, removing the fragile PowerShell SecureString-to-environment conversion.
 - [x] Upgraded the smoke-test MySqlConnector dependency from 2.4.0 to 2.6.2 to move beyond the affected versions for GHSA-473q-m89c-ghf8.
 - [x] Owner reran the .NET 8 MariaDB smoke test successfully: connection, seven-table discovery, Dapper INSERT/SELECT, and BIGINT .NET-tick round-trip all passed.
-- [ ] Replace the legacy SQLite `Database` / `DatabaseConnection` implementation with the MariaDB adapter while preserving every existing method contract.
+- [x] Added an initial MariaDB implementation of the legacy database operation surface in `Database.MariaDb.cs`.
+- [x] Added an isolated adapter integration harness that shadows all seven real table names with connection-local TEMPORARY TABLEs; it is ready for owner execution.
+- [ ] Compile and run the adapter harness on Windows; resolve any build/runtime issues before wiring it into the main DI service.
 
 ## Current blockers / risks
 
@@ -132,7 +135,8 @@ Next tasks:
 7. Build on Windows and log the first compiler errors; do not suppress unexplained errors.
 8. [x] Run `tools/Pepperspray.DatabaseSmokeTest`: owner confirmed .NET 8 connection, seven tables, Dapper INSERT/SELECT and BIGINT tick round-trip.
 9. Inventory all legacy `DatabaseConnection` methods and preserve their signatures/query semantics in a MariaDB adapter.
-10. Convert the main server project to SDK-style `net8.0`, add the tested provider dependencies and replace SQLite behind the existing `Database` service boundary.
+10. Compile and run `tools/Pepperspray.DatabaseAdapterTest` to validate all legacy CRUD method groups against MariaDB temporary tables.
+11. Convert the main server project to SDK-style `net8.0`, add the tested provider dependencies and wire the adapter into the existing `Database` DI service.
 
 ## Update protocol
 
