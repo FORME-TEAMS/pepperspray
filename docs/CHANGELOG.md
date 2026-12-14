@@ -22,10 +22,13 @@ All notable changes to the recovery documentation and Remastered work are record
 - Authentication and proxy log messages redact password hashes, session tokens and forwarded payload contents.
 - Git ignores generated runtime configuration, SQLite data and proxy log files.
 
+### Validation and progress
+- Windows recovery CI validations passed on `windows-latest` (PowerShell syntax, sample config generation/validation, Node syntax, targeted secret-log regression, initializer idempotence and runtime-data Git-ignore checks).
+- Owner ran Windows 11 preflight successfully and initialized local runtime data; NuGet restore and compilation are blocked pending MSBuild/NuGet toolchain setup.
+- The main .NET Framework server build and full runtime/client validation have not yet been performed.
+
 ### Notes
 - All recovery work is on `recovery/phase-0-foundation`.
 - Draft review: [PR #1](https://github.com/FORME-TEAMS/pepperspray/pull/1).
 - Legacy `master` source has not been modified.
-- Windows recovery CI validations passed on `windows-latest` (PowerShell syntax, sample config generation/validation, Node syntax, targeted secret-log regression, initializer idempotence and runtime-data Git-ignore checks).
-- The main .NET Framework server build and full runtime/client validation have not yet been performed.
 - GitHub Issues are disabled; the status document is the current task tracker.
