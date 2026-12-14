@@ -40,7 +40,6 @@ Record every build, startup, protocol, and feature test here. Do not mark a test
 
 No build or runtime test has passed yet.
 
-
 ### 2026-12-14 — Windows recovery CI validation
 
 - **Branch/commit:** `recovery/phase-0-foundation` / `3bf7502b1fb0e134288b4822d31a9481aed59c0c`
@@ -59,7 +58,6 @@ No build or runtime test has passed yet.
 - **Logs/artifacts:** [GitHub Actions run #7](https://github.com/FORME-TEAMS/pepperspray/actions/runs/49284514519)
 - **Limitations:** this workflow does not restore NuGet/npm dependencies, compile the legacy .NET Framework server, create the SQLite database file, start the services, or test a client connection.
 
-
 ### 2026-12-14 — Windows CI security-log regression checks
 
 - **Branch/commit:** `recovery/phase-0-foundation` / `2ef8ee411c4076174b09d1b3a05a3c8481b5272b`
@@ -76,7 +74,6 @@ No build or runtime test has passed yet.
 - **Result:** PASS
 - **Logs/artifacts:** [GitHub Actions run #15](https://github.com/FORME-TEAMS/pepperspray/actions/runs/49285130712)
 - **Limitations:** static pattern checks are not a full security audit and do not replace runtime log review or authentication redesign.
-
 
 ### 2026-12-14 — Windows CI idempotence and Git-ignore checks
 
@@ -95,3 +92,21 @@ No build or runtime test has passed yet.
 - **Result:** PASS
 - **Logs/artifacts:** [GitHub Actions run #22](https://github.com/FORME-TEAMS/pepperspray/actions/runs/49285535678)
 - **Limitations:** no legacy .NET build or server process was started.
+
+### 2026-12-14 — Owner Windows 11 preflight and runtime-data initialization
+
+- **Branch/commit:** Not captured in the supplied console output; verify the checkout before the build.
+- **Machine:** Owner-provided Windows 11 PowerShell session, repository directory `C:\3DX`.
+- **Toolchain:** Windows PowerShell; MSBuild and NuGet CLI were not discoverable in this session.
+- **Component:** recovery preflight and local runtime-data initializer.
+- **Test type:** environment preflight / configuration initialization.
+- **Steps:**
+  1. Set process-scoped PowerShell execution policy to Bypass.
+  2. Run `Invoke-Preflight.ps1`.
+  3. Run `Initialize-PeppersprayData.ps1`.
+- **Expected result:** preflight enumerates project files and installed tools; initializer creates a local XML config with a generated token salt and creates the SQLite parent directory.
+- **Actual result:** both scripts executed. Preflight detected Windows and all listed recovery/project files, but reported 40 missing/error findings, including unresolved assembly references and missing MSBuild/NuGet commands. Initializer created `C:\3DX\peppersprayData\configuration.xml` and `C:\3DX\peppersprayData\database\`; it confirmed loopback listener defaults and placeholder SMTP credentials.
+- **Result:** PASS for script execution and runtime-data initialization; BLOCKED for dependency restore and compilation.
+- **Logs/artifacts:** user-provided console output in the ChatGPT conversation. Do not share the generated configuration file because it contains a private token salt.
+- **Follow-up:** activate Visual Studio 2022 MSBuild in Developer PowerShell, install/locate NuGet CLI, restore packages, rerun preflight, then isolate remaining external DLL references. Do not fetch arbitrary DLLs.
+
