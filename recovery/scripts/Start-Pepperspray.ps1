@@ -16,7 +16,7 @@ if (-not (Test-Path -LiteralPath $ConfigPath -PathType Leaf)) {
 }
 
 if (-not (Test-Path -LiteralPath $ServerDll -PathType Leaf)) {
-    throw " .NET 8 server assembly not found: $ServerDll. Build pepperspray\pepperspray.net8.csproj first."
+    throw ".NET 8 server assembly not found: $ServerDll. Build pepperspray\pepperspray.net8.csproj first."
 }
 
 $requiredDatabaseVariables = @(
