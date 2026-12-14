@@ -155,7 +155,7 @@ namespace pepperspray.RestAPIServer.Storage
 
       if (newWidth <= 0 || newHeight <= 0 || imgPhoto.Width <= 0 || imgPhoto.Height <= 0)
       {
-        throw new ArgumentOutOfRangeException("Image dimensions must be positive.");
+        throw new ArgumentException("Image dimensions must be positive.");
       }
 
       var scale = Math.Min((double)newWidth / imgPhoto.Width, (double)newHeight / imgPhoto.Height);
