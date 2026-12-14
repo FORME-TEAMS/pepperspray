@@ -528,3 +528,13 @@ Record every build, startup, protocol, database and feature test here. Do not ma
 - **Correction:** removed only the unused `using pepperspray.CIO;` directive from production `Parser.cs`. No runtime behavior, protocol data, or message serialization code changed.
 - **Commit:** `6b66281b74ec7d2ace7d993927fca70fa2b6fd45`.
 - **Status:** awaiting owner rerun and Windows CI.
+
+---
+
+### 2026-12-14 — Default resolver failure reproduced; fallback probe added
+
+- **Owner result:** production-linked `Parser.SerializeMessage` fails in the default .NET 8 context with `FileNotFoundException: UnityEngine, Version=1.0.0.0`; the original custom-ALC `NodeServerEvent` round-trip still passes.
+- **Conclusion:** the failure is specifically assembly resolution in the default context, not absence of the file and not a failure of the legacy serializer after the assembly has been loaded.
+- **Next experiment:** diagnostic harness now registers a narrowly scoped `AssemblyLoadContext.Default.Resolving` callback for the simple name `UnityEngine`, loading only the repository's `UnityEngine.dll` by absolute path, then invokes the production-linked Parser. This is diagnostic only; no server startup or production resolver behavior is changed.
+- **Warnings:** nullable warnings are from compiling legacy nullable-oblivious source in the standalone nullable-enabled test project; they do not represent runtime failures. They will be isolated from the test's own warning policy after the resolver experiment.
+- **Status:** awaiting owner rerun and Windows CI. No production binary or wire-protocol changes.
