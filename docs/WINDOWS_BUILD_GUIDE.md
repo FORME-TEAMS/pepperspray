@@ -122,9 +122,23 @@ Proxy defaults are loopback-only. For a controlled LAN test, set these environme
 
 Do not expose the proxy publicly during recovery.
 
-## 8. Launch the main server
+## 8. MariaDB environment for the .NET 8 branch
 
-After a successful build and after initializing runtime data, run from the repository root:
+The new MariaDB `Database` service reads its connection settings from the process environment; it does not put database credentials in `configuration.xml`. Set these variables in the same PowerShell session that will run the server or test harness:
+
+```powershell
+$env:PEPPERSPRAY_DB_HOST = "127.0.0.1"
+$env:PEPPERSPRAY_DB_PORT = "3306"
+$env:PEPPERSPRAY_DB_NAME = "pepperspray_dev"
+$env:PEPPERSPRAY_DB_USER = "LifeGold"
+$env:PEPPERSPRAY_DB_PASSWORD = Read-Host "MariaDB password"
+```
+
+For a persistent Windows host, use a protected secret store or service-level environment configuration rather than a plaintext script. Do not commit credentials. The current old-style main project still uses the SQLite `Database.cs`; MariaDB becomes the active runtime service only after the SDK-style .NET 8 project conversion excludes that legacy file and includes the MariaDB service/adapter. Do not launch the current main project expecting MariaDB until that conversion and build are complete.
+
+## 9. Launch the main server
+
+After a successful .NET 8 build and after initializing runtime data, run from the repository root:
 
 ```powershell
 .\recovery\scripts\Start-Pepperspray.ps1 -Configuration Debug
@@ -132,7 +146,7 @@ After a successful build and after initializing runtime data, run from the repos
 
 The launcher keeps the repository root as the process working directory because the legacy code resolves its configuration and SQLite paths relative to that directory. It runs in the foreground; press Ctrl+C to stop it. A Windows Service / automatic-start deployment will be designed only after the console startup and shutdown behaviour have been verified.
 
-## 9. Plugin build
+## 10. Plugin build
 
 The plugin references game-specific DLLs through absolute paths on the original author's machine. Do not attempt to build it until:
 - the exact required client version is known;
@@ -142,7 +156,7 @@ The plugin references game-specific DLLs through absolute paths on the original 
 
 Do not put proprietary client DLLs in this repository unless redistribution rights are confirmed.
 
-## 10. Safe test rules
+## 11. Safe test rules
 
 - Use disposable local test accounts only.
 - Use a fresh test database, not production data.
@@ -152,7 +166,7 @@ Do not put proprietary client DLLs in this repository unless redistribution righ
 - Do not paste passwords, API keys, mail credentials, session tokens or full unredacted logs into issues or chat.
 - Stop the service if it logs credential material; redact logs before sharing.
 
-## 11. What to send back after the first build attempt
+## 12. What to send back after the first build attempt
 
 Provide:
 1. Windows version (Settings → System → About).
