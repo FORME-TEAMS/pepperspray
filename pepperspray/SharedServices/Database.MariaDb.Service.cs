@@ -1,6 +1,7 @@
 using System;
 using System.Threading;
 using MySqlConnector;
+using Serilog;
 
 namespace pepperspray.SharedServices
 {
@@ -97,7 +98,25 @@ namespace pepperspray.SharedServices
                 var connectionString = this.GetConnectionString();
                 using (var connection = new MariaDbDatabaseConnection(connectionString))
                 {
-                    action(connection);
+                    connection.BeginTransaction();
+                    try
+                    {
+                        action(connection);
+                        connection.CommitTransaction();
+                    }
+                    catch (Exception exception)
+                    {
+                        try
+                        {
+                            connection.RollbackTransaction();
+                        }
+                        catch (Exception rollbackException)
+                        {
+                            Log.Error(rollbackException, "MariaDB rollback failed after a database write error.");
+                        }
+
+                        throw;
+                    }
                 }
             }
             finally
