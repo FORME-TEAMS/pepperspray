@@ -57,6 +57,27 @@ jobs:
             Write-Host "PowerShell syntax OK: $($script.Name)"
           }
 
+      - name: Check authentication logs for secret leakage
+        shell: pwsh
+        run: |
+          $loginServer = Get-Content -LiteralPath ".\pepperspray\LoginServer\LoginServerListener.cs" -Raw
+          $clientModel = Get-Content -LiteralPath ".\pepperspray\SharedServices\Models\Client.cs" -Raw
+          $loginService = Get-Content -LiteralPath ".\pepperspray\SharedServices\LoginService.cs" -Raw
+
+          if ($loginServer -match 'Log\.(?:Verbose|Debug|Information|Warning)\([^\r\n]*(?:SerializeObject\(ev\)|\{token\})') {
+            throw "LoginServerListener contains a raw request or session-token log."
+          }
+
+          if ($clientModel -match 'Log\.Verbose\([^\r\n]*\{json\}') {
+            throw "Login client model logs raw outbound response JSON."
+          }
+
+          if ($loginService -match '(?m)^\s*Log\.(?:Information|Debug|Verbose)\([^\r\n]*(?:passwordHash|newPasswordHash|\{token\})') {
+            throw "LoginService contains a password-hash or session-token log."
+          }
+
+          Write-Host "Authentication log secret checks passed."
+
       - name: Restore .NET 8 server project
         shell: pwsh
         run: dotnet restore .\pepperspray\pepperspray.net8.csproj
