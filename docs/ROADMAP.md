@@ -1,7 +1,7 @@
 # Pepperspray Remastered — Roadmap
 
 **Roadmap version:** 2.0  
-**Status:** Architecture approved; Windows .NET 8 toolchain and local MariaDB verified; connectivity smoke test PASS; MariaDB adapter PASS (43 CRUD assertions) and Database service lifecycle PASS (3 additional assertions), total 46; side-by-side SDK-style `net8.0` x64 project and Windows build workflow added; restore/build and server startup remain unverified  
+**Status:** Architecture approved; Windows .NET 8 toolchain and local MariaDB verified; adapter/service tests PASS (46 owner assertions); side-by-side `net8.0-windows` x64 server project and adapter harness both build on Windows CI; main server runtime/startup and latest 47th concurrency assertion await owner-local validation  
 **Legacy baseline:** `master` at `e6afef4a49666d6c45630d3844a96dbb2328d414`  
 **Active development branch:** `recovery/direct-net8-mariadb`  
 **Server OS:** Windows only  
@@ -113,12 +113,13 @@ A task is complete only when:
 2. Record remaining local tool versions (Windows edition/build, Build Tools/MSBuild, NuGet, Node/npm).
 3. Audit all source references to `Spike.Runtime`, `ThreeDXChat.Networking` and `UnityEngine`; identify which are truly required.
 4. Create a dependency map for the main server project, including package framework assets and legacy APIs.
-5. [x] Add `pepperspray/pepperspray.net8.csproj`, an SDK-style `net8.0` x64 project alongside the legacy project; exclude the SQLite-backed `SharedServices/Database.cs` while retaining SQLite model attributes/source for baseline compatibility.
-6. Run NuGet restore and the first Windows build for the new project; record each compiler error and resolve only evidence-backed issues.
+5. [x] Add `pepperspray/pepperspray.net8.csproj`, an SDK-style `net8.0-windows` x64 project alongside the legacy project; preserve the explicit source inventory and exclude the SQLite-backed `SharedServices/Database.cs`.
+6. [x] Windows CI restore/build passed: main server 42 warnings / 0 errors; adapter harness 0 warnings / 0 errors. Owner-local build confirmation remains.
 7. [x] Implement and validate MariaDB persistence operations behind the legacy method contract in an isolated adapter harness; owner confirmed 43 passing assertions across seven temporary tables.
 8. [x] Inspect the legacy `Database` wrapper. Confirmed it owns SQLite-specific pooled connections, reader/writer locking and `Read(Func<DatabaseConnection,...>)` / `Write(Action<DatabaseConnection>)`; the standalone MariaDB adapter is not a drop-in replacement.
 9. [x] Add a separate MariaDB-backed `Database` wrapper preserving the legacy `Read`/`Write` callback shape; each callback gets a scoped adapter connection disposed back to MySqlConnector pooling.
 10. [x] Owner ran the expanded harness: 46 PASS (3 service lifecycle probes + 43 CRUD assertions).
-11. [x] Add side-by-side SDK-style `net8.0` x64 project, root SDK pin, and Windows restore/build workflow. Run the workflow and local restore/build; resolve verified compiler/package errors before changing the solution entry point.
+11. [x] Add side-by-side SDK-style `net8.0-windows` x64 project, root SDK pin, and Windows CI workflow. CI restore/build passes; local owner build remains pending.
+12. Added a fourth assertion for legacy exclusive-write serialization; run updated 47-assertion harness on owner's MariaDB before moving to server startup.
 
 Do not claim a successful build, MariaDB connection, or server startup until the corresponding test has actually passed.
