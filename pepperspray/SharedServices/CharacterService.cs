@@ -250,20 +250,23 @@ namespace pepperspray.SharedServices
       Log.Debug("Client {token} removing character {id} spouse", token, id);
 
       var character = this.FindAndAuthorize(token, id);
-      Character spouse = null;
+      uint previousSpouseId = 0;
+      bool clearedSpouse = false;
 
       this.db.Write((c) =>
       {
         var storedCharacter = c.CharacterFindById(id);
         if (storedCharacter.SpouseId != 0)
         {
+          previousSpouseId = storedCharacter.SpouseId;
           try
           {
-            spouse = c.CharacterFindById(storedCharacter.SpouseId);
+            var spouse = c.CharacterFindById(previousSpouseId);
             if (spouse.SpouseId == storedCharacter.Id)
             {
               spouse.SpouseId = 0;
               c.CharacterUpdate(spouse);
+              clearedSpouse = true;
             }
             else
             {
@@ -281,9 +284,13 @@ namespace pepperspray.SharedServices
       });
 
       character.SpouseId = 0;
-      if (spouse != null && spouse.SpouseId == id)
+      if (clearedSpouse)
       {
-        spouse.SpouseId = 0;
+        try
+        {
+          this.Find(previousSpouseId).SpouseId = 0;
+        }
+        catch (NotFoundException) { }
       }
     }
 
