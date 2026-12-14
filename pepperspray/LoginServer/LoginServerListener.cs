@@ -71,7 +71,10 @@ namespace pepperspray.LoginServer
                 }
                 catch (NotFoundException) {}
 
-                this.loggedClients[token] = client;
+                lock (this)
+                {
+                  this.loggedClients[token] = client;
+                }
                 break;
 
               case "login request":
@@ -124,9 +127,17 @@ namespace pepperspray.LoginServer
           .Catch(e =>
           {
             Log.Warning("Caught exception during LoginServer: {exception}, terminating connection of {endpoint}/{token}", e, client.ConnectionEndpoint, client.Token);
-            if (client.Token != null && this.loggedClients.ContainsKey(client.Token))
+            if (client.Token != null)
             {
-              this.loggedClients.Remove(client.Token);
+              lock (this)
+              {
+                Client currentClient;
+                if (this.loggedClients.TryGetValue(client.Token, out currentClient)
+                  && Object.ReferenceEquals(currentClient, client))
+                {
+                  this.loggedClients.Remove(client.Token);
+                }
+              }
             }
           })
           .Then(() =>
@@ -235,16 +246,22 @@ namespace pepperspray.LoginServer
     internal IPromise<Nothing> Broadcast(params object[] data)
     {
       var promises = new List<IPromise<Nothing>>();
-      lock(this)
+      string[] tokens;
+
+      lock (this)
       {
-        foreach (var token in this.loggedClients.Keys)
+        // Snapshot the keys so a failed client can be removed while the
+        // broadcast is being dispatched without invalidating enumeration.
+        tokens = this.loggedClients.Keys.ToArray();
+      }
+
+      foreach (var token in tokens)
+      {
+        try
         {
-          try
-          {
-            this.Emit(token, data);
-          }
-          catch (NotFoundException) { }
+          promises.Add(this.Emit(token, data));
         }
+        catch (NotFoundException) { }
       }
 
       return Combined.Promise(promises);
