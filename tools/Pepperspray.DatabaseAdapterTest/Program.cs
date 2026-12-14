@@ -1,3 +1,4 @@
+using Dapper;
 using MySqlConnector;
 using pepperspray.SharedServices;
 
