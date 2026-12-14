@@ -48,6 +48,7 @@
 | Main server build on .NET 8 | Not run | No build claim |
 | .NET 8 MariaDB smoke test | PASS (owner-run) | Owner output confirms MySqlConnector connected to MariaDB 10.11.16 at 127.0.0.1:3306 using `LifeGold`; all seven tables found; Dapper INSERT/SELECT and BIGINT .NET-tick round-trip passed. This is an isolated smoke test, not yet main-server integration |
 | Legacy MariaDB CRUD adapter | PASS — owner-run 43 assertions | Owner reran the .NET 8 harness after the explicit BIGINT tick fix. All 43 assertions passed across User, Character, PhotoSlot, FriendLiaison, Gift, OfflineMessage and BlacklistRecord, including User/Character/Gift DateTime round-trips. Harness uses connection-local temporary tables; permanent application tables were not changed. `dotnet clean` reported 0 warnings and 0 errors. Main server is not yet wired to this adapter. |
+| Main Database service integration seam | Inspected; refactor required | Legacy `Database` owns SQLite-specific connection pooling, reader/writer locking and `Read(Func<DatabaseConnection,...>)` / `Write(Action<DatabaseConnection>)`. The new `MariaDbDatabaseConnection` is a separate adapter and is not a drop-in replacement. Next change must preserve the call-site contract while replacing SQLite lifecycle with MariaDB connection lifecycle; do not simply swap the connection field. |
 | Server startup / client compatibility | Not run | No runtime claim |
 | Security review | In progress | Targeted log redactions exist; weak legacy password/token design and protocol risks remain |
 
@@ -136,7 +137,8 @@ Next tasks:
 8. [x] Run `tools/Pepperspray.DatabaseSmokeTest`: owner confirmed .NET 8 connection, seven tables, Dapper INSERT/SELECT and BIGINT tick round-trip.
 9. Inventory all legacy `DatabaseConnection` methods and preserve their signatures/query semantics in a MariaDB adapter.
 10. [x] Compile and run `tools/Pepperspray.DatabaseAdapterTest`; owner output confirms 43 PASS assertions against seven MariaDB connection-local temporary tables.
-11. Convert the main server project to SDK-style `net8.0`, add the tested provider dependencies and wire the adapter into the existing `Database` DI service.
+11. Inspect and refactor the SQLite-specific `Database` service boundary: preserve its `Read`/`Write` call-site contract while introducing safe MariaDB connection-per-operation / provider-pooling lifecycle. The current adapter is not a drop-in `DatabaseConnection` replacement.
+12. Convert the main server project to SDK-style `net8.0`, add the tested provider dependencies and wire the adapter into the existing `Database` DI service.
 
 ## Update protocol
 
