@@ -126,7 +126,7 @@ Source: owner-provided `dotnet --info`, `dotnet --list-sdks` and `dotnet --list-
 
 ## Current sprint
 
-**Sprint 3 — First private runtime validation (next roadmap gate)**
+**Sprint 3 — Private runtime validation (in progress; UnityEngine identity mismatch is the current blocker)**
 
 Latest verified repository evidence:
 - Active branch: `feature/chat-runtime-reliability`.
@@ -135,17 +135,18 @@ Latest verified repository evidence:
 - The CI workflow did not start the server, connect the server process to MariaDB, authenticate a client, or test room/group/chat traffic.
 
 Next tasks:
-1. [ ] Owner Windows checkout: verify branch, clean worktree, exact HEAD and SDK pin.
-2. [ ] Run the read-only Windows preflight; record OS/MSBuild/NuGet/Node/npm and resolve missing-reference questions through source audit only.
-3. [ ] Confirm the generated runtime XML remains loopback-only; keep credentials in process environment and out of logs/repository.
-4. [x] Start the .NET 8 server in Debug; owner console confirms Chat/REST/Login listener binds. Clean shutdown evidence remains pending.
-5. [x] Run `Test-PeppersprayLocal.ps1`; owner output confirms Chat/Login TCP reachability and REST `/health` HTTP 200/body `ok`.
-6. [~] Database smoke test confirms MariaDB 10.11.16 connectivity, all seven permanent legacy tables and isolated Dapper INSERT/SELECT + BIGINT tick round-trip. Still verify DB operations through the running main server process and persistence after restart.
-7. [ ] Build repeatable two-client protocol coverage for authentication, reconnect, room/group membership and event/chat delivery; preserve legacy wire names, payload formats and sequencing.
-8. [ ] Start the unchanged Node proxy loopback-only only after backend listeners pass; verify proxy-to-chat upstream.
-9. [ ] Record each result in `docs/TEST_RESULTS.md` with exact commit, environment, commands, expected/actual output and redacted logs.
+1. [ ] Resolve UnityEngine dependency identity mismatch: Networking requests UnityEngine 1.0.0.0, while the copied DLL and .deps.json report 0.0.0.0. Establish DLL provenance and test a compatibility-preserving fix before changing runtime binaries.
+2. [ ] Owner Windows checkout: verify branch, clean worktree, exact HEAD and SDK pin.
+3. [ ] Run the read-only Windows preflight; record OS/MSBuild/NuGet/Node/npm and resolve missing-reference questions through source audit only.
+4. [ ] Confirm the generated runtime XML remains loopback-only; keep credentials in process environment and out of logs/repository.
+5. [x] Start the .NET 8 server in Debug; owner console confirms Chat/REST/Login listener binds. Clean shutdown evidence remains pending.
+6. [x] Run `Test-PeppersprayLocal.ps1`; owner output confirms Chat/Login TCP reachability and REST `/health` HTTP 200/body `ok`.
+7. [~] Database smoke test confirms MariaDB 10.11.16 connectivity, all seven permanent legacy tables and isolated Dapper INSERT/SELECT + BIGINT tick round-trip. Still verify DB operations through the running main server process and persistence after restart.
+8. [ ] Build repeatable two-client protocol coverage for authentication, reconnect, room/group membership and event/chat delivery; preserve legacy wire names, payload formats and sequencing.
+9. [ ] Start the unchanged Node proxy loopback-only only after backend listeners pass; verify proxy-to-chat upstream.
+10. [ ] Record each result in `docs/TEST_RESULTS.md` with exact commit, environment, commands, expected/actual output and redacted logs.
 
-**Not yet verified:** server-process MariaDB connection/CRUD and restart persistence, clean shutdown, game-client login, two-client room/group/chat behaviour and Socket.IO proxy integration.
+**Not yet verified:** successful CoreServer welcome-message serialization after resolving UnityEngine identity mismatch, server-process MariaDB connection/CRUD and restart persistence, clean shutdown, real game-client login, two-client room/group/chat behaviour and Socket.IO proxy integration.
 
 The next hands-on gate requires the owner's Windows environment. GitHub-hosted CI cannot prove access to that machine's local MariaDB instance or its authorized game client.
  
