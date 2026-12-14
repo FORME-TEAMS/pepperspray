@@ -56,7 +56,7 @@ namespace pepperspray.RestAPIServer
       // WatsonWebserver does not begin accepting HTTP requests in its
       // constructor; the listener must be started explicitly after routes
       // have been registered.
-      this.server.Start();
+      this.server.StartAsync().GetAwaiter().GetResult();
       Log.Information("REST API server is listening on {ip}:{port}", ip, port);
 
       return new Promise<Nothing>();
