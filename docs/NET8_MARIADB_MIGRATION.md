@@ -84,7 +84,7 @@ The owner has .NET SDKs 8.0.428, 9.0.315 and 10.0.301 installed, plus .NET 8 run
 
 The owner created `pepperspray_dev` as `LifeGold` and successfully created/dropped a temporary table in it. Source inspection covered the seven original models and their declared indexes. Added `database/migrations/001_initial_schema.sql` and `docs/MARIADB_SCHEMA.md`. The DDL preserves original names and indexes, does not invent foreign keys/unique constraints, uses `utf8mb4_bin` to avoid changing legacy string equality semantics, and stores the original SQLite DateTime tick representation in BIGINT columns. The owner applied the migration and verified seven tables with `SHOW TABLES`. This verifies table presence only; column/index details, .NET connectivity and CRUD are not yet tested.
 
-An isolated .NET 8 smoke-test console project has been added at `tools/Pepperspray.DatabaseSmokeTest`. It uses MySqlConnector 2.4.0 and Dapper 2.1.66 to check the connection, expected tables and a temporary-table Dapper insert/select plus BIGINT tick round-trip. It is not the main server and has not yet been run on the owner's machine.
+An isolated .NET 8 smoke-test console project has been added at `tools/Pepperspray.DatabaseSmokeTest`. It uses MySqlConnector 2.6.2 and Dapper 2.1.66 to check the connection, expected tables and a temporary-table Dapper insert/select plus BIGINT tick round-trip. It now prompts for the password using hidden console input, avoiding a PowerShell environment-variable conversion. It is not the main server and has not yet passed on the owner's machine.
 
 
 
@@ -165,7 +165,7 @@ Inspect every method on `DatabaseConnection`; do not infer schema only from tabl
 4. Convert the existing main `pepperspray.csproj` to SDK-style `net8.0`.
 5. Restore the converted project and run the first Windows build.
 6. Record all compiler errors and fix only verified issues.
-7. Run the isolated .NET 8 MySqlConnector/Dapper smoke test against the already-created `pepperspray_dev` schema; record output before integrating the provider into the main server.
+7. Run the isolated .NET 8 MySqlConnector 2.6.2/Dapper smoke test against the already-created `pepperspray_dev` schema; the program now requests the password interactively without echo. Record output before integrating the provider into the main server.
 
 ## 8. Definition of done
 
