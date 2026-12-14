@@ -9,19 +9,127 @@
     <Prefer32Bit>false</Prefer32Bit>
     <ImplicitUsings>disable</ImplicitUsings>
     <Nullable>disable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <LangVersion>latest</LangVersion>
     <UseSystemDrawing>true</UseSystemDrawing>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
   </PropertyGroup>
 
-  <!-- Keep the original .NET Framework project untouched during the first
-       side-by-side .NET 8 conversion. SDK default globs include all source
-       files except the old SQLite-backed Database service. CIO/SQLite.cs is
-       intentionally retained because the legacy model attributes still use
-       the SQLite namespace; it is not the active persistence service. -->
+  <!-- Preserve the exact source inventory from the legacy project rather than
+       SDK-globbing orphaned or incomplete source files (for example CreateLobby.cs).
+       The old SQLite Database service is deliberately omitted; SQLite model
+       attributes and CIO/SQLite.cs remain for source compatibility. -->
   <ItemGroup>
-    <Compile Remove="SharedServices\Database.cs" />
-    <Compile Remove="bin\**;obj\**" />
+    <Compile Include="ChatServer\ChatServerListener.cs" />
+    <Compile Include="ChatServer\Game\SexPermissionMode.cs" />
+    <Compile Include="ChatServer\Protocol\Requests\GetOnline.cs" />
+    <Compile Include="ChatServer\Protocol\Requests\Order.cs" />
+    <Compile Include="ChatServer\Services\AppearanceRequestService.cs" />
+    <Compile Include="ChatServer\Services\Events\Events.cs" />
+    <Compile Include="ChatServer\Services\RoomRadioService.cs" />
+    <Compile Include="ChatServer\Services\ServerPromptService.cs" />
+    <Compile Include="ChatServer\Shell\AdminConfigReload.cs" />
+    <Compile Include="ChatServer\Shell\AdminMoney.cs" />
+    <Compile Include="ChatServer\Shell\AdminPlayer.cs" />
+    <Compile Include="ChatServer\Shell\AdminRoom.cs" />
+    <Compile Include="ChatServer\Shell\Dice.cs" />
+    <Compile Include="ChatServer\Shell\Expel.cs" />
+    <Compile Include="ChatServer\Shell\Me.cs" />
+    <Compile Include="ChatServer\Shell\Money.cs" />
+    <Compile Include="ChatServer\Shell\MyOnline.cs" />
+    <Compile Include="ChatServer\Shell\Pay.cs" />
+    <Compile Include="ChatServer\Shell\Room.cs" />
+    <Compile Include="ChatServer\Shell\Sex.cs" />
+    <Compile Include="CIO\CIO.cs" />
+    <Compile Include="CIO\CIOSocket.cs" />
+    <Compile Include="CIO\CombinedPromise.cs" />
+    <Compile Include="CIO\MultiPromise.cs" />
+    <Compile Include="CIO\PromiseExtensions.cs" />
+    <Compile Include="ChatServer\Game\Group.cs" />
+    <Compile Include="ChatServer\Game\UserRoom.cs" />
+    <Compile Include="ChatServer\Protocol\Requests\FriendRequest.cs" />
+    <Compile Include="ChatServer\Protocol\Requests\GroupJoin.cs" />
+    <Compile Include="ChatServer\Protocol\Requests\GroupLeave.cs" />
+    <Compile Include="Resources\Strings.ru.Designer.cs" />
+    <Compile Include="Resources\Strings.Designer.cs" />
+    <Compile Include="Resources\Strings.ru1.Designer.cs" />
+    <Compile Include="RestAPIServer\Controllers\BlacklistController.cs" />
+    <Compile Include="RestAPIServer\Services\BlacklistService.cs" />
+    <Compile Include="SharedServices\ChatActionsAuthenticator.cs" />
+    <Compile Include="ChatServer\Protocol\Message.cs" />
+    <Compile Include="ChatServer\Protocol\Requests\RoomClose.cs" />
+    <Compile Include="ChatServer\Protocol\Requests\RoomList.cs" />
+    <Compile Include="ChatServer\Protocol\Requests\RoomOpen.cs" />
+    <Compile Include="ChatServer\Services\GroupService.cs" />
+    <Compile Include="ChatServer\Services\LobbyService.cs" />
+    <Compile Include="ChatServer\Services\UserRoomService.cs" />
+    <Compile Include="ChatServer\Shell\ACommand.cs" />
+    <Compile Include="ChatServer\Shell\AdminBroadcast.cs" />
+    <Compile Include="ChatServer\Shell\AdminPlayers.cs" />
+    <Compile Include="ChatServer\Shell\Help.cs" />
+    <Compile Include="ChatServer\Shell\PrivateMessage.cs" />
+    <Compile Include="ChatServer\Shell\Players.cs" />
+    <Compile Include="ChatServer\Shell\ShellDispatcher.cs" />
+    <Compile Include="ChatServer\Shell\AdminKick.cs" />
+    <Compile Include="CIO\SQLite.cs" />
+    <Compile Include="RestAPIServer\Controllers\CharacterController.cs" />
+    <Compile Include="RestAPIServer\Controllers\FriendsController.cs" />
+    <Compile Include="RestAPIServer\Controllers\GiftController.cs" />
+    <Compile Include="RestAPIServer\Controllers\LoginController.cs" />
+    <Compile Include="RestAPIServer\Controllers\OfflineMessageController.cs" />
+    <Compile Include="RestAPIServer\Controllers\PhotoController.cs" />
+    <Compile Include="RestAPIServer\Controllers\WorldController.cs" />
+    <Compile Include="RestAPIServer\RestAPIServerListener.cs" />
+    <Compile Include="SharedServices\GiftsService.cs" />
+    <Compile Include="RestAPIServer\Services\MailService.cs" />
+    <Compile Include="RestAPIServer\Storage\PhotoStorage.cs" />
+    <Compile Include="SharedServices\FriendsService.cs" />
+    <Compile Include="SharedServices\Models\Client.cs" />
+    <Compile Include="LoginServer\LoginServerListener.cs" />
+    <Compile Include="SharedServices\LoginService.cs" />
+    <Compile Include="RestAPIServer\Services\RequestHelpers.cs" />
+    <Compile Include="RestAPIServer\Storage\WorldStorage.cs" />
+    <Compile Include="SharedServices\Models\Character.cs" />
+    <Compile Include="SharedServices\CharacterService.cs" />
+    <Compile Include="SharedServices\Configuration.cs" />
+    <Compile Include="SharedServices\Models\FriendLiaison.cs" />
+    <Compile Include="SharedServices\Models\Gift.cs" />
+    <Compile Include="SharedServices\Models\BlacklistRecord.cs" />
+    <Compile Include="SharedServices\Models\OfflineMessage.cs" />
+    <Compile Include="SharedServices\Models\PhotoSlot.cs" />
+    <Compile Include="SharedServices\Models\User.cs" />
+    <Compile Include="RestAPIServer\Services\PhotoService.cs" />
+    <Compile Include="Utils\Debug.cs" />
+    <Compile Include="pepperspray.cs" />
+    <Compile Include="CIO\Promise\EnumerableExt.cs" />
+    <Compile Include="CIO\Promise\Exceptions\PromiseException.cs" />
+    <Compile Include="CIO\Promise\Exceptions\PromiseStateException.cs" />
+    <Compile Include="CIO\Promise\Promise.cs" />
+    <Compile Include="CIO\Promise\PromiseHelpers.cs" />
+    <Compile Include="CIO\Promise\PromiseTimer.cs" />
+    <Compile Include="CIO\Promise\Promise_NonGeneric.cs" />
+    <Compile Include="CIO\Promise\Tuple.cs" />
+    <Compile Include="ChatServer\EventDispatcher.cs" />
+    <Compile Include="ChatServer\ChatManager.cs" />
+    <Compile Include="ChatServer\Game\Lobby.cs" />
+    <Compile Include="ChatServer\Game\PlayerHandle.cs" />
+    <Compile Include="ChatServer\Game\World.cs" />
+    <Compile Include="ChatServer\EventStream.cs" />
+    <Compile Include="ChatServer\Protocol\Parser.cs" />
+    <Compile Include="CIO\Listener.cs" />
+    <Compile Include="ChatServer\Protocol\ARequest.cs" />
+    <Compile Include="ChatServer\Protocol\Requests\LobbyJoin.cs" />
+    <Compile Include="ChatServer\Protocol\Requests\LobbyLeave.cs" />
+    <Compile Include="ChatServer\Protocol\Requests\Login.cs" />
+    <Compile Include="ChatServer\Protocol\Requests\Send.cs" />
+    <Compile Include="ChatServer\Protocol\Responses.cs" />
+    <Compile Include="SharedServices\DI.cs" />
+    <Compile Include="Utils\ErrorException.cs" />
+    <Compile Include="Utils\Hashing.cs" />
+    <Compile Include="SharedServices\NameValidator.cs" />
+    <Compile Include="SharedServices\OfflineMessageService.cs" />
+    <Compile Include="SharedServices\Database.MariaDb.cs" />
+    <Compile Include="SharedServices\Database.MariaDb.Service.cs" />
   </ItemGroup>
 
   <ItemGroup>
@@ -30,8 +138,8 @@
     <PackageReference Include="DotNetCross.Memory.Unsafe" Version="0.3.0" />
     <PackageReference Include="Google.Protobuf" Version="3.6.1" />
     <PackageReference Include="HttpMultipartParser" Version="2.2.4" />
-    <PackageReference Include="IpMatcher" Version="1.0.1" />
-    <PackageReference Include="Newtonsoft.Json" Version="12.0.2" />
+    <PackageReference Include="IpMatcher" Version="1.1.0" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
     <PackageReference Include="Nito.AsyncEx.Context" Version="5.0.0" />
     <PackageReference Include="Nito.AsyncEx.Tasks" Version="5.0.0" />
     <PackageReference Include="Nito.Disposables" Version="2.0.1" />
@@ -50,6 +158,7 @@
     <PackageReference Include="Watson" Version="2.1.7" />
     <PackageReference Include="Dapper" Version="2.1.66" />
     <PackageReference Include="MySqlConnector" Version="2.6.2" />
+    <PackageReference Include="System.Drawing.Common" Version="8.0.0" />
   </ItemGroup>
 
   <ItemGroup>
