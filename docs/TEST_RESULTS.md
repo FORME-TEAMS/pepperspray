@@ -39,3 +39,22 @@ Record every build, startup, protocol, and feature test here. Do not mark a test
 - **Limitations:** no NuGet restore, compilation, server startup, or client connection was performed
 
 No build or runtime test has passed yet.
+
+
+### 2026-12-14 — Windows recovery CI validation
+
+- **Branch/commit:** `recovery/phase-0-foundation` / `3bf7502b1fb0e134288b4822d31a9481aed59c0c`
+- **Machine:** GitHub-hosted `windows-latest` runner
+- **Toolchain:** GitHub Actions Windows runner; Node.js 20
+- **Component:** PowerShell recovery scripts, runtime XML initializer, Socket.IO proxy entry point
+- **Test type:** syntax / configuration validation
+- **Steps:**
+  1. Parse every `.ps1` recovery script with the PowerShell language parser.
+  2. Run `Initialize-PeppersprayData.ps1`.
+  3. Parse the generated XML; verify a 64-character hexadecimal token salt, loopback-only main listeners, disabled public sign-up, and creation of the SQLite parent directory.
+  4. Run `node --check pepperspraySocketIOProxy/app.js`.
+- **Expected result:** all PowerShell scripts parse; initializer creates a valid local-only config and database directory; proxy JavaScript parses.
+- **Actual result:** all workflow steps completed successfully.
+- **Result:** PASS
+- **Logs/artifacts:** [GitHub Actions run #7](https://github.com/FORME-TEAMS/pepperspray/actions/runs/49284514519)
+- **Limitations:** this workflow does not restore NuGet/npm dependencies, compile the legacy .NET Framework server, create the SQLite database file, start the services, or test a client connection.
