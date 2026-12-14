@@ -1,9 +1,9 @@
 # Pepperspray Remastered — Roadmap
 
 **Roadmap version:** 2.0  
-**Status:** Architecture approved; Windows .NET 8 toolchain and local MariaDB verified; adapter/service tests PASS (47 owner assertions); side-by-side `net8.0-windows` x64 server project and adapter harness build on Windows CI and owner machine; main server runtime/startup and protocol compatibility remain unverified  
+**Status:** Windows .NET 8 build and owner runtime startup/loopback smoke checks PASS; MariaDB permanent-schema and isolated Dapper smoke test PASS; legacy UnityEngine assembly identity mismatch is under isolated compatibility investigation; real game-client login and two-client protocol compatibility remain unverified  
 **Legacy baseline:** `master` at `e6afef4a49666d6c45630d3844a96dbb2328d414`  
-**Active development branch:** `recovery/direct-net8-mariadb`  
+**Active development branch:** `feature/chat-runtime-reliability` (PR #3 into `recovery/direct-net8-mariadb`)  
 **Server OS:** Windows only  
 **Project owner/operator:** FORME-TEAMS
 
