@@ -37,6 +37,8 @@ git checkout feature/chat-runtime-reliability
 Build the side-by-side .NET 8 server project, then start it in one PowerShell window:
 
 ```powershell
+dotnet restore .\pepperspray\pepperspray.net8.csproj
+dotnet build .\pepperspray\pepperspray.net8.csproj --no-restore --configuration Debug
 .\recovery\scripts\Start-Pepperspray.ps1 -Configuration Debug
 ```
 
