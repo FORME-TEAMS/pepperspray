@@ -8,11 +8,13 @@ on:
     paths:
       - "pepperspray/**"
       - "tools/Pepperspray.DatabaseAdapterTest/**"
+      - "recovery/scripts/**"
       - "global.json"
       - ".github/workflows/net8-server-build.yml"
   pull_request:
     paths:
       - "pepperspray/**"
+      - "recovery/scripts/**"
       - "global.json"
       - ".github/workflows/net8-server-build.yml"
 
@@ -34,6 +36,26 @@ jobs:
       - name: Show selected SDK
         shell: pwsh
         run: dotnet --info
+
+      - name: Validate Windows PowerShell script syntax
+        shell: pwsh
+        run: |
+          $scripts = Get-ChildItem -LiteralPath ".\recovery\scripts" -Filter "*.ps1" -File
+          foreach ($script in $scripts) {
+            $tokens = $null
+            $parseErrors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile(
+              $script.FullName,
+              [ref]$tokens,
+              [ref]$parseErrors
+            ) | Out-Null
+
+            if ($parseErrors.Count -gt 0) {
+              $parseErrors | ForEach-Object { Write-Error $_.Message }
+              throw "PowerShell syntax validation failed: $($script.Name)"
+            }
+            Write-Host "PowerShell syntax OK: $($script.Name)"
+          }
 
       - name: Restore .NET 8 server project
         shell: pwsh
