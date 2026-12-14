@@ -3,7 +3,8 @@
 **Last updated:** 2026-12-14  
 **Roadmap:** [ROADMAP.md](ROADMAP.md)  
 **Deployment target:** Windows  
-**Active work branch:** `recovery/phase-0-foundation`
+**Active work branch:** `recovery/phase-0-foundation`  
+**Documentation review:** [Draft PR #1](https://github.com/FORME-TEAMS/pepperspray/pull/1)
 
 ## Current state
 
@@ -15,7 +16,11 @@
 | Main server project inspected | Partial | Old-style C# project; targets .NET Framework 4.6.1 |
 | Plugin project inspected | Partial | Targets .NET Framework 4.0; contains machine-specific game DLL paths |
 | Socket.IO proxy inspected | Partial | Node project; package manifest declares Express, Socket.IO and Winston |
-| Dependency audit | In progress | Exact package list recorded in source; external DLLs still need provenance and availability checks |
+| Initial static risk audit | Done | See [SERVER_AUDIT.md](SERVER_AUDIT.md); findings still require runtime verification |
+| Roadmap and decisions documented | Done | [ROADMAP.md](ROADMAP.md), [DECISIONS.md](DECISIONS.md) |
+| Windows build instructions drafted | Done | [WINDOWS_BUILD_GUIDE.md](WINDOWS_BUILD_GUIDE.md) |
+| Test report template created | Done | [TEST_RESULTS.md](TEST_RESULTS.md) |
+| Dependency audit | In progress | Exact package list recorded in source; external DLL provenance and availability need checking |
 | Configuration/data audit | Not started | Need locate required runtime configuration and data files |
 | Windows build | Not run | No successful build result yet |
 | Server startup | Not run | No runtime claim can be made |
@@ -32,13 +37,17 @@
 - Main server target framework: .NET Framework 4.6.1
 - Plugin target framework: .NET Framework 4.0
 - Proxy package manifest: Express `^4.17.1`, Socket.IO `^2.2.0`, Winston `^3.2.1`
-- No runtime build or live-client test has been completed by this project yet.
+- No runtime build or live-client test has been completed.
 
 ## Confirmed work in this documentation branch
 
 - [x] Created isolated branch `recovery/phase-0-foundation` from `master`.
 - [x] Added the project roadmap.
-- [x] Added this project status page.
+- [x] Added the initial static server audit.
+- [x] Added Windows build preparation instructions.
+- [x] Recorded architecture decisions.
+- [x] Added a test-results log and changelog.
+- [x] Opened [draft PR #1](https://github.com/FORME-TEAMS/pepperspray/pull/1) for review.
 - [ ] Complete full source and dependency inventory.
 - [ ] Prepare Windows build machine.
 - [ ] Restore and build the main server.
@@ -48,24 +57,26 @@
 
 1. The main project references `Spike.Runtime.dll` via a machine-specific path. Its lawful source and availability must be established.
 2. The main project also has references to Unity/3DXChat-related assemblies. Their exact required versions and redistribution rights must be checked.
-3. The plugin project contains absolute paths under `E:\Stuff\...`; these are not portable.
+3. The plugin project contains absolute paths under `E:\\Stuff\\...`; these are not portable.
 4. The plugin's declared protocol version and the server's configured minimum protocol version differ in the inspected source. Confirm the runtime path and expected client version before changing either.
 5. Login code logs password hashes and session tokens in several paths. Treat this as a security blocker for any public deployment.
 6. Token generation uses `System.Random` and MD5-based construction in the legacy login service. Replace only after the compatibility contract is understood.
 7. TCP stream framing between the proxy and server needs a dedicated test; TCP does not preserve application message boundaries.
 8. No licence was found in the repository metadata during the initial inspection. Do not assume the code or bundled game-related binaries may be redistributed.
+9. GitHub Issues are disabled for this repository (GitHub API returned HTTP 410). Sprint checklists and progress are therefore tracked in this documentation until Issues are enabled or another tracker is selected.
 
 ## Current sprint
 
-**Sprint 0/1 — Source audit and Windows build preparation**
+**Sprint 1 — Complete source audit and prepare Windows build**
 
 Next tasks:
-1. Confirm which Windows machine/VM will be used for building.
+1. Confirm the Windows machine/VM and installed toolchain.
 2. Clone the repository and checkout this branch.
 3. Inventory all tracked files, references and package manifests.
 4. Identify missing external DLLs and their provenance.
-5. Build the main server project before attempting the complete Visual Studio solution.
-6. Record the first build output and exact errors.
+5. Restore NuGet dependencies.
+6. Build the main server project before attempting the complete Visual Studio solution.
+7. Record the first build output and exact errors.
 
 ## Update protocol
 
