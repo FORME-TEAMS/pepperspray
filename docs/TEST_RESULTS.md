@@ -167,3 +167,18 @@ Record every build, startup, protocol, database and feature test here. Do not ma
 - **Result:** PASS for database creation
 - **Limitations:** this confirms the account can create the database. It does not yet prove the .NET server can connect or that table creation, CRUD, transactions and migrations work.
 - **Follow-up:** verify `SELECT DATABASE();`, `SHOW GRANTS;`, and a temporary table create/drop inside `pepperspray_dev`. Keep credentials out of Git and logs.
+
+
+### 2026-12-14 — LifeGold database table DDL permissions
+
+- **Branch/commit:** owner-provided MariaDB CLI session; active Git branch not included in the pasted output
+- **Machine:** Owner Windows environment; XAMPP MariaDB 10.11.16 on TCP port 3306
+- **Component:** MariaDB privileges in `pepperspray_dev`
+- **Test type:** database DDL / permissions
+- **Preconditions:** connected as `LifeGold`; selected `pepperspray_dev`
+- **Steps:** created temporary table `__pepperspray_permission_check` with integer primary key, then dropped it
+- **Expected result:** account can create and drop tables in the dedicated development database
+- **Actual result:** both statements returned `Query OK`
+- **Result:** PASS for CREATE TABLE and DROP TABLE permissions
+- **Limitations:** does not establish least-privilege scope; full `SHOW GRANTS` was not provided. Does not test application connection or CRUD.
+- **Follow-up:** apply the reviewed seven-table schema migration, then verify tables and index definitions.
