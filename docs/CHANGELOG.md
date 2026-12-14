@@ -5,7 +5,7 @@ All notable changes to the recovery documentation and Remastered work are record
 ## 2026-12-14
 
 ### Added
-- Recovery roadmap v1.0.
+- Repository landing page and recovery roadmap v1.0.
 - Initial project status and verified repository baseline.
 - Initial static audit of the legacy solution, dependencies, configuration paths, compatibility risks and security findings.
 - Windows build preparation guide.
