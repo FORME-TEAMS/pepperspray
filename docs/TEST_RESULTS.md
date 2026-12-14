@@ -413,3 +413,18 @@ Record every build, startup, protocol, database and feature test here. Do not ma
 - **Limitations:** the harness uses connection-local temporary tables. This confirms .NET-to-MariaDB connectivity and adapter behaviour, but not the main server process startup, CRUD against the permanent application tables, restart persistence, login, room/group/chat traffic or client compatibility.
 - **Follow-up:** run the read-only Windows preflight and proceed to first server startup. The first `Invoke-Preflight.ps1` attempt was blocked by the machine's PowerShell Execution Policy (`PSSecurityException`); this is an execution-policy restriction, not a Pepperspray test failure. Use a process-scoped policy bypass for this one PowerShell session only; do not change LocalMachine or CurrentUser policy.
 - **Evidence:** user-provided PowerShell output in the project conversation; no credentials included.
+
+
+---
+
+### 2026-12-14 — First owner Windows .NET 8 server startup
+
+- **Machine/working directory:** owner Windows machine, `C:\\3DX`.
+- **Build output:** `C:\\3DX\\pepperspray\\bin\\Debug\\net8.0-windows\\pepperspray.dll`.
+- **Command:** `.\recovery\scripts\Start-Pepperspray.ps1 -Configuration Debug`.
+- **Observed startup:** process logged `pepperspray v1.4_rc2`; ChatManager initialized; permanent rooms loaded (0); watchdog threads started; CoreServer bound and listened on `127.0.0.1:8081`; REST API bound and listened on `127.0.0.1:8080`; WorldStorage initialized with capacity 32; CORS allow-address set to `http://127.0.0.1`; LoginServer bound and listened on `127.0.0.1:8082`.
+- **Result:** **PASS — main .NET 8 process startup and all three loopback listener binds confirmed by owner-provided console output.**
+- **Observed messages:** subsequent `Unknown REST request on /` debug messages appeared. These are requests to the root path and do not establish a health-check failure; the smoke test checks `/health`.
+- **Not yet verified:** REST health response, independent TCP reachability from a second shell, server-process MariaDB connection/CRUD, login, room/group/chat protocol, Socket.IO proxy or game-client compatibility.
+- **Evidence limitation:** local Git branch and exact source commit SHA were not included in the submitted console output. Do not associate this runtime result with a particular repository commit until verified locally.
+- **Next gate:** keep the server process running and execute `.\recovery\scripts\Test-PeppersprayLocal.ps1` from a second PowerShell window. Then verify MariaDB access from the running server process before attempting client authentication.
