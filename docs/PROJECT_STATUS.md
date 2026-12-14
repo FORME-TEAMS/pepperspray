@@ -48,7 +48,7 @@
 | Main server build on .NET 8 | Not run | No build claim |
 | .NET 8 MariaDB smoke test | PASS (owner-run) | Owner output confirms MySqlConnector connected to MariaDB 10.11.16 at 127.0.0.1:3306 using `LifeGold`; all seven tables found; Dapper INSERT/SELECT and BIGINT .NET-tick round-trip passed. This is an isolated smoke test, not yet main-server integration |
 | Legacy MariaDB CRUD adapter | PASS — owner-run 43 assertions | Owner reran the .NET 8 harness after the explicit BIGINT tick fix. All 43 assertions passed across User, Character, PhotoSlot, FriendLiaison, Gift, OfflineMessage and BlacklistRecord, including User/Character/Gift DateTime round-trips. Harness uses connection-local temporary tables; permanent application tables were not changed. `dotnet clean` reported 0 warnings and 0 errors. Main server is not yet wired to this adapter. |
-| Main Database service integration seam | Inspected; refactor required | Legacy `Database` owns SQLite-specific connection pooling, reader/writer locking and `Read(Func<DatabaseConnection,...>)` / `Write(Action<DatabaseConnection>)`. The new `MariaDbDatabaseConnection` is a separate adapter and is not a drop-in replacement. Next change must preserve the call-site contract while replacing SQLite lifecycle with MariaDB connection lifecycle; do not simply swap the connection field. |
+| Main Database service integration seam | MariaDB wrapper implemented; harness verification pending | Added `Database.MariaDb.Service.cs`: preserves the legacy `Read`/`Write` callback shape, opens one `MariaDbDatabaseConnection` per operation, and disposes it back to MySqlConnector's provider pool. Connection settings come from `PEPPERSPRAY_DB_HOST` (default `127.0.0.1`), `PEPPERSPRAY_DB_PORT` (default `3306`), `PEPPERSPRAY_DB_NAME`, `PEPPERSPRAY_DB_USER`, and `PEPPERSPRAY_DB_PASSWORD`. The adapter harness now contains read-only probes for both wrapper paths. The old-style main csproj still compiles the SQLite `Database.cs`; the upcoming SDK-style .NET 8 conversion must exclude that file and include the MariaDB wrapper. No wrapper test/build result has been reported yet. |
 | Server startup / client compatibility | Not run | No runtime claim |
 | Security review | In progress | Targeted log redactions exist; weak legacy password/token design and protocol risks remain |
 
@@ -106,7 +106,8 @@ Source: owner-provided `dotnet --info`, `dotnet --list-sdks` and `dotnet --list-
 - [x] Owner reran the .NET 8 MariaDB smoke test successfully: connection, seven-table discovery, Dapper INSERT/SELECT, and BIGINT .NET-tick round-trip all passed.
 - [x] Added an initial MariaDB implementation of the legacy database operation surface in `Database.MariaDb.cs`.
 - [x] Added an isolated adapter integration harness that shadows all seven real table names with connection-local TEMPORARY TABLEs; it is ready for owner execution.
-- [x] Run adapter harness after explicit BIGINT tick mapping fix; owner output confirms all 43 assertions passed across seven entity groups, including DateTime tick read/update checks. The adapter is ready for controlled main-server integration, subject to project conversion/build and DI wiring.
+- [x] Run adapter harness after explicit BIGINT tick mapping fix; owner output confirms all 43 assertions passed across seven entity groups, including DateTime tick read/update checks.
+- [x] Add the MariaDB-backed `Database` service wrapper that preserves the `Read`/`Write` callback contract and relies on MySqlConnector pooling; extend the adapter harness with read-only lifecycle probes. Owner execution of the updated harness is pending.
 
 ## Current blockers / risks
 
@@ -137,8 +138,9 @@ Next tasks:
 8. [x] Run `tools/Pepperspray.DatabaseSmokeTest`: owner confirmed .NET 8 connection, seven tables, Dapper INSERT/SELECT and BIGINT tick round-trip.
 9. Inventory all legacy `DatabaseConnection` methods and preserve their signatures/query semantics in a MariaDB adapter.
 10. [x] Compile and run `tools/Pepperspray.DatabaseAdapterTest`; owner output confirms 43 PASS assertions against seven MariaDB connection-local temporary tables.
-11. Inspect and refactor the SQLite-specific `Database` service boundary: preserve its `Read`/`Write` call-site contract while introducing safe MariaDB connection-per-operation / provider-pooling lifecycle. The current adapter is not a drop-in `DatabaseConnection` replacement.
-12. Convert the main server project to SDK-style `net8.0`, add the tested provider dependencies and wire the adapter into the existing `Database` DI service.
+11. [x] Add `Database.MariaDb.Service.cs`, preserving the existing callback API while creating and disposing one adapter per operation through MySqlConnector pooling. The isolated test harness now includes read-only probes for both `Read` and `Write`; owner-run verification is pending.
+12. Run the updated adapter harness and confirm the two service lifecycle probes plus the existing CRUD checks pass.
+13. Convert the main server project to SDK-style `net8.0`, exclude the old SQLite `Database.cs`, include the MariaDB service and adapter, add provider dependencies, then restore/build on Windows.
 
 ## Update protocol
 
