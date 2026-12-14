@@ -87,6 +87,22 @@ jobs:
 
           Write-Host "Windows runtime configuration validation passed."
 
+      - name: Check authentication and proxy logs for secret leakage
+        shell: pwsh
+        run: |
+          $loginSource = Get-Content -LiteralPath ".\pepperspray\SharedServices\LoginService.cs" -Raw
+          $unsafeLoginLog = '(?m)^\s*Log\.(?:Information|Debug|Verbose)\([^\r\n]*(?:passwordHash|newPasswordHash|\{token\})'
+          if ($loginSource -match $unsafeLoginLog) {
+            throw "LoginService contains a log statement that may expose a password hash or session token."
+          }
+
+          $proxySource = Get-Content -LiteralPath ".\pepperspraySocketIOProxy\app.js" -Raw
+          if ($proxySource -match 'logger\.(?:info|warn|error)\([^\r\n]*\bargs\s*:' -or $proxySource -match 'console\.log\s*\(') {
+            throw "Socket.IO proxy contains a raw payload log or console output."
+          }
+
+          Write-Host "Authentication and proxy secret-log checks passed."
+
       - name: Validate Socket.IO proxy JavaScript syntax
         shell: pwsh
         run: node --check .\pepperspraySocketIOProxy\app.js
