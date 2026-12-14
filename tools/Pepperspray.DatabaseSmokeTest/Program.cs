@@ -11,7 +11,14 @@ var password = Environment.GetEnvironmentVariable("PEPPERSPRAY_DB_PASSWORD");
 
 if (string.IsNullOrWhiteSpace(password))
 {
-    Console.Error.WriteLine("FAIL: Set PEPPERSPRAY_DB_PASSWORD in this PowerShell session. The password is never read from a repository file.");
+    Console.Write($"MariaDB password for {user} (input hidden): ");
+    password = ReadHiddenPassword();
+    Console.WriteLine();
+}
+
+if (string.IsNullOrWhiteSpace(password))
+{
+    Console.Error.WriteLine("FAIL: No MariaDB password was provided.");
     return 2;
 }
 
@@ -139,6 +146,38 @@ catch (Exception exception)
     // Do not print the connection string or environment variables.
     Console.Error.WriteLine($"FAIL: {exception.GetType().Name}: {exception.Message}");
     return 1;
+}
+
+static string ReadHiddenPassword()
+{
+    var characters = new List<char>();
+
+    while (true)
+    {
+        var key = Console.ReadKey(intercept: true);
+
+        if (key.Key == ConsoleKey.Enter)
+        {
+            break;
+        }
+
+        if (key.Key == ConsoleKey.Backspace)
+        {
+            if (characters.Count > 0)
+            {
+                characters.RemoveAt(characters.Count - 1);
+            }
+
+            continue;
+        }
+
+        if (!char.IsControl(key.KeyChar))
+        {
+            characters.Add(key.KeyChar);
+        }
+    }
+
+    return new string(characters.ToArray());
 }
 
 internal sealed class ServerInfo
