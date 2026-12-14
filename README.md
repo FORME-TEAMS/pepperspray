@@ -2,7 +2,7 @@
 
 This repository contains the historical Pepperspray server codebase and the recovery work for the FORME-TEAMS project.
 
-<escape>**Windows is the only supported platform for building, running, testing and hosting the Pepperspray server. macOS and Linux are not supported server platforms.**</escape>
+**Windows is the only supported platform for building, running, testing and hosting the Pepperspray server. macOS and Linux are not supported server platforms.**
 
 **The legacy server has not yet been successfully built or run in the current recovery effort.** Do not treat this repository as a ready-to-deploy server.
 
