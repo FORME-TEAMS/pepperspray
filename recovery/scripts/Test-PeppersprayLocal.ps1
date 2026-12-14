@@ -64,7 +64,7 @@ function Test-TcpListener {
             throw "Timed out after $Timeout seconds."
         }
 
-        $connectTask.GetAwaiter().GetResult()
+        $null = $connectTask.GetAwaiter().GetResult()
         if (-not $client.Connected) {
             throw "The TCP connection was not established."
         }
@@ -99,5 +99,5 @@ catch {
 }
 
 Write-Host ""
-Write-Host "PASS — all three loopback listeners are reachable."
+Write-Host "PASS - all three loopback listeners are reachable."
 Write-Host "This is not a MariaDB, login-protocol, room, chat or client-compatibility test."
