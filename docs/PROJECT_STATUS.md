@@ -46,7 +46,7 @@
 | Missing external assembly audit | Open blocker | Main csproj includes machine-specific paths for Spike.Runtime, ThreeDXChat.Networking and UnityEngine; Spike.Runtime is not in tracked tree |
 | .NET 8 SDK-style project conversion | Not started | Next implementation task |
 | Main server build on .NET 8 | Not run | No build claim |
-| .NET 8 MariaDB smoke test | Added; awaiting owner run | Isolated `tools/Pepperspray.DatabaseSmokeTest` uses MySqlConnector + Dapper to test connection, seven-table presence and isolated CRUD/tick round-trip. Not yet run on owner's Windows machine |
+| .NET 8 MariaDB smoke test | Updated; awaiting rerun | Program now prompts for the database password with hidden console input; MySqlConnector upgraded to 2.6.2 (fixes advisory GHSA-473q-m89c-ghf8). Previous attempt stopped before opening a connection because the environment variable was empty |
 | Server startup / client compatibility | Not run | No runtime claim |
 | Security review | In progress | Targeted log redactions exist; weak legacy password/token design and protocol risks remain |
 
@@ -98,7 +98,10 @@ Source: owner-provided `dotnet --info`, `dotnet --list-sdks` and `dotnet --list-
 - [x] Owner verified `LifeGold` can create and drop a temporary table inside `pepperspray_dev`.
 - [x] Added an initial MariaDB DDL migration for the seven legacy entity tables and documented the SQLite-to-MariaDB mapping.
 - [x] Owner applied the migration and verified all seven expected tables are present in `pepperspray_dev`.
-- [x] Added an isolated .NET 8 MySqlConnector/Dapper smoke-test project; execution remains pending.
+- [x] Added an isolated .NET 8 MySqlConnector/Dapper smoke-test project.
+- [x] Changed the smoke test to request its password through hidden console input, removing the fragile PowerShell SecureString-to-environment conversion.
+- [x] Upgraded the smoke-test MySqlConnector dependency from 2.4.0 to 2.6.2 to move beyond the affected versions for GHSA-473q-m89c-ghf8.
+- [ ] Rerun the .NET 8 MariaDB smoke test; the first attempt exited before connecting because `PEPPERSPRAY_DB_PASSWORD` was empty/unset.
 
 ## Current blockers / risks
 
