@@ -1,0 +1,55 @@
+# Pepperspray Remastered — MariaDB schema mapping
+
+## Source inventory
+
+This schema is derived from the original classes in `pepperspray/SharedServices/Models` and the CRUD/query methods in `pepperspray/SharedServices/Database.cs`.
+
+| MariaDB table | Original model | Primary key | Indexed fields from SQLite attributes |
+|---|---|---|---|
+| `Character` | `Character` | `Id` | `UserId`, `SpouseId` |
+| `User` | `User` | `Id` | none declared |
+| `PhotoSlot` | `PhotoSlot` | `Id` | `CharacterId` |
+| `FriendLiaison` | `FriendLiaison` | `Id` | `InitiatorId`, `ReceiverId` |
+| `Gift` | `Gift` | `Id` | `SenderId`, `RecepientId` |
+| `OfflineMessage` | `OfflineMessage` | `Id` | `SenderId`, `RecepientId` |
+| `BlacklistRecord` | `BlacklistRecord` | `Id` | `UserId`, `ViolatorId` |
+
+## Type mapping
+
+- C# `uint` → MariaDB `INT UNSIGNED`.
+- C# `int` → `INT`.
+- C# `double` → `DOUBLE`.
+- C# `string` → `LONGTEXT NULL`, because the legacy models do not declare maximum lengths.
+- C# `DateTime` → `BIGINT` containing .NET ticks. The original SQLite wrapper's `SQLiteConnection(string databasePath, bool storeDateTimeAsTicks = true)` constructor defaults to ticks. A future Dapper adapter must explicitly convert `DateTime.Ticks` to/from `BIGINT`; it must not rely on implicit DateTime mapping.
+
+DateTime tick fields are `Character.LastLogin`, `Gift.Date`, `User.LastSeenAt`, and `User.CreatedAt`.
+
+## Compatibility choices
+
+1. Preserve original table and property names, including the legacy spelling `RecepientId`.
+2. Preserve declared primary keys and non-unique indexes.
+3. Do not introduce foreign keys, cascading deletes, or unique constraints in this first schema: the original model declarations do not specify them, and they could change legacy behavior.
+4. Use `utf8mb4_bin` at table level to avoid silently making ordinary string comparisons case-insensitive. The legacy query `CharacterFindByNameIgnoreCase` needs an explicit case-insensitive SQL comparison in the MariaDB implementation.
+5. The initial migration is idempotent for table creation (`CREATE TABLE IF NOT EXISTS`) but does not alter existing tables. Review any pre-existing objects before applying it.
+
+## Apply to local development database
+
+From the repository root in PowerShell:
+
+```powershell
+$mysql = 'C:\xampp\mysql\bin\mysql.exe'
+Get-Content -Raw .\database\migrations\001_initial_schema.sql |
+  & $mysql -h 127.0.0.1 -P 3306 -u LifeGold -p pepperspray_dev
+```
+
+The password is entered interactively. Do not place it in the command line, repository, or logs.
+
+After applying, verify the seven tables:
+
+```sql
+SHOW TABLES;
+SHOW CREATE TABLE Character;
+SHOW CREATE TABLE User;
+```
+
+This schema is a first compatibility baseline, not proof that the .NET server is already connected. Application-level CRUD, transaction, date round-trip, collation, and client/server compatibility tests are still required.
