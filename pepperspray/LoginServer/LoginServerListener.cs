@@ -7,7 +7,6 @@ using System.Threading.Tasks;
 
 using Serilog;
 using RSG;
-using Newtonsoft.Json;
 using pepperspray.CIO;
 using pepperspray.SharedServices;
 using pepperspray.Utils;
@@ -42,7 +41,9 @@ namespace pepperspray.LoginServer
         {
           return client.EventStream().Map(ev =>
           {
-            Log.Debug("LoginServer client {endpoint} processing command {cmd}", client.ConnectionEndpoint, JsonConvert.SerializeObject(ev));
+            var commandName = ev.First().ToString();
+            Log.Debug("LoginServer client {endpoint} processing command {cmd} with {argumentCount} arguments",
+              client.ConnectionEndpoint, commandName, Math.Max(0, ev.Count() - 1));
 
             switch (ev.First().ToString())
             {
@@ -127,7 +128,8 @@ namespace pepperspray.LoginServer
           })
           .Catch(e =>
           {
-            Log.Warning("Caught exception during LoginServer: {exception}, terminating connection of {endpoint}/{token}", e, client.ConnectionEndpoint, client.Token);
+            Log.Warning("Caught exception during LoginServer: {exception}, terminating connection of {endpoint}",
+              e, client.ConnectionEndpoint);
           })
           .Then(() =>
           {
