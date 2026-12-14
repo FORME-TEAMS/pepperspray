@@ -24,7 +24,7 @@
 | Secret-log mitigation | Implemented, untested | LoginService and Socket.IO proxy no longer intentionally log password hashes/session tokens/payload contents |
 | Runtime data Git exclusions | Added | `peppersprayData/` and proxy log files ignored |
 | Read-only Windows preflight script | Added | `Invoke-Preflight.ps1`; checks Windows-only platform, project references and recovery scripts; not yet run on Windows |
-| Windows CI validation | Passed | GitHub Actions run #7 on `windows-latest`: PowerShell syntax, config generation/validation and Node syntax passed |
+| Windows CI validation | Passed | Runs #7 and #15 on `windows-latest`; run #15 also passed secret-log regression checks |
 | Windows build | Not run | No successful build result yet |
 | Server startup | Not run | No runtime claim can be made |
 | Client compatibility | Not tested | Requires authorized client files and controlled test setup |
