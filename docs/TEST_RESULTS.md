@@ -368,3 +368,15 @@ Record every build, startup, protocol, database and feature test here. Do not ma
 - **Intermediate build correction:** an earlier CI attempt caught CS0841 because the redacted client log referenced the outbound byte buffer before its declaration. The final implementation uses `Encoding.UTF8.GetByteCount(str)`; the final run above passed.
 - **Runtime status:** CI did not start the server, connect to MariaDB, or authenticate a game client. The loopback smoke-test script was syntax-checked only.
 - **Result:** **PASS for Windows CI build and static secret-log checks.** End-to-end login, room, chat and client compatibility remain unverified.
+
+### 2026-12-14 — Protocol payload redaction regression harness: Windows CI PASS
+
+- **Branch:** `feature/chat-runtime-reliability` (draft PR #3)
+- **Commit tested:** `c35fc0cb7212214dbc783cdc2faba39919157ce1`
+- **Runner:** GitHub-hosted Windows runner
+- **Workflow:** [Pepperspray .NET 8 server build — run 49366756541](https://github.com/FORME-TEAMS/pepperspray/actions/runs/49366756541)
+- **Harness:** `tools/Pepperspray.ProtocolTest`, compiling the production `ChatServer/Protocol/Message.cs` source directly.
+- **Assertions:** 7 PASS — login payload shape retained; session token/password hash redacted; private-message payload shape retained; private message body redacted; dictionary shape retained; dictionary token value redacted; ping debug description unchanged.
+- **Full workflow:** PowerShell syntax, static authentication/chat log checks, .NET 8 server restore/build, MariaDB adapter harness build and protocol redaction test execution all **PASS**.
+- **Limitations:** the protocol harness tests debug-description redaction only. It does not open sockets, connect to MariaDB, authenticate a game client or validate live room/chat behaviour.
+- **Result:** **PASS for the Windows CI build and 7 protocol logging regression assertions.**
