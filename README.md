@@ -1,6 +1,8 @@
-# Pepperspray — Legacy Server Recovery
+# Pepperspray — Windows Server Recovery
 
-This repository contains a historical Pepperspray server codebase and the recovery documentation for the FORME-TEAMS project.
+This repository contains the historical Pepperspray server codebase and the recovery work for the FORME-TEAMS project.
+
+<escape>**Windows is the only supported platform for building, running, testing and hosting the Pepperspray server. macOS and Linux are not supported server platforms.**</escape>
 
 **The legacy server has not yet been successfully built or run in the current recovery effort.** Do not treat this repository as a ready-to-deploy server.
 
@@ -18,22 +20,27 @@ This repository contains a historical Pepperspray server codebase and the recove
 
 `recovery/phase-0-foundation`
 
-The branch adds documentation and a read-only Windows preflight script. The historical `master` branch remains unchanged.
+The branch adds recovery documentation, Windows PowerShell setup/launch scripts, a loopback-only sample configuration and targeted logging protections. The historical `master` branch remains unchanged.
 
-## First step
+## First setup on Windows
 
-On a private Windows development/test machine, clone the repository, checkout the recovery branch, then run:
+Run PowerShell from the repository root:
 
 ```powershell
-git clone https://github.com/FORME-TEAMS/pepperspray.git
-cd pepperspray
 git fetch origin
 git checkout recovery/phase-0-foundation
 .\recovery\scripts\Invoke-Preflight.ps1
+.\recovery\scripts\Initialize-PeppersprayData.ps1
 ```
 
-See [WINDOWS_BUILD_GUIDE.md](docs/WINDOWS_BUILD_GUIDE.md) for the next steps.
+After the main server project has been built successfully, launch it with:
+
+```powershell
+.\recovery\scripts\Start-Pepperspray.ps1 -Configuration Debug
+```
+
+The sample configuration binds listeners to `127.0.0.1` and disables public sign-up by default. It is for local validation only. See [WINDOWS_BUILD_GUIDE.md](docs/WINDOWS_BUILD_GUIDE.md) before attempting a build or startup.
 
 ## Safety and licensing
 
-Keep the legacy server private during recovery. Use disposable test accounts and synthetic data. Do not commit credentials, private tokens, production databases or proprietary client binaries. The repository does not declare a licence; verify rights for the source and all third-party/game-related components before redistribution or public operation.
+Keep the legacy server private during recovery. Use disposable test accounts and synthetic data. Do not commit credentials, private tokens, generated runtime configuration, production databases or proprietary client binaries. Runtime data is excluded by `.gitignore`. The repository does not declare a licence; verify rights for the source and all third-party/game-related components before redistribution or public operation.
