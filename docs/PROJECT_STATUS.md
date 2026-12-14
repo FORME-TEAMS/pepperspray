@@ -19,13 +19,17 @@
 | Socket.IO proxy inspected | Partial | Express, Socket.IO 2.2, Winston; tracked npm lockfile v1 |
 | Initial static risk audit | Done | See [SERVER_AUDIT.md](SERVER_AUDIT.md); findings still require runtime verification |
 | Windows local config template | Added | `recovery/configuration.example.xml`; loopback listeners and disabled sign-up |
-| Windows data initializer | Added | `Initialize-PeppersprayData.ps1`; creates runtime directories and a random token salt without overwriting existing config |
+| Windows data initializer | Added and run on owner PC | Owner's Windows 11 PowerShell output confirms configuration and SQLite directory creation |
 | Windows launchers | Added | `Start-Pepperspray.ps1` for the main server and `Start-PeppersprayProxy.ps1` for Socket.IO proxy |
-| Secret-log mitigation | Implemented, untested | LoginService and Socket.IO proxy no longer intentionally log password hashes/session tokens/payload contents |
+| Secret-log mitigation | Implemented, untested at runtime | LoginService and Socket.IO proxy no longer intentionally log password hashes/session tokens/payload contents |
 | Runtime data Git exclusions | Added | `peppersprayData/` and proxy log files ignored |
-| Read-only Windows preflight script | Added | `Invoke-Preflight.ps1`; checks Windows-only platform, project references and recovery scripts; not yet run on Windows |
+| Read-only Windows preflight script | Run on owner PC | PowerShell execution succeeded; Windows and project files detected; 40 missing/error findings remain, mainly build tools and unresolved references |
 | Windows CI validation | Passed | Runs #7, #15, #20 and #22 on `windows-latest`; #22 also passed initializer idempotence and Git-ignore checks |
-| Windows build | Not run | No successful build result yet |
+| Visual Studio | Reported installed | User selected Visual Studio 2022; exact installation components not yet confirmed |
+| MSBuild | Not detected in current PowerShell session | May be missing or not on PATH; check Developer PowerShell / Visual Studio Installer |
+| NuGet CLI | Not detected in current PowerShell session | Install local `nuget.exe` or use a compatible Visual Studio restore workflow |
+| NuGet restore | Not run | Must run after build tools/NuGet CLI are available |
+| Main server build | Blocked / not run | `Spike.Runtime.dll` missing from repository; package restore and toolchain not yet ready |
 | Server startup | Not run | No runtime claim can be made |
 | Client compatibility | Not tested | Requires authorized client files and controlled test setup |
 | Security review | In progress | Targeted logging changes only; legacy MD5/password/token design and other risks remain |
@@ -43,8 +47,9 @@
 - Tracked proxy lockfile: `pepperspraySocketIOProxy/package-lock.json`, lockfile version 1
 - Tracked DLLs include `pepperspray/dlls/ThreeDXChat.Networking.dll` and `pepperspray/dlls/UnityEngine.dll`; rights and suitability are not yet established.
 - `Spike.Runtime.dll` is referenced by the main project but is not present in the tracked baseline tree.
-- The main server requires `peppersprayData/configuration.xml` and `peppersprayData/database/database.sqlite`; the Windows initializer creates the directory and sanitized config, while SQLite is expected to create the database file.
-- No Windows build or runtime test has been completed.
+- The main server requires `peppersprayData/configuration.xml` and `peppersprayData/database/database.sqlite`; the Windows initializer created the config and database directory on the owner's Windows 11 machine. The SQLite database file is expected to be created by the legacy SQLite connection on first startup.
+- The owner-host preflight detected 40 missing/error findings. The output includes NuGet-managed assemblies that are expected to become available after package restore, missing external/game DLL references, and missing MSBuild/NuGet commands. These categories must be separated after restore and toolchain setup.
+- No Windows build or server runtime test has been completed.
 
 ## Confirmed work in this documentation branch
 
@@ -58,9 +63,13 @@
 - [x] Excluded runtime configuration, databases and proxy logs from Git.
 - [x] Added a Windows GitHub Actions validation workflow; first run passed.
 - [x] Added a test-results log and changelog.
+- [x] Ran Windows preflight on the owner's Windows 11 machine.
+- [x] Initialized local runtime configuration and database directory on the owner's Windows 11 machine.
 - [x] Opened [draft PR #1](https://github.com/FORME-TEAMS/pepperspray/pull/1) for review.
-- [ ] Run preflight on the Windows host.
-- [ ] Restore NuGet dependencies and identify the missing `Spike.Runtime.dll`.
+- [ ] Locate/activate Visual Studio 2022 MSBuild in the Windows developer environment.
+- [ ] Install or locate NuGet CLI and restore packages.
+- [ ] Re-run preflight after package restore to isolate genuinely missing external references.
+- [ ] Identify the missing `Spike.Runtime.dll` and verify external DLL provenance.
 - [ ] Build the main server project.
 - [ ] Install the proxy dependencies on Windows from the tracked lockfile.
 - [ ] Start services in an isolated Windows test environment.
@@ -79,13 +88,13 @@
 
 ## Current sprint
 
-**Sprint 1 — Windows source audit and first reproducible build**
+**Sprint 1 — Windows toolchain, package restore and first reproducible build**
 
 Next tasks:
-1. Run `recovery/scripts/Invoke-Preflight.ps1` on Windows and save its output.
-2. Run `recovery/scripts/Initialize-PeppersprayData.ps1` and verify the generated local config.
-3. Restore NuGet packages.
-4. Identify the missing `Spike.Runtime.dll` and verify all external reference provenance.
+1. Open Developer PowerShell for Visual Studio 2022 and confirm MSBuild is discoverable.
+2. Install/locate NuGet CLI and restore `pepperspray.sln`.
+3. Re-run preflight; separate package references resolved by restore from truly missing external DLLs.
+4. Identify the missing `Spike.Runtime.dll` and verify external reference provenance.
 5. Build `pepperspray/pepperspray.csproj` separately.
 6. Run `npm ci` in the proxy folder and record Node/npm versions.
 7. Record build output and exact blockers in [TEST_RESULTS.md](TEST_RESULTS.md).
