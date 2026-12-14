@@ -104,6 +104,7 @@ Source: owner-provided `dotnet --info`, `dotnet --list-sdks` and `dotnet --list-
 - [x] Changed the smoke test to request its password through hidden console input, removing the fragile PowerShell SecureString-to-environment conversion.
 - [x] Upgraded the smoke-test MySqlConnector dependency from 2.4.0 to 2.6.2 to move beyond the affected versions for GHSA-473q-m89c-ghf8.
 - [x] Owner reran the .NET 8 MariaDB smoke test successfully: connection, seven-table discovery, Dapper INSERT/SELECT, and BIGINT .NET-tick round-trip all passed.
+- [x] Owner reran tools/Pepperspray.DatabaseSmokeTest against MariaDB Server 10.11.16 at 127.0.0.1:3306: all seven permanent legacy tables found; isolated Dapper INSERT/SELECT and BIGINT .NET-tick round-trip passed.
 - [x] Added an initial MariaDB implementation of the legacy database operation surface in `Database.MariaDb.cs`.
 - [x] Added an isolated adapter integration harness that shadows all seven real table names with connection-local TEMPORARY TABLEs; it is ready for owner execution.
 - [x] Run adapter harness after explicit BIGINT tick mapping fix; owner output confirms all 43 assertions passed across seven entity groups, including DateTime tick read/update checks.
@@ -139,7 +140,7 @@ Next tasks:
 3. [ ] Confirm the generated runtime XML remains loopback-only; keep credentials in process environment and out of logs/repository.
 4. [x] Start the .NET 8 server in Debug; owner console confirms Chat/REST/Login listener binds. Clean shutdown evidence remains pending.
 5. [x] Run `Test-PeppersprayLocal.ps1`; owner output confirms Chat/Login TCP reachability and REST `/health` HTTP 200/body `ok`.
-6. [ ] Verify MariaDB connectivity from the running server, then disposable CRUD and persistence after restart.
+6. [~] Database smoke test confirms MariaDB 10.11.16 connectivity, all seven permanent legacy tables and isolated Dapper INSERT/SELECT + BIGINT tick round-trip. Still verify DB operations through the running main server process and persistence after restart.
 7. [ ] Build repeatable two-client protocol coverage for authentication, reconnect, room/group membership and event/chat delivery; preserve legacy wire names, payload formats and sequencing.
 8. [ ] Start the unchanged Node proxy loopback-only only after backend listeners pass; verify proxy-to-chat upstream.
 9. [ ] Record each result in `docs/TEST_RESULTS.md` with exact commit, environment, commands, expected/actual output and redacted logs.
