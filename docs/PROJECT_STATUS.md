@@ -168,3 +168,6 @@ At the end of each work session, update completed tasks and evidence, blockers, 
 
 
 **Diagnostic harness compile fix:** owner found CS0234 for `pepperspray.CIO` while compiling linked Parser.cs. Verified the namespace import was unused in Parser.cs and removed only that directive. Runtime behavior and protocol unchanged. Awaiting rerun/CI.
+
+
+**Default .NET 8 resolver finding:** owner confirmed the production-linked Parser fails under default resolution with FileNotFoundException for UnityEngine 1.0.0.0 while the custom AssemblyLoadContext serialization round-trip passes. Added a diagnostic-only default-context Resolving callback for UnityEngine to test explicit path resolution; awaiting owner run. No production code change.
