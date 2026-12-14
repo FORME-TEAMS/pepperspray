@@ -396,3 +396,20 @@ Record every build, startup, protocol, database and feature test here. Do not ma
 - **Logs/artifacts:** [GitHub Actions run #76](https://github.com/FORME-TEAMS/pepperspray/actions/runs/49367638647)
 - **Limitations:** this run does not launch the server, connect the server process to MariaDB, validate live CRUD/restart persistence, authenticate a user, open two client sessions, or test room/group/chat events. It therefore does not establish runtime or game-client compatibility.
 - **Follow-up:** Sprint 3 is the first private Windows runtime gate: server start, MariaDB process connection, loopback listener/health checks, then two-client legacy protocol tests.
+
+
+---
+
+### 2026-12-14 — Owner Windows MariaDB adapter integration rerun
+
+- **Branch/commit:** owner PowerShell session at `C:\\3DX`; exact Git branch and commit SHA not included in the submitted output.
+- **Machine:** owner Windows machine; PowerShell prompt `PS C:\\3DX>`.
+- **Component:** `tools/Pepperspray.DatabaseAdapterTest`, MariaDB-backed `Database` service and legacy CRUD adapter.
+- **Test type:** live MariaDB integration / persistence adapter / lifecycle and concurrency.
+- **Command:** `dotnet run --project .\\tools\\Pepperspray.DatabaseAdapterTest\\Pepperspray.DatabaseAdapterTest.csproj`.
+- **Expected result:** four Database.Read/Write lifecycle and serialization probes plus 43 legacy CRUD assertions pass against seven connection-local temporary tables.
+- **Actual result:** owner-provided console output reports every assertion PASS and final `RESULT: PASS`. Covered pooled connection lifecycle/materialization, serialized writes, generated IDs, lookup/update/delete operations for User, Character, PhotoSlot, FriendLiaison, Gift, OfflineMessage and BlacklistRecord, and BIGINT tick/DateTime compatibility.
+- **Result:** **PASS — 47/47 adapter assertions on the owner's Windows machine against MariaDB.**
+- **Limitations:** the harness uses connection-local temporary tables. This confirms .NET-to-MariaDB connectivity and adapter behaviour, but not the main server process startup, CRUD against the permanent application tables, restart persistence, login, room/group/chat traffic or client compatibility.
+- **Follow-up:** run the read-only Windows preflight and proceed to first server startup. The first `Invoke-Preflight.ps1` attempt was blocked by the machine's PowerShell Execution Policy (`PSSecurityException`); this is an execution-policy restriction, not a Pepperspray test failure. Use a process-scoped policy bypass for this one PowerShell session only; do not change LocalMachine or CurrentUser policy.
+- **Evidence:** user-provided PowerShell output in the project conversation; no credentials included.
