@@ -148,7 +148,18 @@ namespace pepperspray.ChatServer
 
     internal void Sink<T>(IPromise<T> promise)
     {
+      if (promise == null)
+      {
+        return;
+      }
 
+      // Every fire-and-forget network operation must have an explicit rejection
+      // handler. Otherwise failed writes can disappear without taking the
+      // affected connection through its normal disconnect path.
+      promise.Done(
+        _ => { },
+        exception => Log.Error("Unhandled asynchronous chat operation failed: {exception}", exception)
+      );
     }
 
     internal PlayerHandle ConnectPlayer(CIOSocket socket)
@@ -211,7 +222,7 @@ namespace pepperspray.ChatServer
     internal bool CheckPlayerTimedOut(PlayerHandle handle)
     {
       var delta = DateTime.Now - handle.Stream.LastCommunicationDate;
-      if (delta.Seconds > this.config.PlayerInactivityTimeout)
+      if (delta.TotalSeconds > this.config.PlayerInactivityTimeout)
       {
         Log.Information("Disconnecting player {player}/{hash}/{endpoint} due to time out (last heard of {delta} ago)",
           handle.Name,
