@@ -5,7 +5,7 @@
 **Migration plan:** [NET8_MARIADB_MIGRATION.md](NET8_MARIADB_MIGRATION.md)  
 **Architecture decisions:** [ARCHITECTURE_DECISIONS.md](ARCHITECTURE_DECISIONS.md)  
 **Supported server OS:** Windows only  
-**Active work branch:** `recovery/direct-net8-mariadb`  
+**Active work branch:** `feature/chat-runtime-reliability` (draft PR #3; based on `recovery/direct-net8-mariadb`)  
 **Legacy baseline:** `master` at `e6afef4a49666d6c45630d3844a96dbb2328d414`
 
 ## Approved decisions
@@ -38,18 +38,18 @@
 | XAMPP database service (Control Panel label: MySQL) | Verified by owner SQL query | MariaDB Server `10.11.16`, TCP port `3306`; SQL version query succeeded. Dedicated database `pepperspray_dev` was created successfully by `LifeGold`; application-level .NET connection and table privileges still need verification |
 | Node/npm | Not verified in latest output | Record `node --version` and `npm --version` |
 | NuGet restore for legacy solution | Owner-reported partial success | Prior console summary reported 38 packages restored; legacy full-solution restore/build was not yet clean |
-| Legacy main server project | Not yet converted | Old-style csproj, .NET Framework 4.6.1, Debug x86, explicit Compile/Reference entries, packages.config |
+| Legacy main server project | Retained unchanged as fallback | Old-style csproj, .NET Framework 4.6.1, Debug x86, explicit Compile/Reference entries, packages.config; the side-by-side SDK project is the .NET 8 runtime target |
 | Legacy plugin | Isolated / not converted | .NET Framework 4.0; machine-specific game DLL paths |
 | Socket.IO proxy | Keep unchanged initially | Separate Node.js project with Express/Socket.IO/Winston and lockfile |
 | Legacy baseline storage | SQLite retained for comparison | Old `pepperspray.csproj` and `SharedServices/Database.cs` remain untouched; new .NET 8 project excludes the old Database service and compiles the MariaDB implementation |
 | MariaDB schema | Applied and verified by owner | `pepperspray_dev` contains all seven expected legacy tables (`SHOW TABLES`: 7 rows). Column/index details and data CRUD still need separate verification |
 | Missing external assembly audit | Open blocker | Main csproj includes machine-specific paths for Spike.Runtime, ThreeDXChat.Networking and UnityEngine; Spike.Runtime is not in tracked tree |
 | .NET 8 SDK-style project conversion | Side-by-side project created; Windows CI build PASS | Added `pepperspray/pepperspray.net8.csproj` targeting `net8.0-windows` x64. Legacy project file remains untouched. The new project preserves the legacy explicit compile inventory, excludes the old SQLite `SharedServices/Database.cs`, and includes the MariaDB service/adapter. |
-| Main server build on .NET 8 | Windows CI PASS; local owner build pending | GitHub Actions Windows runner: `dotnet restore` succeeded; server `dotnet build` succeeded with 42 warnings and 0 errors. Adapter integration harness also compiled with 0 warnings and 0 errors. This is CI evidence, not yet a build on the owner's PC. |
+| Main server build on .NET 8 | Windows CI PASS; owner-local build PASS | Windows CI and the owner's Windows machine both restored/built `pepperspray.net8.csproj`; latest CI run `49364430425` also builds the server and adapter harness successfully. Earlier server build reported 42 warnings and 0 errors. |
 | .NET 8 MariaDB smoke test | PASS (owner-run) | Owner output confirms MySqlConnector connected to MariaDB 10.11.16 at 127.0.0.1:3306 using `LifeGold`; all seven tables found; Dapper INSERT/SELECT and BIGINT .NET-tick round-trip passed. This is an isolated smoke test, not yet main-server integration |
 | Legacy MariaDB CRUD adapter | PASS — owner-run 43 CRUD assertions | User, Character, PhotoSlot, FriendLiaison, Gift, OfflineMessage and BlacklistRecord passed against seven connection-local temporary tables, including BIGINT tick round-trips. Permanent application tables were not changed. |
-| Main Database service integration seam | 3 owner-run probes PASS; legacy write serialization preserved in code | `Read`, materialized `IEnumerable`, and `Write` probes passed in the owner-run 46-check suite. Wrapper now also uses `ReaderWriterLockSlim` to preserve the old exclusive-write / concurrent-read boundary. A fourth concurrency assertion was added and compiles in CI; owner execution against MariaDB is pending. |
-| Server startup / client compatibility | Not run | No runtime claim |
+| Main Database service integration seam | PASS — 4 lifecycle probes and 47 assertions (owner-run) | `Read`, materialized `IEnumerable`, `Write`, and serialized concurrent writes passed against the isolated MariaDB harness. The adapter now wraps each write callback in a MariaDB transaction; latest CI also builds the harness. |
+| REST listener startup path | Implemented; runtime not yet run | Watson 2.1.7 startup waits for `IsListening`; `/health` is registered. Build success does not prove a running process. |\n| Loopback listener smoke test | Added; PowerShell syntax CI PASS | `Test-PeppersprayLocal.ps1` refuses non-loopback config, probes Chat/Login TCP and checks REST `/health`; it does not authenticate or test MariaDB/client protocol. |\n| Gameplay reliability review | Code changes + Windows CI PASS | Atomic lobby slowmode, expulsion-record locking, room-owner authorization/duplicate protection, group ID uniqueness/idempotent login joins, and synchronized world player removal. End-to-end multiplayer tests remain pending. |\n| Login listener lifecycle | Code changes + Windows CI PASS | Session token is associated with its client, disconnected sessions are removed without deleting a replacement connection, and broadcasts await write promises. Client protocol validation remains pending. |\n| Server startup / client compatibility | Not run | No runtime claim; local loopback start and client/protocol checks remain outstanding. |
 | Security review | In progress | Targeted log redactions exist; weak legacy password/token design and protocol risks remain |
 
 ## Verified local toolchain report
@@ -61,7 +61,7 @@ Source: owner-provided `dotnet --info`, `dotnet --list-sdks` and `dotnet --list-
 - Active MSBuild: `18.6.4+96856fd72`.
 - Installed SDKs: `8.0.428`, `9.0.315`, `10.0.301`.
 - Installed .NET runtimes include `Microsoft.NETCore.App 8.0.34` and `Microsoft.AspNetCore.App 8.0.34`; 8.0.28, 9.0.17 and 10.0.9 are also listed.
-- .NET 8 SDK and runtime are therefore present; this is not yet evidence that the project restores or builds.
+- .NET 8 SDK and runtime are present. The side-by-side server project has since passed Windows CI restore/build and owner-local restore/build.
 - MAUI/iOS/Android/Mac Catalyst workloads are listed, but they are not required for this Windows server project. Do not run `dotnet workload restore` for the server migration.
 - The initial `dotnet --info` reported no `global.json`; this branch now adds one to select SDK `8.0.428` consistently.
 - XAMPP SQL query returned `10.11.16-MariaDB`, `MariaDB Server`, port `3306`; this confirms the local database engine/version and successful CLI query, not yet a connection from the Pepperspray process.
