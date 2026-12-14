@@ -44,6 +44,27 @@ try
     await using var connection = new MySqlConnection(builder.ConnectionString);
     await connection.OpenAsync();
 
+    // Exercise the production Database service boundary separately. These probes
+    // are read-only and use the permanent Gift table only for COUNT queries.
+    Environment.SetEnvironmentVariable("PEPPERSPRAY_DB_HOST", host);
+    Environment.SetEnvironmentVariable("PEPPERSPRAY_DB_PORT", portText);
+    Environment.SetEnvironmentVariable("PEPPERSPRAY_DB_NAME", database);
+    Environment.SetEnvironmentVariable("PEPPERSPRAY_DB_USER", userName);
+    Environment.SetEnvironmentVariable("PEPPERSPRAY_DB_PASSWORD", password);
+
+    var expectedGiftCount = await connection.ExecuteScalarAsync<uint>(
+        "SELECT COUNT(Id) FROM `Gift` WHERE RecepientId=@RecipientId;",
+        new { RecipientId = 0u });
+
+    var databaseService = new Database();
+    databaseService.Inject();
+    var serviceReadCount = databaseService.Read(db => db.GiftsCount(0));
+    Check(serviceReadCount == expectedGiftCount, "Database.Read opens and disposes a pooled MariaDB connection");
+
+    var writeProbeMatched = false;
+    databaseService.Write(db => writeProbeMatched = db.GiftsCount(0) == expectedGiftCount);
+    Check(writeProbeMatched, "Database.Write executes its callback through a pooled MariaDB connection (read-only probe)");
+
     // TEMPORARY tables shadow the seven real tables only on this connection.
     // Adapter integration tests therefore cannot alter real application rows.
     string[] ddl =
@@ -114,7 +135,7 @@ try
     using var db = new MariaDbDatabaseConnection(connection, ownsConnection: false);
     RunAllAdapterChecks(db);
 
-    Console.WriteLine("RESULT: PASS — MariaDbDatabaseConnection passed legacy CRUD checks against seven connection-local temporary tables.");
+    Console.WriteLine("RESULT: PASS — Database service Read/Write lifecycle probes and MariaDbDatabaseConnection legacy CRUD checks passed against seven connection-local temporary tables.");
     return 0;
 }
 catch (Exception exception)
