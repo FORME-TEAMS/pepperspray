@@ -147,7 +147,7 @@ Write-Host ""
 Write-Host "Pepperspray runtime data is prepared." -ForegroundColor Green
 Write-Host "Configuration: $ConfigPath"
 Write-Host "Database directory: $DatabaseRoot"
-Write-Host "The SQLite file will be created by the server on first startup."
+Write-Host "The .NET 8 server uses MariaDB for application persistence; database credentials are supplied through PEPPERSPRAY_DB_* process environment variables."
 Write-Host "The default configuration binds server listeners to 127.0.0.1 only."
 Write-Host "Mail credentials are placeholders; configure SMTP before testing email features."
 Write-Host "No existing configuration or database files were overwritten."
