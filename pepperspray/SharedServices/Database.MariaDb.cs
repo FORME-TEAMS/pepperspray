@@ -441,14 +441,14 @@ namespace pepperspray.SharedServices
             public uint Id { get; set; }
             public int AdminFlags { get; set; }
             public uint Currency { get; set; }
-            public string Username { get; set; }
-            public string PasswordHash { get; set; }
-            public string Token { get; set; }
-            public string Status { get; set; }
+            public string Username { get; set; } = null!;
+            public string PasswordHash { get; set; } = null!;
+            public string Token { get; set; } = null!;
+            public string Status { get; set; } = null!;
             public long LastSeenAtTicks { get; set; }
             public long CreatedAtTicks { get; set; }
             public double TotalSecondsOnline { get; set; }
-            public string LastEndpoints { get; set; }
+            public string LastEndpoints { get; set; } = null!;
 
             public User ToModel() => new User
             {
@@ -466,13 +466,13 @@ namespace pepperspray.SharedServices
             public uint Id { get; set; }
             public uint UserId { get; set; }
             public uint SpouseId { get; set; }
-            public string AvatarSlot { get; set; }
+            public string AvatarSlot { get; set; } = null!;
             public uint NumberOfSlots { get; set; }
             public long LastLoginTicks { get; set; }
-            public string Name { get; set; }
-            public string Sex { get; set; }
-            public string Appearance { get; set; }
-            public string ProfileJSON { get; set; }
+            public string Name { get; set; } = null!;
+            public string Sex { get; set; } = null!;
+            public string Appearance { get; set; } = null!;
+            public string ProfileJSON { get; set; } = null!;
 
             public Character ToModel() => new Character
             {
@@ -489,8 +489,8 @@ namespace pepperspray.SharedServices
             public uint Id { get; set; }
             public uint SenderId { get; set; }
             public uint RecepientId { get; set; }
-            public string Identifier { get; set; }
-            public string Message { get; set; }
+            public string Identifier { get; set; } = null!;
+            public string Message { get; set; } = null!;
             public long DateTicks { get; set; }
 
             public Gift ToModel() => new Gift
