@@ -176,15 +176,13 @@ namespace pepperspray.SharedServices
     {
       Log.Debug("Client {token} updating character {id} spouse to {spouseId}", token, id, spouseId);
 
-      var character = this.FindAndAuthorize(token, id);
-      var senderUser = this.db.Read((c) => c.UserFind(character.UserId));
-      var spouse = this.Find(spouseId);
-
-      if (spouse.SpouseId != 0)
+      if (id == 0 || spouseId == 0 || id == spouseId)
       {
-        Log.Warning("Client {token} from {id} were unable to update spouse of {spouseId} - married to another character!", token, id, spouseId);
         throw new NotAuthorizedException();
       }
+
+      var character = this.FindAndAuthorize(token, id);
+      var spouse = this.Find(spouseId);
 
       if (!this.actionsAuthenticator.AuthenticateAndFullfillMarryAgreement(character.Name, spouse.Name))
       {
@@ -192,30 +190,59 @@ namespace pepperspray.SharedServices
         throw new NotAuthorizedException();
       }
 
-      if (senderUser.Currency < CharacterService.WeddingPrice)
+      uint currentCurrency = 0;
+      try
+      {
+        // Re-read both characters and the account balance inside one write
+        // transaction. This prevents charging twice and prevents an already
+        // married character from acquiring a second spouse.
+        this.db.Write((c) =>
+        {
+          var account = c.UserFindByToken(token);
+          var storedCharacter = c.CharacterFindById(id);
+          var storedSpouse = c.CharacterFindById(spouseId);
+
+          if (storedCharacter.UserId != account.Id
+            || storedCharacter.SpouseId != 0
+            || storedSpouse.SpouseId != 0)
+          {
+            throw new NotAuthorizedException();
+          }
+
+          var senderUser = c.UserFind(account.Id);
+          currentCurrency = senderUser.Currency;
+          if (senderUser.Currency < CharacterService.WeddingPrice)
+          {
+            throw new NotEnoughCurrencyException();
+          }
+
+          senderUser.Currency -= CharacterService.WeddingPrice;
+          storedSpouse.SpouseId = storedCharacter.Id;
+          storedCharacter.SpouseId = storedSpouse.Id;
+
+          c.UserUpdate(senderUser);
+          c.CharacterUpdate(storedCharacter);
+          c.CharacterUpdate(storedSpouse);
+        });
+      }
+      catch (NotEnoughCurrencyException)
       {
         try
         {
-          this.loginServer.Emit(token, "alert", String.Format(Strings.NOT_ENOUGH_COINS_REQUIRED, CharacterService.WeddingPrice, senderUser.Currency));
+          this.loginServer.Emit(token, "alert", String.Format(Strings.NOT_ENOUGH_COINS_REQUIRED, CharacterService.WeddingPrice, currentCurrency));
         }
         catch (LoginServerListener.NotFoundException)
         {
           Log.Warning("Failed to notify {token} about failed marry operation - not found on login server!", token);
         }
 
-        throw new NotEnoughCurrencyException();
+        throw;
       }
 
-      senderUser.Currency -= CharacterService.WeddingPrice;
-      spouse.SpouseId = character.Id;
+      // Keep any in-memory logged character instances in sync with the
+      // committed database state.
       character.SpouseId = spouseId;
-
-      this.db.Write((c) =>
-      {
-        c.UserUpdate(senderUser);
-        c.CharacterUpdate(character);
-        c.CharacterUpdate(spouse);
-      });
+      spouse.SpouseId = id;
     }
 
     internal void UnsetCharacterSpouse(string token, uint id)
@@ -223,27 +250,41 @@ namespace pepperspray.SharedServices
       Log.Debug("Client {token} removing character {id} spouse", token, id);
 
       var character = this.FindAndAuthorize(token, id);
+      Character spouse = null;
 
-      try
+      this.db.Write((c) =>
       {
-        var spouse = this.Find(character.SpouseId);
-        if (spouse.SpouseId == character.Id)
+        var storedCharacter = c.CharacterFindById(id);
+        if (storedCharacter.SpouseId != 0)
         {
-          spouse.SpouseId = 0;
-          this.db.Write((c) => c.CharacterUpdate(spouse));
+          try
+          {
+            spouse = c.CharacterFindById(storedCharacter.SpouseId);
+            if (spouse.SpouseId == storedCharacter.Id)
+            {
+              spouse.SpouseId = 0;
+              c.CharacterUpdate(spouse);
+            }
+            else
+            {
+              Log.Warning("Client {token} of {id} found an inconsistent spouse link to {spouseId}", token, id, spouse.Id);
+            }
+          }
+          catch (Database.NotFoundException)
+          {
+            Log.Warning("Client {token} of {id} - spouse {spouseId} not found during divorce", token, id, storedCharacter.SpouseId);
+          }
+
+          storedCharacter.SpouseId = 0;
+          c.CharacterUpdate(storedCharacter);
         }
-        else
-        {
-          Log.Warning("Client {token} of {id} failed to unset spouse {spouseId} - not married!", token, id, spouse.Id);
-        }
-      }
-      catch (NotFoundException)
-      {
-        Log.Warning("Client {token} of {id} - failed to unset spouse - spouse not found!", token, id);
-      }
+      });
 
       character.SpouseId = 0;
-      this.db.Write((c) => c.CharacterUpdate(character));
+      if (spouse != null && spouse.SpouseId == id)
+      {
+        spouse.SpouseId = 0;
+      }
     }
 
     internal void DeleteCharacter(string token, uint id)
