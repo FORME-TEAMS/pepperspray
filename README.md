@@ -33,10 +33,16 @@ git checkout recovery/phase-0-foundation
 .\recovery\scripts\Initialize-PeppersprayData.ps1
 ```
 
-After the main server project has been built successfully, launch it with:
+After the main server project has been built successfully, start the main server in one PowerShell window:
 
 ```powershell
 .\recovery\scripts\Start-Pepperspray.ps1 -Configuration Debug
+```
+
+After `npm ci` has completed and the main server is running, start the Socket.IO proxy in a second PowerShell window:
+
+```powershell
+.\recovery\scripts\Start-PeppersprayProxy.ps1
 ```
 
 The sample configuration binds listeners to `127.0.0.1` and disables public sign-up by default. It is for local validation only. See [WINDOWS_BUILD_GUIDE.md](docs/WINDOWS_BUILD_GUIDE.md) before attempting a build or startup.
