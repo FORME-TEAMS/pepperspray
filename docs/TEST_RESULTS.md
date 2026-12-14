@@ -304,3 +304,15 @@ Record every build, startup, protocol, database and feature test here. Do not ma
 - **Result:** PASS for the MariaDB adapter and `Database` service boundary test.
 - **Limitations:** the main server project has not yet been restored or built; this does not prove process startup, DI runtime behaviour, login, room/chat compatibility or client connection.
 - **Follow-up:** restore/build the new side-by-side SDK-style project `pepperspray/pepperspray.net8.csproj` on Windows.
+### 2026-12-14 — Windows CI build of SDK-style .NET 8 server and adapter harness
+
+- **Branch/commit:** `recovery/direct-net8-mariadb` / `6ff0c54e71c0daef72af4fd6c2767ba10e2aeb46`
+- **Machine:** GitHub-hosted Windows runner
+- **Toolchain:** .NET SDK 8.0.428 selected by root `global.json`
+- **Component:** `pepperspray/pepperspray.net8.csproj` (`net8.0-windows`, x64) and `tools/Pepperspray.DatabaseAdapterTest`
+- **Test type:** restore / build
+- **Steps:** `dotnet restore` and `dotnet build` for the server project; `dotnet build` for the MariaDB adapter integration harness.
+- **Actual result:** restore succeeded; server build succeeded with 42 warnings and 0 errors; adapter harness build succeeded with 0 warnings and 0 errors.
+- **Warnings:** remaining warnings are legacy source quality/analyzer items (notably `CA2200` rethrow patterns, duplicate using directives, unused/unreachable code, and SQLite package RID metadata). The earlier NU1904 IpMatcher and NU1903 Newtonsoft.Json audit warnings disappeared after upgrading those package references.
+- **Result:** PASS for Windows CI restore/build. This is not a local build on the owner's machine and does not prove server startup or client compatibility.
+- **Follow-up:** owner pulls latest branch, runs local restore/build, then executes the updated MariaDB adapter harness. A new concurrency assertion has been added after the previously owner-verified 46-check run; the updated total is 47 and needs a fresh owner-run result.
