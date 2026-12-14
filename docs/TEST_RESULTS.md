@@ -212,3 +212,23 @@ Record every build, startup, protocol, database and feature test here. Do not ma
 - **Security note:** GHSA-473q-m89c-ghf8 concerns password disclosure in a specific zero-configuration TLS configuration using VerifyCA/VerifyFull without a configured CA. Local loopback was not the attack scenario in the advisory, but the dependency should still be updated. For future remote hosting, configure CA-validated TLS and keep the provider patched.
 - **Evidence:** owner-provided console output in this conversation.
 
+
+
+### 2026-12-14 — .NET 8 to XAMPP MariaDB smoke test PASS
+
+- **Branch:** `recovery/direct-net8-mariadb`
+- **Machine:** Owner Windows x64 environment; .NET SDK 8.0.428
+- **Database:** XAMPP MariaDB Server 10.11.16 at `127.0.0.1:3306`; database `pepperspray_dev`; account `LifeGold`
+- **Component:** `tools/Pepperspray.DatabaseSmokeTest`
+- **Test type:** provider connectivity, schema discovery and isolated Dapper round-trip
+- **Steps:** ran the .NET 8 smoke-test console program; entered password at hidden interactive prompt
+- **Actual output:**
+  - `Connected: MariaDB Server 10.11.16-MariaDB`
+  - `Endpoint: 127.0.0.1:3306; database: pepperspray_dev`
+  - `Schema check: PASS (7 legacy tables found).`
+  - `Dapper INSERT/SELECT and BIGINT .NET-tick round-trip: PASS.`
+  - `RESULT: PASS`
+- **Result:** PASS for the isolated .NET 8 + MySqlConnector + Dapper integration test
+- **Limitations:** does not yet prove that the main Pepperspray server project builds, that its existing Database service uses MariaDB, or that all seven legacy CRUD method groups work against the new provider.
+- **Follow-up:** preserve the existing `DatabaseConnection` method contract and convert the main server project to SDK-style `net8.0` before switching the runtime database implementation.
+- **Security:** MySqlConnector dependency in the smoke-test project is 2.6.2; password was entered interactively and was not included in the repository or pasted output.
