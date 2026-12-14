@@ -116,7 +116,8 @@ A task is complete only when:
 5. Convert the existing `pepperspray.csproj` to SDK-style `net8.0` on this branch, preserving source files and x64 intent.
 6. Run the first Windows build, record each compiler error and resolve only evidence-backed issues.
 7. [x] Implement and validate MariaDB persistence operations behind the legacy method contract in an isolated adapter harness; owner confirmed 43 passing assertions across seven temporary tables.
-8. Inspect the main server's current `Database` wrapper, service construction/DI path and old project references; prepare a minimal integration plan before changing runtime wiring.
-9. Convert the main server project to SDK-style `net8.0`, wire the tested MariaDB adapter behind the existing service boundary, then run restore/build on Windows.
+8. [x] Inspect the legacy `Database` wrapper. Confirmed it owns SQLite-specific pooled connections, reader/writer locking and `Read(Func<DatabaseConnection,...>)` / `Write(Action<DatabaseConnection>)`; the standalone MariaDB adapter is not a drop-in replacement.
+9. Refactor the storage boundary to preserve the existing service call-site contract while replacing SQLite-specific lifecycle with MariaDB connection lifecycle; use provider-managed pooling and ensure connections are scoped/disposed per operation.
+10. Convert the main server project to SDK-style `net8.0`, wire the tested MariaDB adapter behind the existing service boundary, then run restore/build on Windows.
 
 Do not claim a successful build, MariaDB connection, or server startup until the corresponding test has actually passed.
