@@ -1,0 +1,47 @@
+name: Pepperspray .NET 8 server build
+
+on:
+  push:
+    branches:
+      - recovery/direct-net8-mariadb
+    paths:
+      - "pepperspray/**"
+      - "tools/Pepperspray.DatabaseAdapterTest/**"
+      - "global.json"
+      - ".github/workflows/net8-server-build.yml"
+  pull_request:
+    paths:
+      - "pepperspray/**"
+      - "global.json"
+      - ".github/workflows/net8-server-build.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  build-server:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.428"
+
+      - name: Show selected SDK
+        shell: pwsh
+        run: dotnet --info
+
+      - name: Restore .NET 8 server project
+        shell: pwsh
+        run: dotnet restore .\pepperspray\pepperspray.net8.csproj
+
+      - name: Build .NET 8 server project
+        shell: pwsh
+        run: dotnet build .\pepperspray\pepperspray.net8.csproj --no-restore --configuration Debug
+
+      - name: Build MariaDB adapter integration harness
+        shell: pwsh
+        run: dotnet build .\tools\Pepperspray.DatabaseAdapterTest\Pepperspray.DatabaseAdapterTest.csproj --configuration Debug

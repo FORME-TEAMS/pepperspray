@@ -1,6 +1,6 @@
 # Pepperspray — Test Results Log
 
-Record every build, startup, protocol, and feature test here. Do not mark a test as passed without evidence.
+Record every build, startup, protocol, database and feature test here. Do not mark a test as passed without evidence.
 
 ## Test report template
 
@@ -8,7 +8,7 @@ Record every build, startup, protocol, and feature test here. Do not mark a test
 
 - **Branch/commit:**
 - **Machine:** Windows edition/build, CPU, RAM
-- **Toolchain:** Visual Studio/MSBuild, .NET Framework targeting/runtime, Node/npm
+- **Toolchain:** .NET SDK, MSBuild, NuGet, Node/npm, MariaDB
 - **Component:**
 - **Test type:** static / restore / build / startup / integration / load / security
 - **Preconditions:**
@@ -36,9 +36,7 @@ Record every build, startup, protocol, and feature test here. Do not mark a test
 - **Expected result:** identify project layout and declared build dependencies
 - **Actual result:** three projects identified; main server targets .NET Framework 4.6.1, plugin targets .NET Framework 4.0, proxy manifest declares Express/Socket.IO/Winston
 - **Result:** PASS for static inventory only
-- **Limitations:** no NuGet restore, compilation, server startup, or client connection was performed
-
-No build or runtime test has passed yet.
+- **Limitations:** no compilation, server startup, MariaDB connection or client connection was performed
 
 ### 2026-12-14 — Windows recovery CI validation
 
@@ -47,16 +45,11 @@ No build or runtime test has passed yet.
 - **Toolchain:** GitHub Actions Windows runner; Node.js 20
 - **Component:** PowerShell recovery scripts, runtime XML initializer, Socket.IO proxy entry point
 - **Test type:** syntax / configuration validation
-- **Steps:**
-  1. Parse every `.ps1` recovery script with the PowerShell language parser.
-  2. Run `Initialize-PeppersprayData.ps1`.
-  3. Parse the generated XML; verify a 64-character hexadecimal token salt, loopback-only main listeners, disabled public sign-up, and creation of the SQLite parent directory.
-  4. Run `node --check pepperspraySocketIOProxy/app.js`.
-- **Expected result:** all PowerShell scripts parse; initializer creates a valid local-only config and database directory; proxy JavaScript parses.
-- **Actual result:** all workflow steps completed successfully.
+- **Expected result:** PowerShell scripts parse; initializer creates a valid local-only config and database directory; proxy JavaScript parses
+- **Actual result:** all workflow steps completed successfully
 - **Result:** PASS
 - **Logs/artifacts:** [GitHub Actions run #7](https://github.com/FORME-TEAMS/pepperspray/actions/runs/49284514519)
-- **Limitations:** this workflow does not restore NuGet/npm dependencies, compile the legacy .NET Framework server, create the SQLite database file, start the services, or test a client connection.
+- **Limitations:** no legacy .NET build, database file creation, server startup or client connection was tested
 
 ### 2026-12-14 — Windows CI security-log regression checks
 
@@ -65,15 +58,10 @@ No build or runtime test has passed yet.
 - **Toolchain:** PowerShell, Node.js 20
 - **Component:** LoginService and Socket.IO proxy logging
 - **Test type:** static security regression check
-- **Steps:**
-  1. Scan LoginService log statements for password hashes, new password hashes or session-token interpolation.
-  2. Scan the proxy for raw argument-payload logging and console output.
-  3. Re-run PowerShell syntax, runtime configuration generation/validation and Node syntax checks.
-- **Expected result:** no sensitive login/proxy payload logging patterns; all Windows recovery checks pass.
-- **Actual result:** all checks completed successfully.
-- **Result:** PASS
+- **Actual result:** targeted checks completed successfully
+- **Result:** PASS for the targeted static checks only
 - **Logs/artifacts:** [GitHub Actions run #15](https://github.com/FORME-TEAMS/pepperspray/actions/runs/49285130712)
-- **Limitations:** static pattern checks are not a full security audit and do not replace runtime log review or authentication redesign.
+- **Limitations:** not a full security audit or runtime log review
 
 ### 2026-12-14 — Windows CI idempotence and Git-ignore checks
 
@@ -82,31 +70,268 @@ No build or runtime test has passed yet.
 - **Toolchain:** PowerShell, Node.js 20, Git
 - **Component:** Windows runtime-data initializer and repository ignore rules
 - **Test type:** integration / configuration safety
-- **Steps:**
-  1. Initialize the local runtime configuration.
-  2. Hash the generated configuration, run the initializer again, and verify the existing file is unchanged.
-  3. Verify Git ignores the generated configuration and SQLite database paths.
-  4. Re-run PowerShell syntax, XML configuration, secret-log regression and Node syntax checks.
-- **Expected result:** initializer is idempotent and Git excludes local runtime data.
-- **Actual result:** all workflow steps completed successfully.
+- **Actual result:** initializer preserved the existing config on repeat execution; Git ignored generated runtime data; all workflow steps passed
 - **Result:** PASS
 - **Logs/artifacts:** [GitHub Actions run #22](https://github.com/FORME-TEAMS/pepperspray/actions/runs/49285535678)
-- **Limitations:** no legacy .NET build or server process was started.
+- **Limitations:** no legacy .NET build or server process was started
 
 ### 2026-12-14 — Owner Windows 11 preflight and runtime-data initialization
 
-- **Branch/commit:** Not captured in the supplied console output; verify the checkout before the build.
-- **Machine:** Owner-provided Windows 11 PowerShell session, repository directory `C:\3DX`.
-- **Toolchain:** Windows PowerShell; MSBuild and NuGet CLI were not discoverable in this session.
-- **Component:** recovery preflight and local runtime-data initializer.
-- **Test type:** environment preflight / configuration initialization.
-- **Steps:**
-  1. Set process-scoped PowerShell execution policy to Bypass.
-  2. Run `Invoke-Preflight.ps1`.
-  3. Run `Initialize-PeppersprayData.ps1`.
-- **Expected result:** preflight enumerates project files and installed tools; initializer creates a local XML config with a generated token salt and creates the SQLite parent directory.
-- **Actual result:** both scripts executed. Preflight detected Windows and all listed recovery/project files, but reported 40 missing/error findings, including unresolved assembly references and missing MSBuild/NuGet commands. Initializer created `C:\3DX\peppersprayData\configuration.xml` and `C:\3DX\peppersprayData\database\`; it confirmed loopback listener defaults and placeholder SMTP credentials.
-- **Result:** PASS for script execution and runtime-data initialization; BLOCKED for dependency restore and compilation.
-- **Logs/artifacts:** user-provided console output in the ChatGPT conversation. Do not share the generated configuration file because it contains a private token salt.
-- **Follow-up:** activate Visual Studio 2022 MSBuild in Developer PowerShell, install/locate NuGet CLI, restore packages, rerun preflight, then isolate remaining external DLL references. Do not fetch arbitrary DLLs.
+- **Branch/commit:** owner-provided checkout at `C:\3DX`; exact commit not captured
+- **Machine:** Owner Windows 11 PowerShell session
+- **Component:** recovery preflight and local runtime-data initializer
+- **Test type:** environment preflight / configuration initialization
+- **Actual result:** both scripts executed. Runtime configuration was created at `C:\3DX\peppersprayData\configuration.xml`; the SQLite database directory was created. Preflight found unresolved references and initially did not discover MSBuild/NuGet in that shell.
+- **Result:** PASS for script execution and local config initialization; compilation not tested
+- **Logs/artifacts:** user-provided console output in conversation; generated configuration contains a private salt and must not be shared
 
+### 2026-12-14 — Owner toolchain and legacy package restore (reported)
+
+- **Branch/commit:** exact checkout commit not captured
+- **Machine:** Owner Windows machine
+- **Toolchain:** Visual Studio 2022 Build Tools; NuGet CLI 8.0.1.101; owner also reports .NET 8 SDK x64 and MariaDB installed/working
+- **Component:** legacy solution dependency restore
+- **Test type:** toolchain / package restore
+- **Expected result:** package dependencies restore; legacy project can proceed to compile checks
+- **Actual result:** prior console summary reported 38 NuGet packages restored. The legacy .NET Framework 4.6.1 build remained blocked by missing targeting pack/reference assemblies and other external assembly references.
+- **Result:** PARTIAL PASS for package restore; legacy build BLOCKED
+- **Logs/artifacts:** owner-provided console output summarized in conversation; full output should be retained locally with secrets removed
+- **Follow-up:** new development path is the direct SDK-style .NET 8 conversion. This entry does not prove that the .NET 8 project compiles or that MariaDB is connected.
+
+### 2026-12-14 — Architecture decision and migration branch
+
+- **Branch:** `recovery/direct-net8-mariadb`, created from `recovery/phase-0-foundation`
+- **Component:** project governance and architecture
+- **Test type:** repository branch operation / documentation
+- **Expected result:** preserve foundation work and isolate direct .NET 8 + MariaDB modernization
+- **Actual result:** branch creation succeeded; roadmap, status and migration documents are being updated
+- **Result:** PASS for branch creation only
+- **Limitations:** no source project conversion, compilation, MariaDB schema, connection or server startup has been performed
+
+
+### 2026-12-14 — Owner .NET SDK/runtime inventory
+
+- **Branch/commit:** owner-provided checkout path `C:\\3DX`; active Git branch was not included in the pasted output
+- **Machine:** Windows reported by .NET host, OS version `10.0.19045`, RID `win-x64`; Windows edition and exact machine identity not shown
+- **Toolchain:** .NET SDKs `8.0.428`, `9.0.315`, `10.0.301`; initially selected SDK `10.0.301`; MSBuild `18.6.4+96856fd72`; .NET 8 runtime `Microsoft.NETCore.App 8.0.34` and `Microsoft.AspNetCore.App 8.0.34`
+- **Component:** local Windows .NET toolchain
+- **Test type:** environment inventory
+- **Expected result:** confirm .NET 8 SDK/runtime availability for the planned `net8.0` build
+- **Actual result:** SDK 8.0.428 and runtime 8.0.34 are installed. SDK 10.0.301 was selected by default because the output reports no `global.json` in the current directory hierarchy. The modernization branch now adds a repository-root `global.json` pinning SDK 8.0.428.
+- **Result:** PASS for SDK/runtime presence; project restore/build NOT RUN
+- **Logs/artifacts:** owner-provided console output in the ChatGPT conversation
+- **Follow-up:** from repository root run `dotnet --version` and verify it reports 8.0.428. Confirm the Git branch and working tree. The pasted output did not include MariaDB version/service results or Node/npm versions.
+- **Note:** MAUI/iOS/Android/Mac Catalyst workloads are not needed for this server project; no workload restore is required. Earlier notes describe Windows 11, while this output reports OS version 10.0.19045; confirm the actual Windows edition/build.
+
+
+
+### 2026-12-14 — Owner clarification: database runs through XAMPP
+
+- **Branch/commit:** owner-provided checkout; active branch not independently confirmed in this message
+- **Machine:** Owner Windows environment
+- **Component:** XAMPP database service (Control Panel module is labelled "MySQL")
+- **Test type:** environment clarification
+- **Expected result:** identify the available local database server for the MariaDB migration
+- **Actual result:** owner reports that the MySQL service through XAMPP is working. Apache Friends documents that XAMPP has shipped MariaDB instead of Oracle MySQL since XAMPP 5.5.30 / 5.6.14; the Control Panel continues to label the module "MySQL". Exact server engine/version, port and SQL connection result have not yet been captured.
+- **Result:** PARTIAL — local XAMPP database is reported working; exact MariaDB version and connection details NOT VERIFIED
+- **Follow-up:** run `SELECT VERSION() AS server_version, @@version_comment AS server_flavor, @@port AS server_port;` in phpMyAdmin's SQL tab. Do not share passwords or connection secrets.
+- **Reference:** https://www.apachefriends.org/faq_windows
+
+
+### 2026-12-14 — Owner XAMPP MariaDB version query
+
+- **Branch/commit:** owner-provided checkout at `C:\\3DX`; active branch not independently confirmed in the pasted output
+- **Machine:** Owner Windows environment; XAMPP local database service
+- **Toolchain:** XAMPP MariaDB command-line client; exact client version not separately recorded
+- **Component:** XAMPP SQL server
+- **Test type:** database connectivity / server identification
+- **Preconditions:** XAMPP database service running; local CLI connection to `127.0.0.1:3306`
+- **Steps:** executed a SQL query returning `VERSION()`, `@@version_comment` and `@@port`
+- **Expected result:** identify server engine, exact version and listening port
+- **Actual result:** `10.11.16-MariaDB`, `MariaDB Server`, port `3306`; query returned one row successfully
+- **Result:** PASS for local CLI query and server identification
+- **Limitations:** does not yet prove that the Pepperspray .NET process can connect; no schema or application database has been created by this test
+- **Follow-up:** create a dedicated local development database and least-privilege application user; then test a .NET 8 connection using MySqlConnector. Do not use the MariaDB root account in the server configuration and do not commit credentials.
+
+
+### 2026-12-14 — Created dedicated Pepperspray development database
+
+- **Branch/commit:** owner-provided PowerShell/MariaDB CLI session; active Git branch not included in the pasted output
+- **Machine:** Owner Windows environment; XAMPP MariaDB 10.11.16 on TCP port 3306
+- **Component:** MariaDB database provisioning
+- **Test type:** database DDL / permissions
+- **Preconditions:** connected to MariaDB as `LifeGold`
+- **Steps:** executed `CREATE DATABASE IF NOT EXISTS pepperspray_dev CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;`
+- **Expected result:** create the isolated `pepperspray_dev` database using utf8mb4
+- **Actual result:** MariaDB returned `Query OK, 1 row affected`
+- **Result:** PASS for database creation
+- **Limitations:** this confirms the account can create the database. It does not yet prove the .NET server can connect or that table creation, CRUD, transactions and migrations work.
+- **Follow-up:** verify `SELECT DATABASE();`, `SHOW GRANTS;`, and a temporary table create/drop inside `pepperspray_dev`. Keep credentials out of Git and logs.
+
+
+### 2026-12-14 — LifeGold database table DDL permissions
+
+- **Branch/commit:** owner-provided MariaDB CLI session; active Git branch not included in the pasted output
+- **Machine:** Owner Windows environment; XAMPP MariaDB 10.11.16 on TCP port 3306
+- **Component:** MariaDB privileges in `pepperspray_dev`
+- **Test type:** database DDL / permissions
+- **Preconditions:** connected as `LifeGold`; selected `pepperspray_dev`
+- **Steps:** created temporary table `__pepperspray_permission_check` with integer primary key, then dropped it
+- **Expected result:** account can create and drop tables in the dedicated development database
+- **Actual result:** both statements returned `Query OK`
+- **Result:** PASS for CREATE TABLE and DROP TABLE permissions
+- **Limitations:** does not establish least-privilege scope; full `SHOW GRANTS` was not provided. Does not test application connection or CRUD.
+- **Follow-up:** apply the reviewed seven-table schema migration, then verify tables and index definitions.
+
+
+### 2026-12-14 — Owner verified seven MariaDB application tables
+
+- **Branch/commit:** owner-provided MariaDB CLI session; active Git branch not included in the pasted output
+- **Machine:** Owner Windows environment; XAMPP MariaDB 10.11.16 on TCP port 3306
+- **Component:** `pepperspray_dev` initial schema
+- **Test type:** database schema verification
+- **Preconditions:** connected as `LifeGold` and selected `pepperspray_dev`; initial schema migration had been submitted
+- **Steps:** executed `SHOW TABLES;`
+- **Expected result:** all seven legacy application tables are present
+- **Actual result:** MariaDB returned seven rows: `blacklistrecord`, `character`, `friendliaison`, `gift`, `offlinemessage`, `photoslot`, `user`
+- **Result:** PASS for presence of all seven tables
+- **Limitations:** this does not verify each column, index, collation, CRUD behavior, .NET connectivity or server integration
+- **Follow-up:** run the .NET 8 smoke test in `tools/Pepperspray.DatabaseSmokeTest`.
+
+
+### 2026-12-14 — First .NET 8 MariaDB smoke-test attempt
+
+- **Branch/commit:** owner-provided Windows PowerShell session; exact local HEAD not included in the pasted output
+- **Machine:** Windows x64; .NET SDK 8.0.428 selected successfully
+- **Component:** `tools/Pepperspray.DatabaseSmokeTest`
+- **Test type:** .NET package restore and MariaDB connection smoke test
+- **Expected result:** open a .NET 8 connection to XAMPP MariaDB and verify seven tables plus isolated Dapper round-trip
+- **Actual result:** NuGet restore emitted NU1902 for MySqlConnector 2.4.0 / GHSA-473q-m89c-ghf8. Program then reported `PEPPERSPRAY_DB_PASSWORD` missing and returned exit code 2 before opening a database connection.
+- **Result:** FAIL / BLOCKED before connection; no database failure established
+- **Follow-up:** smoke test updated to prompt for password directly with hidden console input; MySqlConnector bumped to 2.6.2, which is above the advisory's patched minimum 2.6.1. Rerun after pulling latest branch.
+- **Security note:** GHSA-473q-m89c-ghf8 concerns password disclosure in a specific zero-configuration TLS configuration using VerifyCA/VerifyFull without a configured CA. Local loopback was not the attack scenario in the advisory, but the dependency should still be updated. For future remote hosting, configure CA-validated TLS and keep the provider patched.
+- **Evidence:** owner-provided console output in this conversation.
+
+
+
+### 2026-12-14 — .NET 8 to XAMPP MariaDB smoke test PASS
+
+- **Branch:** `recovery/direct-net8-mariadb`
+- **Machine:** Owner Windows x64 environment; .NET SDK 8.0.428
+- **Database:** XAMPP MariaDB Server 10.11.16 at `127.0.0.1:3306`; database `pepperspray_dev`; account `LifeGold`
+- **Component:** `tools/Pepperspray.DatabaseSmokeTest`
+- **Test type:** provider connectivity, schema discovery and isolated Dapper round-trip
+- **Steps:** ran the .NET 8 smoke-test console program; entered password at hidden interactive prompt
+- **Actual output:**
+  - `Connected: MariaDB Server 10.11.16-MariaDB`
+  - `Endpoint: 127.0.0.1:3306; database: pepperspray_dev`
+  - `Schema check: PASS (7 legacy tables found).`
+  - `Dapper INSERT/SELECT and BIGINT .NET-tick round-trip: PASS.`
+  - `RESULT: PASS`
+- **Result:** PASS for the isolated .NET 8 + MySqlConnector + Dapper integration test
+- **Limitations:** does not yet prove that the main Pepperspray server project builds, that its existing Database service uses MariaDB, or that all seven legacy CRUD method groups work against the new provider.
+- **Follow-up:** preserve the existing `DatabaseConnection` method contract and convert the main server project to SDK-style `net8.0` before switching the runtime database implementation.
+- **Security:** MySqlConnector dependency in the smoke-test project is 2.6.2; password was entered interactively and was not included in the repository or pasted output.
+
+
+### 2026-12-14 — Initial MariaDB adapter and isolated CRUD harness added
+
+- **Branch:** `recovery/direct-net8-mariadb`
+- **Files:** `pepperspray/SharedServices/Database.MariaDb.cs`, `tools/Pepperspray.DatabaseAdapterTest/`
+- **Implementation:** added a MariaDB/Dapper implementation for the original database operations across Character, User, PhotoSlot, FriendLiaison, Gift, OfflineMessage and BlacklistRecord. Existing operation names and not-found semantics are retained; query results are materialized before returning to avoid deferred enumeration on pooled connections.
+- **Date compatibility:** a Dapper type handler maps legacy DateTime values to/from BIGINT .NET ticks and recreates DateTime with Unspecified kind, matching the original tick-only SQLite representation.
+- **Safety of test harness:** it creates seven connection-local TEMPORARY TABLEs with the same names as the production tables. Those temporary tables shadow permanent tables only on the test connection; adapter CRUD assertions therefore do not alter permanent application rows.
+- **Coverage authored:** insert/update/delete/find/list/count operations and blacklist/friend query semantics across the seven model groups.
+- **Result:** implementation and test harness committed; compilation and execution NOT YET RUN. Do not treat adapter as integrated or verified.
+- **Next:** owner runs `dotnet run --project .\tools\Pepperspray.DatabaseAdapterTest\Pepperspray.DatabaseAdapterTest.csproj`; fix any compiler/runtime issues; then convert the main server project and wire the tested adapter.
+
+
+### 2026-12-14 — MariaDB adapter test reached DateTime tick mismatch
+
+- **Branch:** `recovery/direct-net8-mariadb`
+- **Machine:** Owner Windows PowerShell; .NET 8 SDK 8.0.428; XAMPP MariaDB 10.11.16
+- **Component:** `tools/Pepperspray.DatabaseAdapterTest` and `pepperspray/SharedServices/Database.MariaDb.cs`
+- **Test type:** integration
+- **Actual output:** compilation completed with CS8618 nullable-reference warnings in test POCOs; MariaDB password prompt succeeded; UserInsert, UserFind(username), UserFind(id), UserFindByToken passed; assertion `User DateTime tick read` failed.
+- **Result:** FAIL at exact LastSeenAt tick comparison; database connectivity and preceding User operations passed. No evidence that later CRUD assertions ran.
+- **Root cause status:** implicit global Dapper DateTime type-handler conversion was not reliable in this integration path. Exact stored/raw value was not yet separately printed, so the precise low-level behavior remains unconfirmed.
+- **Correction committed:** removed the implicit global DateTime handler. User/Character/Gift writes now pass explicit `.Ticks` BIGINT parameters; reads project BIGINT columns into `long` DTO properties and explicitly construct `DateTime(ticks, DateTimeKind.Unspecified)`. Extended assertions cover User LastSeenAt and CreatedAt read/update and Kind compatibility. CS8618 warnings in adapter/test POCO strings were suppressed with null-forgiving initializers without changing runtime data.
+- **Commit:** adapter/test changes are on `recovery/direct-net8-mariadb`; see latest branch files.
+- **Result after correction:** NOT RUN — awaiting owner rerun.
+- **Follow-up:** pull latest branch and rerun `dotnet run --project .\tools\Pepperspray.DatabaseAdapterTest\Pepperspray.DatabaseAdapterTest.csproj`.
+
+
+### 2026-12-14 — .NET 8 MariaDB legacy adapter integration test PASS (43 assertions)
+
+- **Branch:** `recovery/direct-net8-mariadb`
+- **Machine:** Owner Windows PowerShell; .NET SDK 8.0.428; XAMPP MariaDB Server 10.11.16 at `127.0.0.1:3306`; database `pepperspray_dev`; account `LifeGold`
+- **Component:** `tools/Pepperspray.DatabaseAdapterTest` and `pepperspray/SharedServices/Database.MariaDb.cs`
+- **Test type:** integration / legacy CRUD compatibility
+- **Steps:** ran `dotnet clean .\tools\Pepperspray.DatabaseAdapterTest\Pepperspray.DatabaseAdapterTest.csproj`, then `dotnet run --project .\tools\Pepperspray.DatabaseAdapterTest\Pepperspray.DatabaseAdapterTest.csproj`; supplied password through hidden prompt.
+- **Clean result:** BUILD SUCCEEDED; 0 warnings; 0 errors.
+- **Actual test result:** all 43 assertions printed PASS, followed by:
+  `RESULT: PASS — MariaDbDatabaseConnection passed legacy CRUD checks against seven connection-local temporary tables.`
+- **Coverage:** User insert/find by username/id/token/update and LastSeenAt/CreatedAt BIGINT tick round-trip plus DateTime Kind; Character insert/find variants/list/update and LastLogin ticks; PhotoSlot insert/get/find/list/update/delete; FriendLiaison insert/find in both participant orders/delete; Gift insert/find/count/paging/delete and Date ticks; OfflineMessage insert/find/delete; BlacklistRecord insert/find/list/delete.
+- **Data safety:** the harness creates connection-local MariaDB TEMPORARY TABLEs which shadow same-named permanent tables only on the test connection. These assertions did not operate on permanent application rows.
+- **Result:** PASS for the isolated adapter CRUD compatibility test.
+- **Limitations:** this does not prove that the main Pepperspray server project builds, that its DI/service layer uses the adapter, that a server process starts, or that a game client can authenticate/connect.
+- **Follow-up:** inspect the legacy Database service contract and DI construction path; convert the main server project to SDK-style `net8.0`, wire MariaDB behind the existing service boundary, then build and test server startup in loopback-only mode.
+
+
+### 2026-12-14 — MariaDB Database service wrapper added (verification pending)
+
+- Added `pepperspray/SharedServices/Database.MariaDb.Service.cs`.
+- Preserves the existing `Database.Read` / `Database.Write` callback pattern used by feature services, with the callback parameter inferred as `MariaDbDatabaseConnection`.
+- Opens one adapter connection per callback and disposes it at callback completion; MySqlConnector provider pooling is enabled.
+- Reads host, port, schema, user and password from `PEPPERSPRAY_DB_*` process environment variables. Schema, user and password are mandatory; no credential is stored in source.
+- Extended `tools/Pepperspray.DatabaseAdapterTest` to compile the wrapper and perform read-only `Gift` count probes through both `Read` and `Write`, before running the existing seven-table temporary-table CRUD suite.
+- The two wrapper probes and the updated harness have **not** yet been executed by the owner. No build or runtime success is claimed.
+- Integration constraint: the legacy old-style main csproj still compiles `SharedServices/Database.cs` (SQLite). The SDK-style .NET 8 conversion must exclude that file and include `Database.MariaDb.Service.cs` and `Database.MariaDb.cs`.
+- Next: owner runs the updated harness; then convert the main project and perform the first Windows restore/build.
+
+### 2026-12-14 — MariaDB service lifecycle + legacy CRUD integration PASS (46 assertions)
+
+- **Branch:** `recovery/direct-net8-mariadb`
+- **Machine:** Owner Windows PowerShell; .NET 8 SDK 8.0.428 available; XAMPP MariaDB 10.11.16 at `127.0.0.1:3306`; schema `pepperspray_dev`; account `LifeGold`
+- **Component:** `tools/Pepperspray.DatabaseAdapterTest`, `Database.MariaDb.Service.cs`, `Database.MariaDb.cs`
+- **Test type:** integration / service lifecycle / legacy CRUD compatibility
+- **Command:** `dotnet run --project .\tools\Pepperspray.DatabaseAdapterTest\Pepperspray.DatabaseAdapterTest.csproj`
+- **Credential handling:** owner supplied `PEPPERSPRAY_DB_PASSWORD` through a hidden PowerShell `Read-Host -AsSecureString` flow; no password was included in the transcript or source.
+- **Service lifecycle probes (3):** `Database.Read`, materialized `IEnumerable` after connection disposal, and `Database.Write` — all PASS.
+- **Legacy CRUD assertions (43):** User, Character, PhotoSlot, FriendLiaison, Gift, OfflineMessage and BlacklistRecord — all PASS, including BIGINT DateTime tick read/update and DateTime Kind compatibility.
+- **Actual result:** 46 individual PASS lines and final `RESULT: PASS` summary.
+- **Data safety:** service probes are read-only; CRUD assertions use seven connection-local MariaDB TEMPORARY TABLEs which shadow permanent tables only on the test connection.
+- **Result:** PASS for the MariaDB adapter and `Database` service boundary test.
+- **Limitations:** the main server project has not yet been restored or built; this does not prove process startup, DI runtime behaviour, login, room/chat compatibility or client connection.
+- **Follow-up:** restore/build the new side-by-side SDK-style project `pepperspray/pepperspray.net8.csproj` on Windows.
+### 2026-12-14 — Windows CI build of SDK-style .NET 8 server and adapter harness
+
+- **Branch/commit:** `recovery/direct-net8-mariadb` / `6ff0c54e71c0daef72af4fd6c2767ba10e2aeb46`
+- **Machine:** GitHub-hosted Windows runner
+- **Toolchain:** .NET SDK 8.0.428 selected by root `global.json`
+- **Component:** `pepperspray/pepperspray.net8.csproj` (`net8.0-windows`, x64) and `tools/Pepperspray.DatabaseAdapterTest`
+- **Test type:** restore / build
+- **Steps:** `dotnet restore` and `dotnet build` for the server project; `dotnet build` for the MariaDB adapter integration harness.
+- **Actual result:** restore succeeded; server build succeeded with 42 warnings and 0 errors; adapter harness build succeeded with 0 warnings and 0 errors.
+- **Warnings:** remaining warnings are legacy source quality/analyzer items (notably `CA2200` rethrow patterns, duplicate using directives, unused/unreachable code, and SQLite package RID metadata). The earlier NU1904 IpMatcher and NU1903 Newtonsoft.Json audit warnings disappeared after upgrading those package references.
+- **Result:** PASS for Windows CI restore/build. This is not a local build on the owner's machine and does not prove server startup or client compatibility.
+- **Follow-up:** owner pulls latest branch, runs local restore/build, then executes the updated MariaDB adapter harness. A new concurrency assertion has been added after the previously owner-verified 46-check run; the updated total is 47 and needs a fresh owner-run result.
+### 2026-12-14 — Owner-local .NET 8 build and MariaDB adapter suite PASS (47 assertions)
+
+- **Branch:** `recovery/direct-net8-mariadb`
+- **Machine:** Owner Windows PowerShell, local `C:\3DX` checkout
+- **Toolchain:** .NET SDK 8.0.428; target output `net8.0-windows`
+- **Restore command:** `dotnet restore .\pepperspray\pepperspray.net8.csproj`
+- **Restore result:** succeeded.
+- **Server build command:** `dotnet build .\pepperspray\pepperspray.net8.csproj --no-restore --configuration Debug`
+- **Server build result:** `pepperspray.dll` emitted to `pepperspray\bin\Debug\net8.0-windows`; build succeeded with 42 warnings and 0 errors.
+- **Warnings observed:** duplicate using directives (CS0105), lowercase type name (CS8981), unused variable/field (CS0168/CS0169), unreachable code (CS0162), uninitialized field (CS0649), stack-trace-losing rethrows (CA2200), and SQLite native runtime identifier warning (NETSDK1206). These are warnings, not build failures; several should be triaged before release.
+- **MariaDB test command:** `dotnet run --project .\tools\Pepperspray.DatabaseAdapterTest\Pepperspray.DatabaseAdapterTest.csproj`
+- **Actual result:** 47 PASS lines and final `RESULT: PASS`.
+- **Service checks (4):** pooled `Database.Read` lifecycle; materialized `IEnumerable` lifetime; `Database.Write` callback lifecycle; concurrent mutating `Database.Write` callbacks serialized to preserve legacy `ReaderWriterLockSlim` semantics.
+- **Legacy CRUD checks (43):** User, Character, PhotoSlot, Liaison, Gift, OfflineMessage and Blacklist operations, including BIGINT DateTime ticks and DateTime Kind compatibility.
+- **Data safety:** CRUD checks use seven MariaDB connection-local TEMPORARY TABLEs; permanent application tables were not changed.
+- **Credential handling:** password entry was hidden in the PowerShell/console prompts; no password appears in the supplied log.
+- **Result:** PASS for owner-local restore/build and the 47-assertion MariaDB adapter/service suite.
+- **Limitations:** the main server executable has not yet been started. This does not yet verify DI initialization, REST/Chat listeners, login, room/chat protocol, or game-client connectivity.
+- **Next:** review server startup configuration and binding addresses; launch only in loopback-only mode after verifying no public listener is enabled.

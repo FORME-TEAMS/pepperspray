@@ -2,110 +2,146 @@
 
 **Last updated:** 2026-12-14  
 **Roadmap:** [ROADMAP.md](ROADMAP.md)  
-**Supported server platform:** Windows only  
-**Active work branch:** `recovery/phase-0-foundation`  
-**Documentation review:** [Draft PR #1](https://github.com/FORME-TEAMS/pepperspray/pull/1)
+**Migration plan:** [NET8_MARIADB_MIGRATION.md](NET8_MARIADB_MIGRATION.md)  
+**Architecture decisions:** [ARCHITECTURE_DECISIONS.md](ARCHITECTURE_DECISIONS.md)  
+**Supported server OS:** Windows only  
+**Active work branch:** `recovery/direct-net8-mariadb`  
+**Legacy baseline:** `master` at `e6afef4a49666d6c45630d3844a96dbb2328d414`
+
+## Approved decisions
+
+- [x] Target .NET 8 for the direct server modernization (explicit owner choice).
+- [x] MariaDB will replace SQLite as the primary runtime database.
+- [x] Modernize the existing server project directly; no parallel clean-room server.
+- [x] Windows remains the only supported server build/runtime/deployment OS.
+- [x] Keep the Node.js Socket.IO proxy initially.
+- [x] Keep the .NET Framework 4.0 game plugin isolated until its role and compatibility requirements are understood.
+
+**Runtime lifecycle warning:** .NET 8 reached end of support on 2026-11-10. This choice is recorded as requested, but the runtime will not receive further Microsoft security servicing. Before public/production deployment, explicitly revisit moving to a supported LTS release. See [Microsoft's .NET support policy](https://dotnet.microsoft.com/en-us/platform/support/policy).
 
 ## Current state
 
 | Area | Status | Evidence / notes |
 |---|---|---|
-| Legacy repository located | Done | `FORME-TEAMS/pepperspray` |
-| Legacy baseline identified | Done | Commit/tree: `e6afef4a49666d6c45630d3844a96dbb2328d414` |
-| Windows-only platform decision | Accepted | Windows is the only supported server build/runtime/deployment OS |
-| Source tree inventoried at high level | Done | 134 tracked blobs in baseline tree |
-| Main server project inspected | Partial | Old-style C# project; targets .NET Framework 4.6.1 |
-| Plugin project inspected | Partial | Targets .NET Framework 4.0; contains machine-specific game DLL paths |
-| Socket.IO proxy inspected | Partial | Express, Socket.IO 2.2, Winston; tracked npm lockfile v1 |
-| Initial static risk audit | Done | See [SERVER_AUDIT.md](SERVER_AUDIT.md); findings still require runtime verification |
-| Windows local config template | Added | `recovery/configuration.example.xml`; loopback listeners and disabled sign-up |
-| Windows data initializer | Added and run on owner PC | Owner's Windows 11 PowerShell output confirms configuration and SQLite directory creation |
-| Windows launchers | Added | `Start-Pepperspray.ps1` for the main server and `Start-PeppersprayProxy.ps1` for Socket.IO proxy |
-| Secret-log mitigation | Implemented, untested at runtime | LoginService and Socket.IO proxy no longer intentionally log password hashes/session tokens/payload contents |
-| Runtime data Git exclusions | Added | `peppersprayData/` and proxy log files ignored |
-| Read-only Windows preflight script | Run on owner PC | PowerShell execution succeeded; Windows and project files detected; 40 missing/error findings remain, mainly build tools and unresolved references |
-| Windows CI validation | Passed | Runs #7, #15, #20 and #22 on `windows-latest`; #22 also passed initializer idempotence and Git-ignore checks |
-| Visual Studio | Reported installed | User selected Visual Studio 2022; exact installation components not yet confirmed |
-| MSBuild | Not detected in current PowerShell session | May be missing or not on PATH; check Developer PowerShell / Visual Studio Installer |
-| NuGet CLI | Not detected in current PowerShell session | Install local `nuget.exe` or use a compatible Visual Studio restore workflow |
-| NuGet restore | Not run | Must run after build tools/NuGet CLI are available |
-| Main server build | Blocked / not run | `Spike.Runtime.dll` missing from repository; package restore and toolchain not yet ready |
-| Server startup | Not run | No runtime claim can be made |
-| Client compatibility | Not tested | Requires authorized client files and controlled test setup |
-| Security review | In progress | Targeted logging changes only; legacy MD5/password/token design and other risks remain |
+| Legacy repository and baseline | Done | `FORME-TEAMS/pepperspray`; baseline commit `e6afef4a49666d6c45630d3844a96dbb2328d414` |
+| Windows-only platform decision | Accepted | Windows development, build, test and hosting only |
+| Recovery foundation | Implemented | PowerShell preflight, initializer, launchers, sample config and Windows CI checks |
+| Owner Windows preflight/config initialization | Passed | Earlier user-provided preflight output confirms scripts executed and local config/database directory were created |
+| .NET SDK 8 | Verified installed | `8.0.428` at `C:\Program Files\dotnet\sdk` |
+| .NET 8 runtime | Verified installed | `Microsoft.NETCore.App 8.0.34` and `Microsoft.AspNetCore.App 8.0.34`; older 8.0.28 also present |
+| Other SDKs | Verified installed | .NET SDK 9.0.315 and 10.0.301 |
+| Default SDK selected by repository | .NET 8.0.428 pinned | Root `global.json` selects SDK 8.0.428 with latest-patch roll-forward; run `dotnet --version` from the repository root to verify the pin is active |
+| SDK pin | Added to this branch | Root `global.json` pins SDK 8.0.428 with latest-patch roll-forward for reproducible net8 builds |
+| Windows environment | Needs confirmation | Latest `dotnet --info` reports OS version 10.0.19045 (Windows 10 22H2); an earlier preflight note says Windows 11. Confirm whether this is the same machine/session and record edition/build |
+| Visual Studio 2022 Build Tools | Owner-reported available | Earlier output reported VS Build Tools; current `dotnet --info` does not prove MSBuild components for legacy project needs |
+| Git / Python / C++ v143 / Windows SDK / CMake | Owner-reported available | Exact versions not yet recorded |
+| XAMPP database service (Control Panel label: MySQL) | Verified by owner SQL query | MariaDB Server `10.11.16`, TCP port `3306`; SQL version query succeeded. Dedicated database `pepperspray_dev` was created successfully by `LifeGold`; application-level .NET connection and table privileges still need verification |
+| Node/npm | Not verified in latest output | Record `node --version` and `npm --version` |
+| NuGet restore for legacy solution | Owner-reported partial success | Prior console summary reported 38 packages restored; legacy full-solution restore/build was not yet clean |
+| Legacy main server project | Not yet converted | Old-style csproj, .NET Framework 4.6.1, Debug x86, explicit Compile/Reference entries, packages.config |
+| Legacy plugin | Isolated / not converted | .NET Framework 4.0; machine-specific game DLL paths |
+| Socket.IO proxy | Keep unchanged initially | Separate Node.js project with Express/Socket.IO/Winston and lockfile |
+| Legacy baseline storage | SQLite retained for comparison | Old `pepperspray.csproj` and `SharedServices/Database.cs` remain untouched; new .NET 8 project excludes the old Database service and compiles the MariaDB implementation |
+| MariaDB schema | Applied and verified by owner | `pepperspray_dev` contains all seven expected legacy tables (`SHOW TABLES`: 7 rows). Column/index details and data CRUD still need separate verification |
+| Missing external assembly audit | Open blocker | Main csproj includes machine-specific paths for Spike.Runtime, ThreeDXChat.Networking and UnityEngine; Spike.Runtime is not in tracked tree |
+| .NET 8 SDK-style project conversion | Side-by-side project created; Windows CI build PASS | Added `pepperspray/pepperspray.net8.csproj` targeting `net8.0-windows` x64. Legacy project file remains untouched. The new project preserves the legacy explicit compile inventory, excludes the old SQLite `SharedServices/Database.cs`, and includes the MariaDB service/adapter. |
+| Main server build on .NET 8 | Windows CI PASS; local owner build pending | GitHub Actions Windows runner: `dotnet restore` succeeded; server `dotnet build` succeeded with 42 warnings and 0 errors. Adapter integration harness also compiled with 0 warnings and 0 errors. This is CI evidence, not yet a build on the owner's PC. |
+| .NET 8 MariaDB smoke test | PASS (owner-run) | Owner output confirms MySqlConnector connected to MariaDB 10.11.16 at 127.0.0.1:3306 using `LifeGold`; all seven tables found; Dapper INSERT/SELECT and BIGINT .NET-tick round-trip passed. This is an isolated smoke test, not yet main-server integration |
+| Legacy MariaDB CRUD adapter | PASS — owner-run 43 CRUD assertions | User, Character, PhotoSlot, FriendLiaison, Gift, OfflineMessage and BlacklistRecord passed against seven connection-local temporary tables, including BIGINT tick round-trips. Permanent application tables were not changed. |
+| Main Database service integration seam | 3 owner-run probes PASS; legacy write serialization preserved in code | `Read`, materialized `IEnumerable`, and `Write` probes passed in the owner-run 46-check suite. Wrapper now also uses `ReaderWriterLockSlim` to preserve the old exclusive-write / concurrent-read boundary. A fourth concurrency assertion was added and compiles in CI; owner execution against MariaDB is pending. |
+| Server startup / client compatibility | Not run | No runtime claim |
+| Security review | In progress | Targeted log redactions exist; weak legacy password/token design and protocol risks remain |
+
+## Verified local toolchain report
+
+Source: owner-provided `dotnet --info`, `dotnet --list-sdks` and `dotnet --list-runtimes` output, plus owner-provided successful XAMPP MariaDB version query, 2026-12-14.
+
+- OS reported by .NET host: Windows, version `10.0.19045`, RID `win-x64`.
+- SDK pin added at repository root: `8.0.428`; verify from repository root with `dotnet --version`.
+- Active MSBuild: `18.6.4+96856fd72`.
+- Installed SDKs: `8.0.428`, `9.0.315`, `10.0.301`.
+- Installed .NET runtimes include `Microsoft.NETCore.App 8.0.34` and `Microsoft.AspNetCore.App 8.0.34`; 8.0.28, 9.0.17 and 10.0.9 are also listed.
+- .NET 8 SDK and runtime are therefore present; this is not yet evidence that the project restores or builds.
+- MAUI/iOS/Android/Mac Catalyst workloads are listed, but they are not required for this Windows server project. Do not run `dotnet workload restore` for the server migration.
+- The initial `dotnet --info` reported no `global.json`; this branch now adds one to select SDK `8.0.428` consistently.
+- XAMPP SQL query returned `10.11.16-MariaDB`, `MariaDB Server`, port `3306`; this confirms the local database engine/version and successful CLI query, not yet a connection from the Pepperspray process.
 
 ## Verified repository facts
 
-- Repository: `FORME-TEAMS/pepperspray`
-- Default branch: `master`
-- Baseline commit: `e6afef4a49666d6c45630d3844a96dbb2328d414`
-- Top-level solution: `pepperspray.sln`
-- Projects: `pepperspray`, `peppersprayPlugin`, `pepperspraySocketIOProxy`
-- Main server target framework: .NET Framework 4.6.1
-- Plugin target framework: .NET Framework 4.0
-- Proxy package manifest: Express `^4.17.1`, Socket.IO `^2.2.0`
-- Tracked proxy lockfile: `pepperspraySocketIOProxy/package-lock.json`, lockfile version 1
-- Tracked DLLs include `pepperspray/dlls/ThreeDXChat.Networking.dll` and `pepperspray/dlls/UnityEngine.dll`; rights and suitability are not yet established.
-- `Spike.Runtime.dll` is referenced by the main project but is not present in the tracked baseline tree.
-- The main server requires `peppersprayData/configuration.xml` and `peppersprayData/database/database.sqlite`; the Windows initializer created the config and database directory on the owner's Windows 11 machine. The SQLite database file is expected to be created by the legacy SQLite connection on first startup.
-- The owner-host preflight detected 40 missing/error findings. The output includes NuGet-managed assemblies that are expected to become available after package restore, missing external/game DLL references, and missing MSBuild/NuGet commands. These categories must be separated after restore and toolchain setup.
-- No Windows build or server runtime test has been completed.
+- Top-level solution: `pepperspray.sln`.
+- Projects: `pepperspray`, `peppersprayPlugin`, `pepperspraySocketIOProxy`.
+- Main server target framework: .NET Framework 4.6.1.
+- Main server Debug configuration currently targets x86.
+- Plugin target framework: .NET Framework 4.0.
+- Main project uses `packages.config` and explicit assembly references.
+- Main project references `Spike.Runtime.dll` through a machine-specific path outside the repository. This DLL is not present in the tracked baseline tree.
+- Main project contains machine-specific HintPaths for `ThreeDXChat.Networking.dll` and `UnityEngine.dll`, as well as tracked copies under `pepperspray/dlls`. Their usage, origin and redistribution rights require verification.
+- Main project REST listener uses legacy Watson 2.1.7 and HttpMultipartParser. The Watson/IpMatcher input-validation advisory requires a separate compatibility-aware HTTP-layer upgrade before public exposure; do not treat the current build as a security sign-off.
+- Main database wrapper uses a custom in-repository SQLite implementation and creates tables for `Character`, `User`, `PhotoSlot`, `FriendLiaison`, `Gift`, `OfflineMessage` and `BlacklistRecord`.
+- The Socket.IO proxy is a separate Node.js project.
+- The existing game plugin has .NET Framework 4.0 and absolute game DLL paths; it is not automatically part of the .NET 8 server conversion.
 
-## Confirmed work in this documentation branch
+## Confirmed recovery work
 
-- [x] Created isolated branch `recovery/phase-0-foundation` from `master`.
-- [x] Added the project landing page, roadmap and architecture decisions.
-- [x] Added the initial static server audit and Windows build guide.
-- [x] Added the read-only Windows preflight script.
-- [x] Added a loopback-only sample configuration.
-- [x] Added a PowerShell runtime-data initializer, main server launcher and Socket.IO proxy launcher.
-- [x] Redacted sensitive authentication values from the LoginService and Socket.IO proxy logs.
-- [x] Excluded runtime configuration, databases and proxy logs from Git.
-- [x] Added a Windows GitHub Actions validation workflow; first run passed.
-- [x] Added a test-results log and changelog.
-- [x] Ran Windows preflight on the owner's Windows 11 machine.
-- [x] Initialized local runtime configuration and database directory on the owner's Windows 11 machine.
-- [x] Opened [draft PR #1](https://github.com/FORME-TEAMS/pepperspray/pull/1) for review.
-- [ ] Locate/activate Visual Studio 2022 MSBuild in the Windows developer environment.
-- [ ] Install or locate NuGet CLI and restore packages.
-- [ ] Re-run preflight after package restore to isolate genuinely missing external references.
-- [ ] Identify the missing `Spike.Runtime.dll` and verify external DLL provenance.
-- [ ] Build the main server project.
-- [ ] Install the proxy dependencies on Windows from the tracked lockfile.
-- [ ] Start services in an isolated Windows test environment.
+- [x] Created isolated `recovery/phase-0-foundation` branch; `master` remains unchanged.
+- [x] Added project landing page, initial roadmap, status, audit and Windows build guide.
+- [x] Added read-only Windows preflight script.
+- [x] Added loopback-only sample runtime configuration.
+- [x] Added PowerShell runtime-data initializer and Windows launchers.
+- [x] Redacted sensitive authentication/proxy values from targeted logs.
+- [x] Excluded generated runtime configuration, SQLite data and proxy logs from Git.
+- [x] Added Windows GitHub Actions validation for PowerShell syntax, config generation, Node syntax, log regression, idempotence and Git-ignore checks.
+- [x] Ran preflight and local config initialization on owner's Windows machine.
+- [x] Created modernization branch `recovery/direct-net8-mariadb` from the recovery foundation.
+- [x] Captured installed .NET SDK/runtime versions from the owner.
+- [x] Added root `global.json` pinning .NET SDK `8.0.428`.
+- [x] Owner confirmed XAMPP database engine is MariaDB Server 10.11.16 on port 3306 using a successful SQL query.
+- [x] Owner created the dedicated `pepperspray_dev` database successfully using the `LifeGold` account.
+- [x] Owner verified `LifeGold` can create and drop a temporary table inside `pepperspray_dev`.
+- [x] Added an initial MariaDB DDL migration for the seven legacy entity tables and documented the SQLite-to-MariaDB mapping.
+- [x] Owner applied the migration and verified all seven expected tables are present in `pepperspray_dev`.
+- [x] Added an isolated .NET 8 MySqlConnector/Dapper smoke-test project.
+- [x] Changed the smoke test to request its password through hidden console input, removing the fragile PowerShell SecureString-to-environment conversion.
+- [x] Upgraded the smoke-test MySqlConnector dependency from 2.4.0 to 2.6.2 to move beyond the affected versions for GHSA-473q-m89c-ghf8.
+- [x] Owner reran the .NET 8 MariaDB smoke test successfully: connection, seven-table discovery, Dapper INSERT/SELECT, and BIGINT .NET-tick round-trip all passed.
+- [x] Added an initial MariaDB implementation of the legacy database operation surface in `Database.MariaDb.cs`.
+- [x] Added an isolated adapter integration harness that shadows all seven real table names with connection-local TEMPORARY TABLEs; it is ready for owner execution.
+- [x] Run adapter harness after explicit BIGINT tick mapping fix; owner output confirms all 43 assertions passed across seven entity groups, including DateTime tick read/update checks.
+- [x] Add and owner-verify the MariaDB-backed `Database` service wrapper; `Read`, materialized `IEnumerable`, and `Write` lifecycle probes all passed.
 
-## Blockers / risks to resolve
+## Current blockers / risks
 
-1. The main project references `Spike.Runtime.dll` via a machine-specific path. Its lawful source and availability must be established.
-2. The main project also has references to Unity/3DXChat-related assemblies. Their exact required versions and redistribution rights must be checked.
-3. The plugin project contains absolute paths under `E:\\Stuff\\...`; these are not portable and require a matching authorized client build if the plugin is needed.
-4. The plugin's declared protocol version and the server's configured minimum protocol version differ in the inspected source. Confirm the runtime path and expected client version before changing either.
-5. The legacy baseline logs password hashes/session tokens in LoginService and forwards/logs proxy payloads. The recovery branch has targeted redaction changes, but a full log review is still required.
-6. Token generation uses `System.Random` and MD5-based construction; password hashing uses MD5. Replace only after the compatibility contract is understood.
-7. TCP stream framing between the proxy and server needs a dedicated test; TCP does not preserve application message boundaries.
-8. No licence was found in the repository metadata during the initial inspection. Do not assume the code or bundled game-related binaries may be redistributed.
-9. GitHub Issues are disabled for this repository. Sprint checklists and progress are tracked in this document and Pull Requests.
+1. .NET 8 is end-of-support as of 2026-11-10; explicit production lifecycle risk.
+2. The latest host output identifies Windows build 19045, while earlier notes say Windows 11; confirm the actual OS edition/build before using it as a long-lived server host.
+3. `Spike.Runtime.dll` is missing from the tracked source tree and referenced through a machine-specific path. Verify whether source actually uses it and establish a legitimate source if required.
+4. `ThreeDXChat.Networking.dll` and `UnityEngine.dll` references need a source-usage audit and rights/provenance review.
+5. The main project is an old-style .NET Framework project. SDK-style conversion may surface API and package incompatibilities.
+6. The existing game plugin remains .NET Framework 4.0 and must be kept separate from the server conversion.
+7. SQLite data model attributes and custom query helpers need a mapping plan before moving to MariaDB.
+8. Preserve the legacy client/server protocol until compatibility tests prove changes safe.
+9. TCP stream framing must be tested; TCP does not preserve application message boundaries.
+10. Legacy MD5 password/token construction and any remaining secret logging require a compatibility-aware security migration.
+11. No licence was found in the repository metadata during initial inspection; do not assume game-related binaries can be redistributed.
 
 ## Current sprint
 
-**Sprint 1 — Windows toolchain, package restore and first reproducible build**
+**Sprint 2 — Direct .NET 8 conversion and MariaDB design**
 
 Next tasks:
-1. Open Developer PowerShell for Visual Studio 2022 and confirm MSBuild is discoverable.
-2. Install/locate NuGet CLI and restore `pepperspray.sln`.
-3. Re-run preflight; separate package references resolved by restore from truly missing external DLLs.
-4. Identify the missing `Spike.Runtime.dll` and verify external reference provenance.
-5. Build `pepperspray/pepperspray.csproj` separately.
-6. Run `npm ci` in the proxy folder and record Node/npm versions.
-7. Record build output and exact blockers in [TEST_RESULTS.md](TEST_RESULTS.md).
+1. Confirm the checkout is on `recovery/direct-net8-mariadb` and that the working tree is clean.
+2. Confirm SDK selection using `dotnet --version` from the repository root; it should report `8.0.428`.
+3. Record Windows edition/build and Node/npm versions; XAMPP database engine/version/port are verified.
+4. Audit all source usage of the unresolved/game-specific DLL references.
+5. Inventory package dependencies and .NET Framework-only APIs.
+6. [x] Add side-by-side SDK-style `pepperspray/pepperspray.net8.csproj` targeting `net8.0-windows` x64 with PackageReference dependencies; preserve the old csproj unchanged.
+7. [x] Windows CI and owner-local restore/build passed: main server build 42 warnings / 0 errors; adapter harness build 0 warnings / 0 errors.
+8. [x] Run `tools/Pepperspray.DatabaseSmokeTest`: owner confirmed .NET 8 connection, seven tables, Dapper INSERT/SELECT and BIGINT tick round-trip.
+9. Inventory all legacy `DatabaseConnection` methods and preserve their signatures/query semantics in a MariaDB adapter.
+10. [x] Compile and run `tools/Pepperspray.DatabaseAdapterTest`; owner output confirms 43 PASS assertions against seven MariaDB connection-local temporary tables.
+11. [x] Add `Database.MariaDb.Service.cs`, preserving the `Read`/`Write` callback API, using MySqlConnector pooling and a reader/writer lock to retain legacy write serialization.
+12. [x] Owner confirmed 47 PASS locally: 4 service lifecycle/concurrency probes + 43 legacy CRUD assertions across seven connection-local temporary tables.
+13. [x] Windows CI and owner-local restore/build passed for `pepperspray/pepperspray.net8.csproj` and the adapter harness. Main server process startup, DI runtime behaviour, and client compatibility remain unverified; do not switch solution entry point or expose listeners yet.
 
 ## Update protocol
 
-At the end of each work session, update:
-- completed tasks and evidence;
-- current blockers;
-- changed files and commit SHA;
-- tests run and results;
-- next 3–5 actions.
-
-Never mark a task done solely because code was written or a checkbox was selected. A build or runtime task requires actual test evidence.
+At the end of each work session, update completed tasks and evidence, blockers, changed files/commit SHA, tests and next actions. Never mark build or runtime work complete solely because code was written.
