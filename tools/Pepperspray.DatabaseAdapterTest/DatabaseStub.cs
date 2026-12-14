@@ -1,8 +1,7 @@
-using System;
 namespace pepperspray.SharedServices
 {
-    internal class Database
+    internal interface IDIService
     {
-        internal class NotFoundException : Exception { }
+        void Inject();
     }
 }
