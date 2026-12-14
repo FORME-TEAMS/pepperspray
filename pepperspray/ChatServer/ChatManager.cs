@@ -215,7 +215,10 @@ namespace pepperspray.ChatServer
       if (player.IsLoggedIn)
       {
         this.DispatchEvent(new PlayerLoggedOffEvent { Handle = player });
-        this.World.RemovePlayer(player);
+        lock (this)
+        {
+          this.World.RemovePlayer(player);
+        }
       }
     }
 
