@@ -1,6 +1,6 @@
 # MariaDB legacy database adapter integration test
 
-This project compiles the new `pepperspray/SharedServices/Database.MariaDb.cs` source file directly and exercises its legacy database method surface.
+This project compiles `pepperspray/SharedServices/Database.MariaDb.cs` and `Database.MariaDb.Service.cs` directly. It checks the production `Database.Read`/`Write` connection lifecycle with read-only probes, then exercises the adapter legacy CRUD method surface.
 
 It opens a connection to the dedicated `pepperspray_dev` database, then creates seven **connection-local TEMPORARY tables** with the production table names. In MariaDB, these temporary tables shadow permanent tables only on the current connection. All test inserts, updates and deletes therefore occur only in temporary tables and are discarded when the connection closes.
 
@@ -24,4 +24,4 @@ dotnet run --project .\tools\Pepperspray.DatabaseAdapterTest\Pepperspray.Databas
 
 The program prompts for the MariaDB password using hidden console input. It defaults to `127.0.0.1:3306`, database `pepperspray_dev`, user `LifeGold`. The test rejects a database name other than `pepperspray_dev`.
 
-This test does **not** switch the production `Database` service yet. It validates the adapter independently before the main server project is converted to SDK-style .NET 8 and the adapter is wired into the DI service.
+The production `Database.MariaDb.Service.cs` preserves the legacy callback boundary and creates/disposes one adapter per operation, relying on MySqlConnector pooling. The existing old-style main project still compiles the SQLite `Database.cs`; the upcoming SDK-style .NET 8 project conversion must explicitly exclude that legacy file and compile the MariaDB service instead. This harness validates the new service boundary independently of the full server build.
