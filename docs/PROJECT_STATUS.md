@@ -26,11 +26,17 @@
 | Legacy repository and baseline | Done | `FORME-TEAMS/pepperspray`; baseline commit `e6afef4a49666d6c45630d3844a96dbb2328d414` |
 | Windows-only platform decision | Accepted | Windows development, build, test and hosting only |
 | Recovery foundation | Implemented | PowerShell preflight, initializer, launchers, sample config and Windows CI checks |
-| Owner Windows preflight/config initialization | Passed | User-provided Windows 11 output confirms scripts executed and local config/database directory were created |
-| .NET 8 SDK | Owner-reported available | x64 SDK listed by owner; exact `dotnet --info` output not yet logged |
-| Visual Studio 2022 Build Tools | Owner-reported available | Exact MSBuild version/toolset report not yet logged in this modernization sprint |
+| Owner Windows preflight/config initialization | Passed | Earlier user-provided preflight output confirms scripts executed and local config/database directory were created |
+| .NET SDK 8 | Verified installed | `8.0.428` at `C:\Program Files\dotnet\sdk` |
+| .NET 8 runtime | Verified installed | `Microsoft.NETCore.App 8.0.34` and `Microsoft.AspNetCore.App 8.0.34`; older 8.0.28 also present |
+| Other SDKs | Verified installed | .NET SDK 9.0.315 and 10.0.301 |
+| Default SDK selected by current shell | .NET 10 | `dotnet --info` reports SDK 10.0.301 and MSBuild 18.6.4; no `global.json` was found in the current directory hierarchy |
+| SDK pin | Added to this branch | Root `global.json` pins SDK 8.0.428 with latest-patch roll-forward for reproducible net8 builds |
+| Windows environment | Needs confirmation | Latest `dotnet --info` reports OS version 10.0.19045 (Windows 10 22H2); an earlier preflight note says Windows 11. Confirm whether this is the same machine/session and record edition/build |
+| Visual Studio 2022 Build Tools | Owner-reported available | Earlier output reported VS Build Tools; current `dotnet --info` does not prove MSBuild components for legacy project needs |
 | Git / Python / C++ v143 / Windows SDK / CMake | Owner-reported available | Exact versions not yet recorded |
-| MariaDB | Owner-reported working | Version, service name, schema, user and connection test not yet recorded; do not store credentials in Git |
+| MariaDB | Owner-reported working | Version, service name, schema, user and connection test not yet recorded; latest pasted output did not include the MariaDB command/service results |
+| Node/npm | Not verified in latest output | Record `node --version` and `npm --version` |
 | NuGet restore for legacy solution | Owner-reported partial success | Prior console summary reported 38 packages restored; legacy full-solution restore/build was not yet clean |
 | Legacy main server project | Not yet converted | Old-style csproj, .NET Framework 4.6.1, Debug x86, explicit Compile/Reference entries, packages.config |
 | Legacy plugin | Isolated / not converted | .NET Framework 4.0; machine-specific game DLL paths |
@@ -38,11 +44,24 @@
 | Main server storage | SQLite currently | Custom in-repository SQLite implementation and Database wrapper |
 | MariaDB adapter/schema | Not started | Must be based on actual model classes and all existing database operations |
 | Missing external assembly audit | Open blocker | Main csproj includes machine-specific paths for Spike.Runtime, ThreeDXChat.Networking and UnityEngine; Spike.Runtime is not in tracked tree |
-| .NET 8 SDK-style project conversion | Not started | This is the next implementation task |
+| .NET 8 SDK-style project conversion | Not started | Next implementation task |
 | Main server build on .NET 8 | Not run | No build claim |
 | MariaDB connection from server | Not run | No integration claim |
 | Server startup / client compatibility | Not run | No runtime claim |
 | Security review | In progress | Targeted log redactions exist; weak legacy password/token design and protocol risks remain |
+
+## Verified local toolchain report
+
+Source: owner-provided `dotnet --info`, `dotnet --list-sdks` and `dotnet --list-runtimes` output, 2026-12-14.
+
+- OS reported by .NET host: Windows, version `10.0.19045`, RID `win-x64`.
+- Active SDK selected before adding the repository SDK pin: `10.0.301`.
+- Active MSBuild: `18.6.4+96856fd72`.
+- Installed SDKs: `8.0.428`, `9.0.315`, `10.0.301`.
+- Installed .NET runtimes include `Microsoft.NETCore.App 8.0.34` and `Microsoft.AspNetCore.App 8.0.34`; 8.0.28, 9.0.17 and 10.0.9 are also listed.
+- .NET 8 SDK and runtime are therefore present; this is not yet evidence that the project restores or builds.
+- MAUI/iOS/Android/Mac Catalyst workloads are listed, but they are not required for this Windows server project. Do not run `dotnet workload restore` for the server migration.
+- The initial `dotnet --info` reported no `global.json`; this branch now adds one to select SDK `8.0.428` consistently.
 
 ## Verified repository facts
 
@@ -69,34 +88,38 @@
 - [x] Redacted sensitive authentication/proxy values from targeted logs.
 - [x] Excluded generated runtime configuration, SQLite data and proxy logs from Git.
 - [x] Added Windows GitHub Actions validation for PowerShell syntax, config generation, Node syntax, log regression, idempotence and Git-ignore checks.
-- [x] Ran preflight and local config initialization on owner's Windows 11 machine.
+- [x] Ran preflight and local config initialization on owner's Windows machine.
 - [x] Created modernization branch `recovery/direct-net8-mariadb` from the recovery foundation.
+- [x] Captured installed .NET SDK/runtime versions from the owner.
+- [x] Added root `global.json` pinning .NET SDK `8.0.428`.
 
 ## Current blockers / risks
 
 1. .NET 8 is end-of-support as of 2026-11-10; explicit production lifecycle risk.
-2. `Spike.Runtime.dll` is missing from the tracked source tree and referenced through a machine-specific path. Verify whether source actually uses it and establish a legitimate source if required.
-3. `ThreeDXChat.Networking.dll` and `UnityEngine.dll` references need a source-usage audit and rights/provenance review.
-4. The main project is an old-style .NET Framework project. SDK-style conversion may surface API and package incompatibilities.
-5. The existing game plugin remains .NET Framework 4.0 and must be kept separate from the server conversion.
-6. SQLite data model attributes and custom query helpers need a mapping plan before moving to MariaDB.
-7. Preserve the legacy client/server protocol until compatibility tests prove changes safe.
-8. TCP stream framing must be tested; TCP does not preserve application message boundaries.
-9. Legacy MD5 password/token construction and any remaining secret logging require a compatibility-aware security migration.
-10. No licence was found in the repository metadata during initial inspection; do not assume game-related binaries can be redistributed.
+2. The latest host output identifies Windows build 19045, while earlier notes say Windows 11; confirm the actual OS edition/build before using it as a long-lived server host.
+3. `Spike.Runtime.dll` is missing from the tracked source tree and referenced through a machine-specific path. Verify whether source actually uses it and establish a legitimate source if required.
+4. `ThreeDXChat.Networking.dll` and `UnityEngine.dll` references need a source-usage audit and rights/provenance review.
+5. The main project is an old-style .NET Framework project. SDK-style conversion may surface API and package incompatibilities.
+6. The existing game plugin remains .NET Framework 4.0 and must be kept separate from the server conversion.
+7. SQLite data model attributes and custom query helpers need a mapping plan before moving to MariaDB.
+8. Preserve the legacy client/server protocol until compatibility tests prove changes safe.
+9. TCP stream framing must be tested; TCP does not preserve application message boundaries.
+10. Legacy MD5 password/token construction and any remaining secret logging require a compatibility-aware security migration.
+11. No licence was found in the repository metadata during initial inspection; do not assume game-related binaries can be redistributed.
 
 ## Current sprint
 
 **Sprint 2 — Direct .NET 8 conversion and MariaDB design**
 
 Next tasks:
-1. Record `dotnet --info`, `dotnet --list-sdks`, MSBuild version, MariaDB version and Node/npm versions from Windows.
-2. Audit all source usage of the unresolved/game-specific DLL references.
-3. Inventory package dependencies and .NET Framework-only APIs.
-4. Convert the existing main `pepperspray.csproj` to SDK-style `net8.0` and migrate package declarations.
-5. Build on Windows and log the first compiler errors; do not suppress unexplained errors.
-6. Map existing SQLite model definitions and CRUD methods to a MariaDB schema.
-7. Add the MariaDB provider only after the schema and data-access boundary are reviewed.
+1. Confirm the checkout is on `recovery/direct-net8-mariadb` and that the working tree is clean.
+2. Confirm SDK selection using `dotnet --version` from the repository root; it should report `8.0.428`.
+3. Record Windows edition/build, MariaDB version/service state and Node/npm versions.
+4. Audit all source usage of the unresolved/game-specific DLL references.
+5. Inventory package dependencies and .NET Framework-only APIs.
+6. Convert the existing main `pepperspray.csproj` to SDK-style `net8.0` and migrate package declarations.
+7. Build on Windows and log the first compiler errors; do not suppress unexplained errors.
+8. Map existing SQLite model definitions and CRUD methods to a MariaDB schema.
 
 ## Update protocol
 
