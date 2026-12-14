@@ -538,3 +538,14 @@ Record every build, startup, protocol, database and feature test here. Do not ma
 - **Next experiment:** diagnostic harness now registers a narrowly scoped `AssemblyLoadContext.Default.Resolving` callback for the simple name `UnityEngine`, loading only the repository's `UnityEngine.dll` by absolute path, then invokes the production-linked Parser. This is diagnostic only; no server startup or production resolver behavior is changed.
 - **Warnings:** nullable warnings are from compiling legacy nullable-oblivious source in the standalone nullable-enabled test project; they do not represent runtime failures. They will be isolated from the test's own warning policy after the resolver experiment.
 - **Status:** awaiting owner rerun and Windows CI. No production binary or wire-protocol changes.
+
+---
+
+### 2026-12-15 — Production resolver implementation after owner PASS
+
+- **Owner validation:** default-context production-linked `Parser.SerializeMessage` succeeded after a `Resolving` callback loaded the app-local repository `UnityEngine.dll`; frame length was 42 bytes. Original legacy `NodeServerEvent` round-trip also passed.
+- Added `SharedServices/LegacyAssemblyResolver.cs`. It registers once on `AssemblyLoadContext.Default.Resolving`, handles only the simple name `UnityEngine`, and loads only `AppContext.BaseDirectory/UnityEngine.dll`. Missing file produces an explicit FileNotFoundException.
+- Configured the resolver at the beginning of `pepperspray.Main`, before logger, configuration, DI, or server listener initialization.
+- Linked the exact production resolver source into `Pepperspray.LegacyAssemblyTest`; its default Parser probe now calls the same `Configure()` method rather than maintaining a test-only resolver implementation.
+- No changes to either legacy DLL, Networking AssemblyRef metadata, parser message names, payload shape, or binary serialization.
+- **Status:** production implementation committed; Windows CI and owner rebuild/runtime verification pending. The 42-byte test frame is a serialization probe, not proof of game-client wire compatibility or successful live player login.
