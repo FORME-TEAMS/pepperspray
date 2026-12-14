@@ -1,7 +1,7 @@
 # Pepperspray Remastered — Roadmap
 
 **Roadmap version:** 2.0  
-**Status:** Architecture approved; Windows .NET 8 toolchain and local MariaDB verified; seven-table schema applied; isolated connectivity smoke test PASS; adapter test compiled and reached User CRUD but exposed a DateTime tick mismatch; explicit BIGINT tick mapping fix committed, rerun pending; main server conversion/runtime integration not yet verified  
+**Status:** Architecture approved; Windows .NET 8 toolchain and local MariaDB verified; seven-table schema applied; connectivity smoke test PASS; isolated MariaDB legacy adapter test PASS (43 assertions across seven entity groups, including BIGINT .NET Ticks); main server conversion, DI wiring, build and startup remain unverified  
 **Legacy baseline:** `master` at `e6afef4a49666d6c45630d3844a96dbb2328d414`  
 **Active development branch:** `recovery/direct-net8-mariadb`  
 **Server OS:** Windows only  
@@ -115,6 +115,8 @@ A task is complete only when:
 4. Create a dependency map for the main server project, including package framework assets and legacy APIs.
 5. Convert the existing `pepperspray.csproj` to SDK-style `net8.0` on this branch, preserving source files and x64 intent.
 6. Run the first Windows build, record each compiler error and resolve only evidence-backed issues.
-7. Implement MariaDB persistence behind the existing `Database` service contract, preserving all legacy methods and .NET DateTime tick semantics.
+7. [x] Implement and validate MariaDB persistence operations behind the legacy method contract in an isolated adapter harness; owner confirmed 43 passing assertions across seven temporary tables.
+8. Inspect the main server's current `Database` wrapper, service construction/DI path and old project references; prepare a minimal integration plan before changing runtime wiring.
+9. Convert the main server project to SDK-style `net8.0`, wire the tested MariaDB adapter behind the existing service boundary, then run restore/build on Windows.
 
 Do not claim a successful build, MariaDB connection, or server startup until the corresponding test has actually passed.
