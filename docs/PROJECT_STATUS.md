@@ -171,3 +171,6 @@ At the end of each work session, update completed tasks and evidence, blockers, 
 
 
 **Default .NET 8 resolver finding:** owner confirmed the production-linked Parser fails under default resolution with FileNotFoundException for UnityEngine 1.0.0.0 while the custom AssemblyLoadContext serialization round-trip passes. Added a diagnostic-only default-context Resolving callback for UnityEngine to test explicit path resolution; awaiting owner run. No production code change.
+
+
+**UnityEngine resolver implementation added:** owner proved the app-local AssemblyLoadContext.Default.Resolving fallback lets production-linked Parser.SerializeMessage produce a 42-byte frame; legacy NodeServerEvent round-trip passes. Added a shared production LegacyAssemblyResolver, configured before server startup, and changed the test to call that exact resolver. Awaiting Windows CI, server rebuild, and live TCP verification. No binary/protocol edits.
