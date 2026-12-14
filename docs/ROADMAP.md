@@ -1,7 +1,7 @@
 # Pepperspray Remastered — Roadmap
 
 **Roadmap version:** 2.0  
-**Status:** Architecture approved; Windows .NET 8 toolchain and local MariaDB/database permissions verified; initial schema migration drafted but not yet applied; .NET server conversion and runtime integration not yet verified  
+**Status:** Architecture approved; Windows .NET 8 toolchain and local MariaDB verified; seven-table schema applied and confirmed; isolated .NET 8 connection smoke test added but not yet run; main server conversion/runtime integration not yet verified  
 **Legacy baseline:** `master` at `e6afef4a49666d6c45630d3844a96dbb2328d414`  
 **Active development branch:** `recovery/direct-net8-mariadb`  
 **Server OS:** Windows only  
@@ -62,7 +62,7 @@ Modernize the existing Pepperspray codebase directly while preserving its useful
 | 0. Recovery foundation | Branching, Windows scripts, initial audit, status and test log | Complete for initial scope | Legacy baseline preserved; Windows setup scripts and CI checks exist |
 | 1. Windows environment and dependency baseline | Confirm installed .NET 8 SDK/runtime and MariaDB; finish recording Windows edition/build, Build Tools/NuGet and Node/npm; classify package and external DLL blockers | In progress | .NET 8.0.428/8.0.34 and MariaDB 10.11.16 verified; database `pepperspray_dev` and LifeGold table DDL permissions verified; remaining tool versions and DLL audit open |
 | 2. Direct .NET 8 project conversion | Convert the existing main server project to SDK-style `net8.0`; move from `packages.config` to `PackageReference`; remove stale framework references and resolve real source dependencies without fabricating proprietary DLLs | 1–3 weeks | Main server compiles on Windows or remaining compiler blockers are precisely isolated; baseline protocol tests are in place |
-| 3. MariaDB persistence adapter | Apply reviewed schema draft, add provider and data-access layer, preserve the current database service contract, add migrations and integration tests | 2–4 weeks | Seven-table DDL drafted from original models; owner must apply and verify it; then prove CRUD parity, transactions, indexes and restart persistence |
+| 3. MariaDB persistence adapter | Apply reviewed schema, verify provider connection, add data-access layer, preserve the current database service contract and add integration tests | 2–4 weeks | Seven-table schema applied and table presence verified; .NET 8 MySqlConnector/Dapper smoke test added; next prove connection, CRUD parity, transactions, indexes and restart persistence |
 | 4. Configuration, REST and listener compatibility | Port configuration loading, HTTP endpoints and existing TCP listener behaviour; replace incompatible server packages only where required | 2–4 weeks | Login, REST and chat listeners start locally; request/response contract tests pass |
 | 5. First private server startup | Run the converted server and Node proxy on Windows with MariaDB; add health checks and useful redacted logs | 1–2 weeks | Clean local start/stop/restart; database connectivity and health checks pass |
 | 6. Client protocol compatibility | Verify protocol/version negotiation, login, reconnect, character load, room entry and chat using an authorized compatible client or a controlled test harness | 2–6 weeks | Repeatable end-to-end test passes, or exact incompatibilities are documented |
@@ -109,12 +109,12 @@ A task is complete only when:
 
 ## Current next action — Sprint 2
 
-1. Pull the branch and apply `database/migrations/001_initial_schema.sql` to the empty `pepperspray_dev` database; verify all seven tables.
+1. Run the isolated `tools/Pepperspray.DatabaseSmokeTest` against local XAMPP MariaDB; record the actual output.
 2. Record remaining local tool versions (Windows edition/build, Build Tools/MSBuild, NuGet, Node/npm).
 3. Audit all source references to `Spike.Runtime`, `ThreeDXChat.Networking` and `UnityEngine`; identify which are truly required.
 4. Create a dependency map for the main server project, including package framework assets and legacy APIs.
 5. Convert the existing `pepperspray.csproj` to SDK-style `net8.0` on this branch, preserving source files and x64 intent.
 6. Run the first Windows build, record each compiler error and resolve only evidence-backed issues.
-7. Implement and test a .NET 8 MySqlConnector/Dapper connection, including explicit .NET DateTime tick conversion.
+7. Replace SQLite behind the existing database service boundary only after the .NET provider smoke test passes; preserve .NET DateTime ticks explicitly.
 
 Do not claim a successful build, MariaDB connection, or server startup until the corresponding test has actually passed.
