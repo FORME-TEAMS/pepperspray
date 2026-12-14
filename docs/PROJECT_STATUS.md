@@ -153,3 +153,9 @@ The next hands-on gate requires the owner's Windows environment. GitHub-hosted C
 ## Update protocol
 
 At the end of each work session, update completed tasks and evidence, blockers, changed files/commit SHA, tests and next actions. Never mark build or runtime work complete solely because code was written.
+
+
+**Legacy assembly compatibility investigation (in progress)**
+- Confirmed the repository tracks both legacy binaries from the 2019 history; their original external provenance is unknown.
+- Confirmed UnityEngine binary version 0.0.0.0 vs Networking AssemblyRef 1.0.0.0; source and runtime UnityEngine files are byte-identical.
+- Added a .NET 8 Windows diagnostic harness to test the original serialization path and a temporary-copy-only AssemblyRef alignment experiment. No production binary or wire-protocol code changed. Awaiting Windows execution and output review.
