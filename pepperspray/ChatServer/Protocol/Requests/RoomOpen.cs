@@ -87,6 +87,16 @@ namespace pepperspray.ChatServer.Protocol.Requests
         return false;
       }
 
+      // Reject an already occupied identifier before processing. OpenRoom
+      // repeats this check under the world lock to close the race.
+      lock (server)
+      {
+        if (server.World.FindUserRoom(this.identifier) != null)
+        {
+          return false;
+        }
+      }
+
       return true;
     }
 
