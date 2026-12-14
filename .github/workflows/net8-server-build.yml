@@ -76,7 +76,11 @@ jobs:
             throw "LoginService contains a password-hash or session-token log."
           }
 
-          Write-Host "Authentication log secret checks passed."
+          if ($protocolMessage -match 'Aggregate\("".*a\)' -or $protocolMessage -match 'this\.data\.ToString\(\)') {
+            throw "Chat protocol debug descriptions expose raw payload contents."
+          }
+
+          Write-Host "Authentication and chat payload log secret checks passed."
 
       - name: Restore .NET 8 server project
         shell: pwsh
