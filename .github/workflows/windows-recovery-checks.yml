@@ -85,6 +85,23 @@ jobs:
             throw "SQLite data directory was not created."
           }
 
+          $configHashBefore = (Get-FileHash -LiteralPath $configPath -Algorithm SHA256).Hash
+          .\recovery\scripts\Initialize-PeppersprayData.ps1
+          $configHashAfter = (Get-FileHash -LiteralPath $configPath -Algorithm SHA256).Hash
+          if ($configHashBefore -ne $configHashAfter) {
+            throw "Re-running the initializer changed an existing configuration file."
+          }
+
+          git check-ignore --quiet "peppersprayData/configuration.xml"
+          if ($LASTEXITCODE -ne 0) {
+            throw "Generated runtime configuration is not ignored by Git."
+          }
+
+          git check-ignore --quiet "peppersprayData/database/database.sqlite"
+          if ($LASTEXITCODE -ne 0) {
+            throw "Runtime SQLite database path is not ignored by Git."
+          }
+
           Write-Host "Windows runtime configuration validation passed."
 
       - name: Check authentication and proxy logs for secret leakage
