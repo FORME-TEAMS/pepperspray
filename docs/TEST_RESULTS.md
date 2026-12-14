@@ -123,3 +123,16 @@ Record every build, startup, protocol, database and feature test here. Do not ma
 - **Follow-up:** from repository root run `dotnet --version` and verify it reports 8.0.428. Confirm the Git branch and working tree. The pasted output did not include MariaDB version/service results or Node/npm versions.
 - **Note:** MAUI/iOS/Android/Mac Catalyst workloads are not needed for this server project; no workload restore is required. Earlier notes describe Windows 11, while this output reports OS version 10.0.19045; confirm the actual Windows edition/build.
 
+
+
+### 2026-12-14 — Owner clarification: database runs through XAMPP
+
+- **Branch/commit:** owner-provided checkout; active branch not independently confirmed in this message
+- **Machine:** Owner Windows environment
+- **Component:** XAMPP database service (Control Panel module is labelled "MySQL")
+- **Test type:** environment clarification
+- **Expected result:** identify the available local database server for the MariaDB migration
+- **Actual result:** owner reports that the MySQL service through XAMPP is working. Apache Friends documents that XAMPP has shipped MariaDB instead of Oracle MySQL since XAMPP 5.5.30 / 5.6.14; the Control Panel continues to label the module "MySQL". Exact server engine/version, port and SQL connection result have not yet been captured.
+- **Result:** PARTIAL — local XAMPP database is reported working; exact MariaDB version and connection details NOT VERIFIED
+- **Follow-up:** run `SELECT VERSION() AS server_version, @@version_comment AS server_flavor, @@port AS server_port;` in phpMyAdmin's SQL tab. Do not share passwords or connection secrets.
+- **Reference:** https://www.apachefriends.org/faq_windows
