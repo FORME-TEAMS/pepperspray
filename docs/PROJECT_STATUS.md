@@ -137,14 +137,14 @@ Next tasks:
 1. [ ] Owner Windows checkout: verify branch, clean worktree, exact HEAD and SDK pin.
 2. [ ] Run the read-only Windows preflight; record OS/MSBuild/NuGet/Node/npm and resolve missing-reference questions through source audit only.
 3. [ ] Confirm the generated runtime XML remains loopback-only; keep credentials in process environment and out of logs/repository.
-4. [ ] Start the .NET 8 server in Debug and record process startup, Chat/REST/Login listener binds and clean shutdown.
-5. [ ] Run `Test-PeppersprayLocal.ps1`; require Chat/Login TCP reachability and REST `/health` HTTP 200/body `ok`.
+4. [x] Start the .NET 8 server in Debug; owner console confirms Chat/REST/Login listener binds. Clean shutdown evidence remains pending.
+5. [x] Run `Test-PeppersprayLocal.ps1`; owner output confirms Chat/Login TCP reachability and REST `/health` HTTP 200/body `ok`.
 6. [ ] Verify MariaDB connectivity from the running server, then disposable CRUD and persistence after restart.
 7. [ ] Build repeatable two-client protocol coverage for authentication, reconnect, room/group membership and event/chat delivery; preserve legacy wire names, payload formats and sequencing.
 8. [ ] Start the unchanged Node proxy loopback-only only after backend listeners pass; verify proxy-to-chat upstream.
 9. [ ] Record each result in `docs/TEST_RESULTS.md` with exact commit, environment, commands, expected/actual output and redacted logs.
 
-**Not yet verified:** local process startup, DI/runtime lifecycle, server-to-MariaDB connectivity, game-client login, two-client room/group/chat behaviour and Socket.IO proxy integration.
+**Not yet verified:** server-process MariaDB connection/CRUD and restart persistence, clean shutdown, game-client login, two-client room/group/chat behaviour and Socket.IO proxy integration.
 
 The next hands-on gate requires the owner's Windows environment. GitHub-hosted CI cannot prove access to that machine's local MariaDB instance or its authorized game client.
  
