@@ -102,8 +102,20 @@ static (bool Success, string ErrorType, string ErrorMessage) TryDefaultParserSer
 {
     try
     {
-        // Parser.cs and Message.cs are linked from the production server source.
-        // This exercises the same default AssemblyLoadContext used by the server.
+        // Test a narrow fallback in the default context: when the legacy reference
+        // asks for UnityEngine 1.0.0.0, explicitly supply the repository binary.
+        // This is a diagnostic only; production startup has not been changed.
+        var unityPath = Path.Combine(AppContext.BaseDirectory, "UnityEngine.dll");
+        AssemblyLoadContext.Default.Resolving += (context, requested) =>
+        {
+            if (!string.Equals(requested.Name, "UnityEngine", StringComparison.Ordinal))
+                return null;
+
+            Console.WriteLine($"Default-context fallback: requested {requested.FullName}; loading {unityPath}.");
+            return context.LoadFromAssemblyPath(unityPath);
+        };
+
+        // Parser.cs and Message.cs are linked from production source.
         var payload = new List<object> { "payload-probe" };
         var bytes = pepperspray.ChatServer.Protocol.Parser.SerializeMessage(
             new pepperspray.ChatServer.Protocol.Message("compatibility-probe", payload));
