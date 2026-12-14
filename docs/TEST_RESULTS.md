@@ -518,3 +518,13 @@ Record every build, startup, protocol, database and feature test here. Do not ma
 - Added a default-context probe and made the harness fail if that probe fails, even when the explicit custom resolver round-trip succeeds.
 - Kept the custom resolver test as a separate diagnostic comparison. No production server source, legacy DLL, event name or payload contract was changed.
 - **Status:** committed; awaiting owner Windows execution and CI result. A successful explicit-resolver test alone is not considered closure.
+
+---
+
+### 2026-12-14 — Fixed diagnostic harness compile blocker
+
+- **Owner result:** compiling linked production `Parser.cs` failed with CS0234 because it imported `pepperspray.CIO`, while the isolated diagnostic project intentionally does not compile the full CIO subsystem.
+- **Inspection:** `Parser.cs` does not reference any types from `pepperspray.CIO`; the import was unused.
+- **Correction:** removed only the unused `using pepperspray.CIO;` directive from production `Parser.cs`. No runtime behavior, protocol data, or message serialization code changed.
+- **Commit:** `6b66281b74ec7d2ace7d993927fca70fa2b6fd45`.
+- **Status:** awaiting owner rerun and Windows CI.
