@@ -197,3 +197,18 @@ Record every build, startup, protocol, database and feature test here. Do not ma
 - **Result:** PASS for presence of all seven tables
 - **Limitations:** this does not verify each column, index, collation, CRUD behavior, .NET connectivity or server integration
 - **Follow-up:** run the .NET 8 smoke test in `tools/Pepperspray.DatabaseSmokeTest`.
+
+
+### 2026-12-14 — First .NET 8 MariaDB smoke-test attempt
+
+- **Branch/commit:** owner-provided Windows PowerShell session; exact local HEAD not included in the pasted output
+- **Machine:** Windows x64; .NET SDK 8.0.428 selected successfully
+- **Component:** `tools/Pepperspray.DatabaseSmokeTest`
+- **Test type:** .NET package restore and MariaDB connection smoke test
+- **Expected result:** open a .NET 8 connection to XAMPP MariaDB and verify seven tables plus isolated Dapper round-trip
+- **Actual result:** NuGet restore emitted NU1902 for MySqlConnector 2.4.0 / GHSA-473q-m89c-ghf8. Program then reported `PEPPERSPRAY_DB_PASSWORD` missing and returned exit code 2 before opening a database connection.
+- **Result:** FAIL / BLOCKED before connection; no database failure established
+- **Follow-up:** smoke test updated to prompt for password directly with hidden console input; MySqlConnector bumped to 2.6.2, which is above the advisory's patched minimum 2.6.1. Rerun after pulling latest branch.
+- **Security note:** GHSA-473q-m89c-ghf8 concerns password disclosure in a specific zero-configuration TLS configuration using VerifyCA/VerifyFull without a configured CA. Local loopback was not the attack scenario in the advisory, but the dependency should still be updated. For future remote hosting, configure CA-validated TLS and keep the provider patched.
+- **Evidence:** owner-provided console output in this conversation.
+
