@@ -24,7 +24,7 @@
 | Secret-log mitigation | Implemented, untested | LoginService and Socket.IO proxy no longer intentionally log password hashes/session tokens/payload contents |
 | Runtime data Git exclusions | Added | `peppersprayData/` and proxy log files ignored |
 | Read-only Windows preflight script | Added | `Invoke-Preflight.ps1`; checks Windows-only platform, project references and recovery scripts; not yet run on Windows |
-| Windows CI validation | Added, pending run | Workflow checks PowerShell syntax, generated XML config, loopback defaults and Node syntax |
+| Windows CI validation | Passed | GitHub Actions run #7 on `windows-latest`: PowerShell syntax, config generation/validation and Node syntax passed |
 | Windows build | Not run | No successful build result yet |
 | Server startup | Not run | No runtime claim can be made |
 | Client compatibility | Not tested | Requires authorized client files and controlled test setup |
@@ -56,7 +56,7 @@
 - [x] Added a PowerShell runtime-data initializer, main server launcher and Socket.IO proxy launcher.
 - [x] Redacted sensitive authentication values from the LoginService and Socket.IO proxy logs.
 - [x] Excluded runtime configuration, databases and proxy logs from Git.
-- [x] Added a Windows GitHub Actions validation workflow.
+- [x] Added a Windows GitHub Actions validation workflow; first run passed.
 - [x] Added a test-results log and changelog.
 - [x] Opened [draft PR #1](https://github.com/FORME-TEAMS/pepperspray/pull/1) for review.
 - [ ] Run preflight on the Windows host.
