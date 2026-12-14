@@ -30,7 +30,7 @@
 | .NET SDK 8 | Verified installed | `8.0.428` at `C:\Program Files\dotnet\sdk` |
 | .NET 8 runtime | Verified installed | `Microsoft.NETCore.App 8.0.34` and `Microsoft.AspNetCore.App 8.0.34`; older 8.0.28 also present |
 | Other SDKs | Verified installed | .NET SDK 9.0.315 and 10.0.301 |
-| Default SDK selected by current shell | .NET 10 | `dotnet --info` reports SDK 10.0.301 and MSBuild 18.6.4; no `global.json` was found in the current directory hierarchy |
+| Default SDK selected by repository | .NET 8.0.428 pinned | Root `global.json` selects SDK 8.0.428 with latest-patch roll-forward; run `dotnet --version` from the repository root to verify the pin is active |
 | SDK pin | Added to this branch | Root `global.json` pins SDK 8.0.428 with latest-patch roll-forward for reproducible net8 builds |
 | Windows environment | Needs confirmation | Latest `dotnet --info` reports OS version 10.0.19045 (Windows 10 22H2); an earlier preflight note says Windows 11. Confirm whether this is the same machine/session and record edition/build |
 | Visual Studio 2022 Build Tools | Owner-reported available | Earlier output reported VS Build Tools; current `dotnet --info` does not prove MSBuild components for legacy project needs |
@@ -41,14 +41,14 @@
 | Legacy main server project | Not yet converted | Old-style csproj, .NET Framework 4.6.1, Debug x86, explicit Compile/Reference entries, packages.config |
 | Legacy plugin | Isolated / not converted | .NET Framework 4.0; machine-specific game DLL paths |
 | Socket.IO proxy | Keep unchanged initially | Separate Node.js project with Express/Socket.IO/Winston and lockfile |
-| Main server storage | SQLite currently | Custom in-repository SQLite implementation and Database wrapper |
+| Legacy baseline storage | SQLite retained for comparison | Old `pepperspray.csproj` and `SharedServices/Database.cs` remain untouched; new .NET 8 project excludes the old Database service and compiles the MariaDB implementation |
 | MariaDB schema | Applied and verified by owner | `pepperspray_dev` contains all seven expected legacy tables (`SHOW TABLES`: 7 rows). Column/index details and data CRUD still need separate verification |
 | Missing external assembly audit | Open blocker | Main csproj includes machine-specific paths for Spike.Runtime, ThreeDXChat.Networking and UnityEngine; Spike.Runtime is not in tracked tree |
-| .NET 8 SDK-style project conversion | Not started | Next implementation task |
+| .NET 8 SDK-style project conversion | Side-by-side project created; restore/build pending | Added `pepperspray/pepperspray.net8.csproj` targeting `net8.0` x64. Legacy project file remains untouched. `SharedServices/Database.cs` is excluded; MariaDB service/adapter are included by SDK default source globbing. |
 | Main server build on .NET 8 | Not run | No build claim |
 | .NET 8 MariaDB smoke test | PASS (owner-run) | Owner output confirms MySqlConnector connected to MariaDB 10.11.16 at 127.0.0.1:3306 using `LifeGold`; all seven tables found; Dapper INSERT/SELECT and BIGINT .NET-tick round-trip passed. This is an isolated smoke test, not yet main-server integration |
-| Legacy MariaDB CRUD adapter | PASS — owner-run 43 assertions | Owner reran the .NET 8 harness after the explicit BIGINT tick fix. All 43 assertions passed across User, Character, PhotoSlot, FriendLiaison, Gift, OfflineMessage and BlacklistRecord, including User/Character/Gift DateTime round-trips. Harness uses connection-local temporary tables; permanent application tables were not changed. `dotnet clean` reported 0 warnings and 0 errors. Main server is not yet wired to this adapter. |
-| Main Database service integration seam | MariaDB wrapper implemented; harness verification pending | Added `Database.MariaDb.Service.cs`: preserves the legacy `Read`/`Write` callback shape, opens one `MariaDbDatabaseConnection` per operation, and disposes it back to MySqlConnector's provider pool. Connection settings come from `PEPPERSPRAY_DB_HOST` (default `127.0.0.1`), `PEPPERSPRAY_DB_PORT` (default `3306`), `PEPPERSPRAY_DB_NAME`, `PEPPERSPRAY_DB_USER`, and `PEPPERSPRAY_DB_PASSWORD`. The adapter harness now contains read-only probes for `Read`, materialized `IEnumerable` results, and `Write`. The old-style main csproj still compiles the SQLite `Database.cs`; the upcoming SDK-style .NET 8 conversion must exclude that file and include the MariaDB wrapper. No wrapper test/build result has been reported yet. |
+| Legacy MariaDB CRUD adapter | PASS — owner-run 43 CRUD assertions | User, Character, PhotoSlot, FriendLiaison, Gift, OfflineMessage and BlacklistRecord passed against seven connection-local temporary tables, including BIGINT tick round-trips. Permanent application tables were not changed. |
+| Main Database service integration seam | PASS — owner-run service lifecycle probes | All three probes passed: `Database.Read`, materialized `IEnumerable` after connection disposal, and `Database.Write`. Wrapper uses MySqlConnector pooling and disposes each adapter scope. The old project still compiles SQLite; the new SDK-style project excludes `SharedServices/Database.cs` and includes the MariaDB service/adapter. |
 | Server startup / client compatibility | Not run | No runtime claim |
 | Security review | In progress | Targeted log redactions exist; weak legacy password/token design and protocol risks remain |
 
@@ -57,7 +57,7 @@
 Source: owner-provided `dotnet --info`, `dotnet --list-sdks` and `dotnet --list-runtimes` output, plus owner-provided successful XAMPP MariaDB version query, 2026-12-14.
 
 - OS reported by .NET host: Windows, version `10.0.19045`, RID `win-x64`.
-- Active SDK selected before adding the repository SDK pin: `10.0.301`.
+- SDK pin added at repository root: `8.0.428`; verify from repository root with `dotnet --version`.
 - Active MSBuild: `18.6.4+96856fd72`.
 - Installed SDKs: `8.0.428`, `9.0.315`, `10.0.301`.
 - Installed .NET runtimes include `Microsoft.NETCore.App 8.0.34` and `Microsoft.AspNetCore.App 8.0.34`; 8.0.28, 9.0.17 and 10.0.9 are also listed.
@@ -107,7 +107,7 @@ Source: owner-provided `dotnet --info`, `dotnet --list-sdks` and `dotnet --list-
 - [x] Added an initial MariaDB implementation of the legacy database operation surface in `Database.MariaDb.cs`.
 - [x] Added an isolated adapter integration harness that shadows all seven real table names with connection-local TEMPORARY TABLEs; it is ready for owner execution.
 - [x] Run adapter harness after explicit BIGINT tick mapping fix; owner output confirms all 43 assertions passed across seven entity groups, including DateTime tick read/update checks.
-- [x] Add the MariaDB-backed `Database` service wrapper that preserves the `Read`/`Write` callback contract and relies on MySqlConnector pooling; extend the adapter harness with read-only lifecycle probes. Owner execution of the updated harness is pending.
+- [x] Add and owner-verify the MariaDB-backed `Database` service wrapper; `Read`, materialized `IEnumerable`, and `Write` lifecycle probes all passed.
 
 ## Current blockers / risks
 
@@ -133,14 +133,14 @@ Next tasks:
 3. Record Windows edition/build and Node/npm versions; XAMPP database engine/version/port are verified.
 4. Audit all source usage of the unresolved/game-specific DLL references.
 5. Inventory package dependencies and .NET Framework-only APIs.
-6. Convert the existing main `pepperspray.csproj` to SDK-style `net8.0` and migrate package declarations.
+6. [x] Add side-by-side SDK-style `pepperspray/pepperspray.net8.csproj` targeting `net8.0` x64 with PackageReference dependencies; preserve the old csproj unchanged until the new build succeeds.
 7. Build on Windows and log the first compiler errors; do not suppress unexplained errors.
 8. [x] Run `tools/Pepperspray.DatabaseSmokeTest`: owner confirmed .NET 8 connection, seven tables, Dapper INSERT/SELECT and BIGINT tick round-trip.
 9. Inventory all legacy `DatabaseConnection` methods and preserve their signatures/query semantics in a MariaDB adapter.
 10. [x] Compile and run `tools/Pepperspray.DatabaseAdapterTest`; owner output confirms 43 PASS assertions against seven MariaDB connection-local temporary tables.
 11. [x] Add `Database.MariaDb.Service.cs`, preserving the existing callback API while creating and disposing one adapter per operation through MySqlConnector pooling. The isolated test harness now includes read-only probes for both `Read` and `Write`; owner-run verification is pending.
-12. Run the updated adapter harness and confirm the two service lifecycle probes plus the existing CRUD checks pass.
-13. Convert the main server project to SDK-style `net8.0`, exclude the old SQLite `Database.cs`, include the MariaDB service and adapter, add provider dependencies, then restore/build on Windows.
+12. [x] Run updated adapter harness: owner confirmed 46 PASS (3 service lifecycle probes + 43 legacy CRUD assertions).
+13. Run restore/build for `pepperspray/pepperspray.net8.csproj` on Windows; resolve compile errors from actual output before switching the solution to the new project.
 
 ## Update protocol
 
