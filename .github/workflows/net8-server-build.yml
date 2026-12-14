@@ -9,6 +9,7 @@ on:
       - "pepperspray/**"
       - "tools/Pepperspray.DatabaseAdapterTest/**"
       - "tools/Pepperspray.ProtocolTest/**"
+      - "tools/Pepperspray.LegacyAssemblyTest/**"
       - "recovery/scripts/**"
       - "global.json"
       - ".github/workflows/net8-server-build.yml"
@@ -16,6 +17,7 @@ on:
     paths:
       - "pepperspray/**"
       - "tools/Pepperspray.ProtocolTest/**"
+      - "tools/Pepperspray.LegacyAssemblyTest/**"
       - "recovery/scripts/**"
       - "global.json"
       - ".github/workflows/net8-server-build.yml"
@@ -100,3 +102,7 @@ jobs:
       - name: Run protocol payload redaction tests
         shell: pwsh
         run: dotnet run --project .\tools\Pepperspray.ProtocolTest\Pepperspray.ProtocolTest.csproj --configuration Debug
+
+      - name: Run legacy assembly binding and binary serialization compatibility probe
+        shell: pwsh
+        run: dotnet run --project .\tools\Pepperspray.LegacyAssemblyTest\Pepperspray.LegacyAssemblyTest.csproj --configuration Debug
