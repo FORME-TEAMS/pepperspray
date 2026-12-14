@@ -1,7 +1,7 @@
 # Pepperspray Remastered — Roadmap
 
 **Roadmap version:** 2.0  
-**Status:** Architecture approved; Windows .NET 8 toolchain and local MariaDB verified; seven-table schema applied; isolated .NET 8 + MySqlConnector/Dapper connectivity smoke test PASS; initial full legacy CRUD adapter and isolated test harness committed but not yet compiled/run; main server conversion/runtime integration not yet verified  
+**Status:** Architecture approved; Windows .NET 8 toolchain and local MariaDB verified; seven-table schema applied; isolated connectivity smoke test PASS; adapter test compiled and reached User CRUD but exposed a DateTime tick mismatch; explicit BIGINT tick mapping fix committed, rerun pending; main server conversion/runtime integration not yet verified  
 **Legacy baseline:** `master` at `e6afef4a49666d6c45630d3844a96dbb2328d414`  
 **Active development branch:** `recovery/direct-net8-mariadb`  
 **Server OS:** Windows only  
