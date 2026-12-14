@@ -166,8 +166,8 @@ Inspect every method on `DatabaseConnection`; do not infer schema only from tabl
 5. Restore the converted project and run the first Windows build.
 6. Record all compiler errors and fix only verified issues.
 7. [x] Run the isolated .NET 8 MySqlConnector 2.6.2/Dapper smoke test against `pepperspray_dev`; owner output confirms connection, seven-table discovery, Dapper INSERT/SELECT and BIGINT tick round-trip.
-8. Rerun the adapter source test with `tools/Pepperspray.DatabaseAdapterTest` on Windows after the explicit BIGINT tick mapping correction. It uses temporary tables to exercise the full legacy database method surface.
-9. Convert the main project to SDK-style net8.0 and wire the verified adapter into the existing DI service; keep SQLite baseline untouched until migration acceptance.
+8. [x] Run `tools/Pepperspray.DatabaseAdapterTest` on Windows after the explicit BIGINT tick mapping correction; owner output confirms 43 PASS assertions across seven connection-local temporary tables.
+9. Inspect the main server Database wrapper and DI construction path; then convert the main project to SDK-style net8.0 and wire the verified adapter into the existing DI service; keep SQLite baseline untouched until migration acceptance.
 
 ## 8. Definition of done
 
