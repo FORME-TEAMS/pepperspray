@@ -159,3 +159,6 @@ At the end of each work session, update completed tasks and evidence, blockers, 
 - Confirmed the repository tracks both legacy binaries from the 2019 history; their original external provenance is unknown.
 - Confirmed UnityEngine binary version 0.0.0.0 vs Networking AssemblyRef 1.0.0.0; source and runtime UnityEngine files are byte-identical.
 - Added a .NET 8 Windows diagnostic harness to test the original serialization path and a temporary-copy-only AssemblyRef alignment experiment. No production binary or wire-protocol code changed. Awaiting Windows execution and output review.
+
+
+**Legacy serializer test update:** owner-run round-trip of the original NodeServerEvent passed in a custom collectible AssemblyLoadContext that explicitly resolves DLLs by simple name. This validates serialization after successful dependency resolution, but does not validate the default .NET 8 application resolver used by the main server. Next: default-context and exact Parser.SerializeMessage reproduction. No production assembly metadata has been changed.
