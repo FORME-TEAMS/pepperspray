@@ -58,3 +58,21 @@ No build or runtime test has passed yet.
 - **Result:** PASS
 - **Logs/artifacts:** [GitHub Actions run #7](https://github.com/FORME-TEAMS/pepperspray/actions/runs/49284514519)
 - **Limitations:** this workflow does not restore NuGet/npm dependencies, compile the legacy .NET Framework server, create the SQLite database file, start the services, or test a client connection.
+
+
+### 2026-12-14 — Windows CI security-log regression checks
+
+- **Branch/commit:** `recovery/phase-0-foundation` / `2ef8ee411c4076174b09d1b3a05a3c8481b5272b`
+- **Machine:** GitHub-hosted `windows-latest` runner
+- **Toolchain:** PowerShell, Node.js 20
+- **Component:** LoginService and Socket.IO proxy logging
+- **Test type:** static security regression check
+- **Steps:**
+  1. Scan LoginService log statements for password hashes, new password hashes or session-token interpolation.
+  2. Scan the proxy for raw argument-payload logging and console output.
+  3. Re-run PowerShell syntax, runtime configuration generation/validation and Node syntax checks.
+- **Expected result:** no sensitive login/proxy payload logging patterns; all Windows recovery checks pass.
+- **Actual result:** all checks completed successfully.
+- **Result:** PASS
+- **Logs/artifacts:** [GitHub Actions run #15](https://github.com/FORME-TEAMS/pepperspray/actions/runs/49285130712)
+- **Limitations:** static pattern checks are not a full security audit and do not replace runtime log review or authentication redesign.
