@@ -42,11 +42,11 @@
 | Legacy plugin | Isolated / not converted | .NET Framework 4.0; machine-specific game DLL paths |
 | Socket.IO proxy | Keep unchanged initially | Separate Node.js project with Express/Socket.IO/Winston and lockfile |
 | Main server storage | SQLite currently | Custom in-repository SQLite implementation and Database wrapper |
-| MariaDB schema baseline | Drafted in branch; awaiting owner application | `database/migrations/001_initial_schema.sql` defines the seven original model tables and declared indexes. `docs/MARIADB_SCHEMA.md` documents type/collation/tick compatibility. Not yet applied to local database or tested by .NET |
+| MariaDB schema | Applied and verified by owner | `pepperspray_dev` contains all seven expected legacy tables (`SHOW TABLES`: 7 rows). Column/index details and data CRUD still need separate verification |
 | Missing external assembly audit | Open blocker | Main csproj includes machine-specific paths for Spike.Runtime, ThreeDXChat.Networking and UnityEngine; Spike.Runtime is not in tracked tree |
 | .NET 8 SDK-style project conversion | Not started | Next implementation task |
 | Main server build on .NET 8 | Not run | No build claim |
-| MariaDB connection from server | Not run | XAMPP MariaDB 10.11.16 and database/table DDL permissions verified through CLI; no .NET connection test has been run |
+| .NET 8 MariaDB smoke test | Added; awaiting owner run | Isolated `tools/Pepperspray.DatabaseSmokeTest` uses MySqlConnector + Dapper to test connection, seven-table presence and isolated CRUD/tick round-trip. Not yet run on owner's Windows machine |
 | Server startup / client compatibility | Not run | No runtime claim |
 | Security review | In progress | Targeted log redactions exist; weak legacy password/token design and protocol risks remain |
 
@@ -97,6 +97,8 @@ Source: owner-provided `dotnet --info`, `dotnet --list-sdks` and `dotnet --list-
 - [x] Owner created the dedicated `pepperspray_dev` database successfully using the `LifeGold` account.
 - [x] Owner verified `LifeGold` can create and drop a temporary table inside `pepperspray_dev`.
 - [x] Added an initial MariaDB DDL migration for the seven legacy entity tables and documented the SQLite-to-MariaDB mapping.
+- [x] Owner applied the migration and verified all seven expected tables are present in `pepperspray_dev`.
+- [x] Added an isolated .NET 8 MySqlConnector/Dapper smoke-test project; execution remains pending.
 
 ## Current blockers / risks
 
@@ -124,8 +126,8 @@ Next tasks:
 5. Inventory package dependencies and .NET Framework-only APIs.
 6. Convert the existing main `pepperspray.csproj` to SDK-style `net8.0` and migrate package declarations.
 7. Build on Windows and log the first compiler errors; do not suppress unexplained errors.
-8. Apply `database/migrations/001_initial_schema.sql` to `pepperspray_dev` and verify all seven tables.
-9. Implement and test a .NET 8 MySqlConnector/Dapper connection with explicit DateTime-tick conversion.
+8. Run `tools/Pepperspray.DatabaseSmokeTest` on the owner's Windows machine to verify .NET connectivity, table discovery, Dapper CRUD and BIGINT tick round-trip.
+9. Convert the main server project to SDK-style `net8.0`, then replace SQLite behind the existing `Database` service boundary.
 
 ## Update protocol
 
