@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Pepperspray Windows local-test configuration.
+  All listeners are loopback-only by default. Do not expose them publicly
+  until protocol compatibility and security hardening are complete.
+  Initialize-PeppersprayData.ps1 replaces the token-salt marker with a random value.
+-->
+<configuration>
+  <chat-server>
+    <addr ip="127.0.0.1" port="8081" />
+    <player-inactivity-timeout seconds="600" />
+    <permanent-rooms />
+    <expel enabled="false" maximum-duration="60" />
+    <dangling-user-rooms enabled="true" timeout="5" />
+    <chat-intermessage-intervals world="5" local="1" />
+  </chat-server>
+
+  <rest-api-server>
+    <addr ip="127.0.0.1" port="8080" />
+    <cross-origin allow-ip="127.0.0.1" />
+    <currency enabled="false" padding="0" bonus-per-hour-online="0" soft-cap="0" world-chat-cost="0" />
+    <worlds ram-cache-capacity="32" />
+    <photos default-slot-count="5" max-slot-count="10" size-limit="1048576" />
+    <radiostations />
+    <mail>
+      <smtp-server addr="127.0.0.1" port="25" />
+      <credentials username="NOT_CONFIGURED" password="NOT_CONFIGURED" />
+      <sender addr="noreply@example.invalid" />
+    </mail>
+    <sign-up enabled="false" />
+    <statics-redirection enabled="false" ip="127.0.0.1" port="8083" />
+    <recaptcha enabled="false" visible-secret="NOT_CONFIGURED" invisible-secret="NOT_CONFIGURED" />
+  </rest-api-server>
+
+  <login-server>
+    <addr ip="127.0.0.1" port="8082" />
+  </login-server>
+
+  <token salt="__GENERATE_TOKEN_SALT__" />
+  <banned-addresses />
+</configuration>
