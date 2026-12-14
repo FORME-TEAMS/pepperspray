@@ -182,3 +182,18 @@ Record every build, startup, protocol, database and feature test here. Do not ma
 - **Result:** PASS for CREATE TABLE and DROP TABLE permissions
 - **Limitations:** does not establish least-privilege scope; full `SHOW GRANTS` was not provided. Does not test application connection or CRUD.
 - **Follow-up:** apply the reviewed seven-table schema migration, then verify tables and index definitions.
+
+
+### 2026-12-14 — Owner verified seven MariaDB application tables
+
+- **Branch/commit:** owner-provided MariaDB CLI session; active Git branch not included in the pasted output
+- **Machine:** Owner Windows environment; XAMPP MariaDB 10.11.16 on TCP port 3306
+- **Component:** `pepperspray_dev` initial schema
+- **Test type:** database schema verification
+- **Preconditions:** connected as `LifeGold` and selected `pepperspray_dev`; initial schema migration had been submitted
+- **Steps:** executed `SHOW TABLES;`
+- **Expected result:** all seven legacy application tables are present
+- **Actual result:** MariaDB returned seven rows: `blacklistrecord`, `character`, `friendliaison`, `gift`, `offlinemessage`, `photoslot`, `user`
+- **Result:** PASS for presence of all seven tables
+- **Limitations:** this does not verify each column, index, collation, CRUD behavior, .NET connectivity or server integration
+- **Follow-up:** run the .NET 8 smoke test in `tools/Pepperspray.DatabaseSmokeTest`.
