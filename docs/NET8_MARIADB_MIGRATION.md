@@ -5,7 +5,7 @@
 **Server OS:** Windows only  
 **Target framework:** `net8.0`  
 **Database:** MariaDB  
-**Status:** MariaDB adapter/service boundary passed 46 owner-run assertions; side-by-side SDK-style `net8.0-windows` x64 project and adapter harness both restore/build successfully on Windows CI; owner-local build and latest concurrency assertion remain pending
+**Status:** MariaDB adapter/service boundary passed 47 owner-run assertions; side-by-side SDK-style `net8.0-windows` x64 project and adapter harness both restore/build successfully on Windows CI and on the owner's Windows machine; server startup remains pending
 
 ## 1. Goal
 
@@ -164,14 +164,14 @@ Inspect every method on `DatabaseConnection`; do not infer schema only from tabl
 2. Produce the dependency/source-usage matrix for all main-project references.
 3. Identify whether `Spike.Runtime.dll` is actually used and determine its legitimate origin if required.
 4. [x] Add side-by-side SDK-style `pepperspray/pepperspray.net8.csproj` targeting `net8.0-windows` x64, with PackageReferences and conditional local game DLL references. The legacy csproj remains unchanged.
-5. [x] Windows CI restore/build passed: server build 42 warnings / 0 errors; adapter harness build 0 warnings / 0 errors.
-6. Owner-local restore/build and 47-assertion MariaDB harness run remain pending.
+5. [x] Windows CI and owner-local restore/build passed: server build 42 warnings / 0 errors; adapter harness build 0 warnings / 0 errors.
+6. [x] Owner ran the updated 47-assertion MariaDB harness locally; all checks passed, including concurrent-write serialization.
 7. [x] Run the isolated .NET 8 MySqlConnector 2.6.2/Dapper smoke test against `pepperspray_dev`; owner output confirms connection, seven-table discovery, Dapper INSERT/SELECT and BIGINT tick round-trip.
 8. [x] Run `tools/Pepperspray.DatabaseAdapterTest`: 43 legacy CRUD assertions passed across seven connection-local temporary tables.
 9. [x] Add and verify the MariaDB service boundary: `Read`, materialized `IEnumerable`, and `Write` lifecycle probes passed.
-10. [x] Expanded integration harness owner result: 46 PASS; a 47th concurrent-write serialization assertion was added afterward and needs a fresh owner run.
+10. [x] Expanded integration harness owner result: 47 PASS (4 service lifecycle/concurrency checks + 43 CRUD assertions).
 11. [x] Add side-by-side SDK-style `net8.0-windows` x64 project and pin SDK 8.0.428 with root `global.json`.
-12. [x] Windows CI restore/build passes for both server and adapter harness. Owner-local restore/build and latest 47-assertion DB test are next; only after owner confirmation consider switching the solution entry point.
+12. [x] Windows CI and owner-local restore/build pass for both server and adapter harness. Next: inspect startup configuration, confirm all listeners bind to loopback, and perform the first controlled server start.
 
 ## 8. Definition of done
 
