@@ -299,12 +299,45 @@ namespace pepperspray.SharedServices
       Log.Debug("Client {token} deleting character {uid}", token, id);
 
       var character = this.FindAndAuthorize(token, id);
+      uint previousSpouseId = 0;
+      bool clearedSpouse = false;
+
       this.db.Write(c =>
       {
+        var storedCharacter = c.CharacterFindById(character.Id);
+        if (storedCharacter.SpouseId != 0)
+        {
+          previousSpouseId = storedCharacter.SpouseId;
+          try
+          {
+            var spouse = c.CharacterFindById(previousSpouseId);
+            if (spouse.SpouseId == storedCharacter.Id)
+            {
+              spouse.SpouseId = 0;
+              c.CharacterUpdate(spouse);
+              clearedSpouse = true;
+            }
+          }
+          catch (Database.NotFoundException)
+          {
+            Log.Warning("Deleting character {id} with missing spouse record {spouseId}", character.Id, previousSpouseId);
+          }
+        }
+
         c.PhotoSlotDeleteByCharacterId(character.Id);
         c.LiaisonDeleteByParticipant(character.Id);
         c.CharacterDeleteById(character.Id);
       });
+
+      character.SpouseId = 0;
+      if (clearedSpouse)
+      {
+        try
+        {
+          this.Find(previousSpouseId).SpouseId = 0;
+        }
+        catch (NotFoundException) { }
+      }
     }
 
     internal string GetCharacterProfile(uint id)
