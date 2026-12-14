@@ -508,3 +508,13 @@ Record every build, startup, protocol, database and feature test here. Do not ma
 - **Important interpretation:** this harness load context explicitly resolves dependency names to files in the test directory and does not enforce the requested assembly version as the default application resolver would. Therefore this PASS proves the legacy serializer works when UnityEngine is successfully supplied; it does **not** prove that the main server's default .NET 8 assembly resolver can satisfy the Networking reference (1.0.0.0) with the UnityEngine binary (0.0.0.0).
 - **No metadata patch was applied.** The previous claim "no assembly-reference compatibility patch is required" is too broad and is withdrawn. No production files were changed by the test.
 - **Next gate:** add a separate-process test of the default .NET 8 AssemblyLoadContext using the same two DLLs, then reproduce the exact `Parser.SerializeMessage(new Message(...))` path. Compare default-context and explicit-resolver outcomes before deciding whether a custom resolver or a packaging/reference correction is appropriate.
+
+---
+
+### 2026-12-14 — Added default .NET 8 resolver probe using production Parser source
+
+- Linked the production `ChatServer/Protocol/Parser.cs` and `Message.cs` into `Pepperspray.LegacyAssemblyTest`; the harness now compiles and invokes the exact `Parser.SerializeMessage(new Message(...))` path rather than only calling BinaryExtender by reflection.
+- Changed test-project binary references from loose content copies to explicit assembly references with `Private=true`, so the test output dependency manifest records both legacy assemblies as application dependencies, matching the server's deployment model more closely.
+- Added a default-context probe and made the harness fail if that probe fails, even when the explicit custom resolver round-trip succeeds.
+- Kept the custom resolver test as a separate diagnostic comparison. No production server source, legacy DLL, event name or payload contract was changed.
+- **Status:** committed; awaiting owner Windows execution and CI result. A successful explicit-resolver test alone is not considered closure.
