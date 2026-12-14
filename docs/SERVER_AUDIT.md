@@ -72,7 +72,7 @@ The recovery branch adds:
 - `Start-PeppersprayProxy.ps1`: checks Node.js dependencies and starts the Socket.IO proxy on Windows, defaulting to loopback;
 - Git ignore rules for generated runtime data and proxy logs.
 
-These scripts have not yet been executed on Windows. The SQLite database file itself is expected to be created by the legacy SQLite connection when the server first starts; this must be verified.
+These scripts have not yet been executed on the project owner's Windows host. A Windows GitHub Actions workflow has been added to validate PowerShell syntax, generate/validate the sample XML configuration, confirm loopback defaults and check the proxy JavaScript syntax. The SQLite database file itself is expected to be created by the legacy SQLite connection when the server first starts; this must be verified.
 
 The sample port assignments (chat TCP 8081, REST API 8080, login 8082 and proxy HTTP 3002) are local-test defaults, not confirmed production ports. The proxy chat port default matches its original source default. Confirm the complete network flow before changing firewall rules.
 
