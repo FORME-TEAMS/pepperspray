@@ -39,7 +39,7 @@ else {
 
     $tokenSalt = -join ($randomBytes | ForEach-Object { $_.ToString("x2") })
     $configurationText = $templateText.Replace($marker, $tokenSalt)
-    $encoding = New-Object System.Text.UTF8Encoding($false)
+    $encoding = [System.Text.UTF8Encoding]::new($false)
     [System.IO.File]::WriteAllText($ConfigPath, $configurationText, $encoding)
     Write-Host "Created local-test configuration: $ConfigPath" -ForegroundColor Green
 }
@@ -72,6 +72,69 @@ $requiredNodes = @(
 foreach ($xpath in $requiredNodes) {
     if (-not $xml.SelectSingleNode($xpath)) {
         throw "Required configuration element is missing: $xpath"
+    }
+}
+
+$requiredAttributes = @(
+    @{ XPath = "/configuration/chat-server/addr"; Name = "ip" },
+    @{ XPath = "/configuration/chat-server/addr"; Name = "port" },
+    @{ XPath = "/configuration/chat-server/player-inactivity-timeout"; Name = "seconds" },
+    @{ XPath = "/configuration/chat-server/expel"; Name = "enabled" },
+    @{ XPath = "/configuration/chat-server/expel"; Name = "maximum-duration" },
+    @{ XPath = "/configuration/chat-server/dangling-user-rooms"; Name = "enabled" },
+    @{ XPath = "/configuration/chat-server/dangling-user-rooms"; Name = "timeout" },
+    @{ XPath = "/configuration/chat-server/chat-intermessage-intervals"; Name = "world" },
+    @{ XPath = "/configuration/chat-server/chat-intermessage-intervals"; Name = "local" },
+    @{ XPath = "/configuration/rest-api-server/addr"; Name = "ip" },
+    @{ XPath = "/configuration/rest-api-server/addr"; Name = "port" },
+    @{ XPath = "/configuration/rest-api-server/cross-origin"; Name = "allow-ip" },
+    @{ XPath = "/configuration/rest-api-server/currency"; Name = "enabled" },
+    @{ XPath = "/configuration/rest-api-server/currency"; Name = "padding" },
+    @{ XPath = "/configuration/rest-api-server/currency"; Name = "bonus-per-hour-online" },
+    @{ XPath = "/configuration/rest-api-server/currency"; Name = "soft-cap" },
+    @{ XPath = "/configuration/rest-api-server/currency"; Name = "world-chat-cost" },
+    @{ XPath = "/configuration/rest-api-server/worlds"; Name = "ram-cache-capacity" },
+    @{ XPath = "/configuration/rest-api-server/photos"; Name = "default-slot-count" },
+    @{ XPath = "/configuration/rest-api-server/photos"; Name = "max-slot-count" },
+    @{ XPath = "/configuration/rest-api-server/photos"; Name = "size-limit" },
+    @{ XPath = "/configuration/rest-api-server/mail/smtp-server"; Name = "addr" },
+    @{ XPath = "/configuration/rest-api-server/mail/smtp-server"; Name = "port" },
+    @{ XPath = "/configuration/rest-api-server/mail/credentials"; Name = "username" },
+    @{ XPath = "/configuration/rest-api-server/mail/credentials"; Name = "password" },
+    @{ XPath = "/configuration/rest-api-server/mail/sender"; Name = "addr" },
+    @{ XPath = "/configuration/rest-api-server/sign-up"; Name = "enabled" },
+    @{ XPath = "/configuration/rest-api-server/statics-redirection"; Name = "enabled" },
+    @{ XPath = "/configuration/rest-api-server/statics-redirection"; Name = "ip" },
+    @{ XPath = "/configuration/rest-api-server/statics-redirection"; Name = "port" },
+    @{ XPath = "/configuration/rest-api-server/recaptcha"; Name = "enabled" },
+    @{ XPath = "/configuration/rest-api-server/recaptcha"; Name = "visible-secret" },
+    @{ XPath = "/configuration/rest-api-server/recaptcha"; Name = "invisible-secret" },
+    @{ XPath = "/configuration/login-server/addr"; Name = "ip" },
+    @{ XPath = "/configuration/login-server/addr"; Name = "port" },
+    @{ XPath = "/configuration/token"; Name = "salt" }
+)
+
+foreach ($item in $requiredAttributes) {
+    $node = $xml.SelectSingleNode($item.XPath)
+    $attribute = $node.Attributes.GetNamedItem($item.Name)
+    if ($null -eq $attribute -or [string]::IsNullOrWhiteSpace($attribute.Value)) {
+        throw "Required configuration attribute is missing: $($item.XPath)/@$($item.Name)"
+    }
+}
+
+$portAttributes = @(
+    @{ XPath = "/configuration/chat-server/addr"; Name = "port" },
+    @{ XPath = "/configuration/rest-api-server/addr"; Name = "port" },
+    @{ XPath = "/configuration/login-server/addr"; Name = "port" },
+    @{ XPath = "/configuration/rest-api-server/mail/smtp-server"; Name = "port" },
+    @{ XPath = "/configuration/rest-api-server/statics-redirection"; Name = "port" }
+)
+
+foreach ($item in $portAttributes) {
+    $attribute = $xml.SelectSingleNode($item.XPath).Attributes.GetNamedItem($item.Name)
+    $port = 0
+    if (-not [int]::TryParse($attribute.Value, [ref]$port) -or $port -lt 1 -or $port -gt 65535) {
+        throw "Invalid TCP port in $($item.XPath)/@$($item.Name): $($attribute.Value)"
     }
 }
 
