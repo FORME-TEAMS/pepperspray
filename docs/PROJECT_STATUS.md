@@ -134,13 +134,13 @@ Next tasks:
 4. Audit all source usage of the unresolved/game-specific DLL references.
 5. Inventory package dependencies and .NET Framework-only APIs.
 6. [x] Add side-by-side SDK-style `pepperspray/pepperspray.net8.csproj` targeting `net8.0-windows` x64 with PackageReference dependencies; preserve the old csproj unchanged.
-7. [x] Windows CI restore/build passed: main server build 42 warnings / 0 errors; adapter harness build 0 warnings / 0 errors. Owner-local build remains to be confirmed.
+7. [x] Windows CI and owner-local restore/build passed: main server build 42 warnings / 0 errors; adapter harness build 0 warnings / 0 errors.
 8. [x] Run `tools/Pepperspray.DatabaseSmokeTest`: owner confirmed .NET 8 connection, seven tables, Dapper INSERT/SELECT and BIGINT tick round-trip.
 9. Inventory all legacy `DatabaseConnection` methods and preserve their signatures/query semantics in a MariaDB adapter.
 10. [x] Compile and run `tools/Pepperspray.DatabaseAdapterTest`; owner output confirms 43 PASS assertions against seven MariaDB connection-local temporary tables.
 11. [x] Add `Database.MariaDb.Service.cs`, preserving the `Read`/`Write` callback API, using MySqlConnector pooling and a reader/writer lock to retain legacy write serialization.
-12. [x] Owner confirmed 46 PASS in the previous MariaDB harness run (3 service lifecycle probes + 43 legacy CRUD assertions). A fourth concurrent-write serialization assertion has since been added; it compiles in CI but awaits owner execution.
-13. [x] Windows CI restore/build passed for the new server project and adapter harness. Next: owner-local restore/build and run the updated 47-assertion MariaDB harness; do not switch solution entry point or launch server until local confirmation.
+12. [x] Owner confirmed 47 PASS locally: 4 service lifecycle/concurrency probes + 43 legacy CRUD assertions across seven connection-local temporary tables.
+13. [x] Windows CI and owner-local restore/build passed for `pepperspray/pepperspray.net8.csproj` and the adapter harness. Main server process startup, DI runtime behaviour, and client compatibility remain unverified; do not switch solution entry point or expose listeners yet.
 
 ## Update protocol
 
