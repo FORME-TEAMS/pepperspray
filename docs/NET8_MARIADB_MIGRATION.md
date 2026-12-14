@@ -1,0 +1,151 @@
+# Direct .NET 8 + MariaDB Migration Plan
+
+**Branch:** `recovery/direct-net8-mariadb`  
+**Decision:** Direct modernization of the existing main server project  
+**Server OS:** Windows only  
+**Target framework:** `net8.0`  
+**Database:** MariaDB  
+**Status:** Planning and source assessment; no conversion or database integration has passed yet
+
+## 1. Goal
+
+Convert the existing Pepperspray main server in place. Preserve its existing domain and service behaviour and client/server wire protocol while replacing obsolete project/build infrastructure and SQLite persistence.
+
+This is not a clean-room rewrite and not a second server implementation.
+
+## 2. Confirmed baseline
+
+The current main project is an old-style C# project:
+
+- `pepperspray/pepperspray.csproj`
+- `TargetFrameworkVersion=v4.6.1`
+- explicit `Compile` entries
+- explicit assembly `Reference` entries and HintPaths
+- legacy `pepperspray/packages.config`
+- Debug `PlatformTarget=x86`
+- REST listener references WatsonWebserver 2.1.7 and HttpMultipartParser
+- the main project contains machine-specific HintPaths for `Spike.Runtime.dll`, `ThreeDXChat.Networking.dll` and `UnityEngine.dll`
+- `Spike.Runtime.dll` is not present in the tracked baseline tree
+- the project has tracked copies of `ThreeDXChat.Networking.dll` and `UnityEngine.dll`; their actual use and rights have not been verified
+
+The current database code is in `pepperspray/SharedServices/Database.cs` and `pepperspray/CIO/SQLite.cs`. The Database constructor currently creates these tables:
+
+1. `Character`
+2. `User`
+3. `PhotoSlot`
+4. `FriendLiaison`
+5. `Gift`
+6. `OfflineMessage`
+7. `BlacklistRecord`
+
+The game plugin remains a separate .NET Framework 4.0 project. The Socket.IO proxy remains a separate Node.js project.
+
+## 3. Workstream A — direct project conversion
+
+### A1. Dependency and source-usage audit
+
+- Enumerate every project assembly reference and package.
+- Search source usage of `Spike.Runtime`, `ThreeDXChat.Networking`, `UnityEngine`, WatsonWebserver, HttpMultipartParser and framework-only APIs.
+- Classify each dependency: used, unused, replaceable, proprietary/external, or unresolved.
+- Verify origin and permitted use of game-related binaries.
+- Do not download random DLLs or fabricate placeholder assemblies.
+
+**Exit:** a dependency matrix with source references and a documented resolution for every blocking dependency.
+
+### A2. Convert the existing main project
+
+- Convert `pepperspray.csproj` from old MSBuild XML to SDK-style.
+- Set `TargetFramework` to `net8.0`.
+- Keep implicit usings and nullable reference types disabled initially to avoid unrelated source churn.
+- Preserve namespaces, assembly name and existing source files.
+- Set an explicit x64 build target after checking all native/runtime dependencies.
+- Replace `packages.config` with `PackageReference` only after package compatibility is checked.
+- Remove old framework references only when the replacement is in the .NET 8 shared framework or a compatible NuGet package.
+- Keep the plugin and proxy out of this project conversion.
+
+**Exit:** project restore succeeds and the main server builds on Windows, or every remaining compiler blocker is reproducible and isolated.
+
+### A3. Resolve compatibility errors
+
+- Address compiler errors by category, not by broad search/replace.
+- Keep serialization formats and protocol messages unchanged.
+- Add regression tests for any changed behaviour.
+- Avoid changing login/token algorithms until the protocol and stored-data compatibility path is documented.
+
+**Exit:** build succeeds and protocol serialization regression tests pass.
+
+## 4. Workstream B — MariaDB persistence
+
+### B1. Model and schema inventory
+
+For each SQLite model, document:
+- property and column names;
+- data types, nullability and defaults;
+- primary/foreign keys;
+- unique constraints and indexes;
+- date/time and binary/photo storage representation;
+- existing query ordering and pagination behaviour.
+
+Inspect every method on `DatabaseConnection`; do not infer schema only from table names.
+
+### B2. Provider and adapter
+
+- Proposed candidate: MySqlConnector + Dapper; verify compatibility and package versions before adoption.
+- Keep the existing `Database` service contract initially, so feature services need minimal changes.
+- Replace SQLite-specific connection/query implementations behind that boundary.
+- Use parameterized SQL for every value.
+- Define transaction boundaries for multi-table operations.
+- Add connection pooling, command timeouts and cancellation.
+- Ensure asynchronous I/O is used consistently; do not wrap synchronous database calls in unbounded tasks.
+
+### B3. Migrations and data transfer
+
+- Create versioned SQL migrations for the MariaDB schema.
+- Create a repeatable SQLite export/import utility.
+- Validate row counts and representative records after import.
+- Test duplicate handling, foreign keys, rollback and restart persistence.
+- Keep original SQLite database backups untouched until migration acceptance.
+
+**Exit:** CRUD parity for all seven entity groups, repeatable import, and integration tests passing against a real MariaDB instance.
+
+## 5. Workstream C — server runtime and protocol
+
+- Preserve login, chat and REST endpoint contracts during initial conversion.
+- Verify listener bind addresses and ports.
+- Test TCP message framing explicitly; TCP reads may split or combine application messages.
+- Test login, reconnect, character load, room entry, presence and chat with an authorized client or a deterministic test harness.
+- Keep the Socket.IO proxy unchanged until its upstream protocol has passing integration tests.
+
+**Exit:** clean local Windows startup and repeatable protocol tests.
+
+## 6. Security gates
+
+- Keep listeners bound to loopback during development.
+- Do not log passwords, password hashes, tokens, cookies or raw private payloads.
+- Review MD5-based password/token code before any public operation; preserve compatibility only in a controlled migration path.
+- Store secrets outside source control, preferably in Windows-protected configuration or environment variables.
+- Validate and limit request sizes, uploads, chat messages and connection rates.
+- Do not expose the server publicly until security review and backup/restore tests pass.
+- .NET 8 end-of-support must be reviewed before production/public release.
+
+## 7. First sprint tasks
+
+1. Capture exact Windows toolchain versions: `dotnet --info`, `dotnet --list-sdks`, MSBuild, NuGet, Node/npm and MariaDB.
+2. Produce the dependency/source-usage matrix for all main-project references.
+3. Identify whether `Spike.Runtime.dll` is actually used and determine its legitimate origin if required.
+4. Convert the existing main `pepperspray.csproj` to SDK-style `net8.0`.
+5. Restore the converted project and run the first Windows build.
+6. Record all compiler errors and fix only verified issues.
+7. Inspect model classes and every `DatabaseConnection` method to draft the MariaDB schema.
+
+## 8. Definition of done
+
+Do not mark migration work complete until the corresponding evidence exists:
+
+- project restore: clean `dotnet restore` output;
+- build: clean `dotnet build` output on Windows;
+- database: successful connection and integration tests against MariaDB;
+- migration: row counts and sample records validated;
+- runtime: process starts and health checks pass;
+- compatibility: test account, character, room and chat flow passes;
+- security: no secrets in logs and backup/restore procedure tested.
