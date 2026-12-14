@@ -456,3 +456,16 @@ Record every build, startup, protocol, database and feature test here. Do not ma
 - **Limitations:** this is a standalone smoke-test process using its own connection and isolated round-trip. It does not prove that the already-running main Pepperspray server has performed a DB operation, nor does it test login, restart persistence, game protocol or client compatibility.
 - **Next gate:** diagnose the observed ChatServer serialization failure (UnityEngine, Version=1.0.0.0 assembly load) using the legitimate UnityEngine assembly from the authorized game/runtime installation. Then verify DB CRUD through a controlled main-server application operation; retain loopback-only listeners and legacy binary protocol.
 - **Evidence:** owner-provided PowerShell output in the project conversation; no credentials included.
+
+---
+
+### 2026-12-14 — UnityEngine assembly identity diagnostic
+
+- **Owner evidence:** source and runtime `UnityEngine.dll` both exist; each is 614,912 bytes. `ThreeDXChat.Networking.dll` exists in source and runtime; each is 89,600 bytes.
+- **Identity:** `ThreeDXChat.Networking.dll.GetReferencedAssemblies()` reports `UnityEngine, Version=1.0.0.0, Culture=neutral, PublicKeyToken=null`.
+- **Runtime file identity:** `AssemblyName.GetAssemblyName(UnityEngine.dll)` reports `UnityEngine, Version=0.0.0.0, Culture=neutral, PublicKeyToken=null`.
+- **Dependency manifest:** `pepperspray.deps.json` lists `ThreeDXChat.Networking` as `1.0.0.0` and `UnityEngine` as `0.0.0.0`.
+- **File identity check:** source and runtime UnityEngine SHA256 hashes match: `CCFAF2E989D71DC91BAD57819C62AE06D8BE7B4FDA3A8336DE2BB70BAF02586B`.
+- **Conclusion:** missing-file/copy failure is ruled out. There is a confirmed assembly identity/version mismatch between the Networking reference and deployed UnityEngine binary. This is the leading explanation for the earlier load failure, but a controlled .NET 8 load/serialization reproduction is still required before selecting a fix.
+- **Next action:** establish whether `pepperspray/dlls/UnityEngine.dll` is from an authorized installed game client or another source; compare with any legitimate original copy. Do not edit `.deps.json`, patch DLL metadata, or substitute binaries until provenance and compatibility are established.
+- **Protocol constraint:** preserve `ThreeDXChat.Networking`, legacy binary serialization, message names and payload shape.
