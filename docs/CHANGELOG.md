@@ -9,10 +9,10 @@ All notable changes to the recovery documentation and Remastered work are record
 - Initial project status and verified repository baseline.
 - Static audit of the legacy solution, dependencies, configuration paths, compatibility risks and security findings.
 - Windows-only build and first-startup guide.
-- Read-only PowerShell preflight script.
+- Read-only PowerShell preflight script, including Windows-only platform and recovery-file checks.
 - Loopback-only sample runtime configuration.
 - PowerShell runtime-data initializer that generates a per-install token salt and preserves existing configuration.
-- PowerShell foreground launcher for the built server.
+- PowerShell foreground launchers for the main server and Socket.IO proxy.
 - Architecture/recovery decisions and test-results log template.
 
 ### Changed
