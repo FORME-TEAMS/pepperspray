@@ -165,3 +165,6 @@ At the end of each work session, update completed tasks and evidence, blockers, 
 
 
 **Default resolver probe added:** the diagnostic project now compiles the production Parser.cs/Message.cs and calls Parser.SerializeMessage under the test app's default AssemblyLoadContext. The project references the same two legacy DLLs as dependencies (rather than loose copied content), and the test fails if the default-context probe fails. Awaiting Windows execution/CI; no production binaries changed.
+
+
+**Diagnostic harness compile fix:** owner found CS0234 for `pepperspray.CIO` while compiling linked Parser.cs. Verified the namespace import was unused in Parser.cs and removed only that directive. Runtime behavior and protocol unchanged. Awaiting rerun/CI.
