@@ -107,19 +107,22 @@ A task is complete only when:
 - unresolved issues are linked;
 - no secrets or unlicensed binaries have been added.
 
-## Current next action — Sprint 2
+## Current next action — Sprint 3: first private runtime validation
 
-1. [x] Run the isolated `tools/Pepperspray.DatabaseSmokeTest`; owner confirmed successful MariaDB connection, seven-table discovery, Dapper INSERT/SELECT and BIGINT tick round-trip.
-2. Record remaining local tool versions (Windows edition/build, Build Tools/MSBuild, NuGet, Node/npm).
-3. Audit all source references to `Spike.Runtime`, `ThreeDXChat.Networking` and `UnityEngine`; identify which are truly required.
-4. Create a dependency map for the main server project, including package framework assets and legacy APIs.
-5. [x] Add `pepperspray/pepperspray.net8.csproj`, an SDK-style `net8.0-windows` x64 project alongside the legacy project; preserve the explicit source inventory and exclude the SQLite-backed `SharedServices/Database.cs`.
-6. [x] Windows CI restore/build passed: main server 42 warnings / 0 errors; adapter harness 0 warnings / 0 errors. Owner-local build confirmation remains.
-7. [x] Implement and validate MariaDB persistence operations behind the legacy method contract in an isolated adapter harness; owner confirmed 43 passing assertions across seven temporary tables.
-8. [x] Inspect the legacy `Database` wrapper. Confirmed it owns SQLite-specific pooled connections, reader/writer locking and `Read(Func<DatabaseConnection,...>)` / `Write(Action<DatabaseConnection>)`; the standalone MariaDB adapter is not a drop-in replacement.
-9. [x] Add a separate MariaDB-backed `Database` wrapper preserving the legacy `Read`/`Write` callback shape; each callback gets a scoped adapter connection disposed back to MySqlConnector pooling.
-10. [x] Owner ran the expanded harness: 46 PASS (3 service lifecycle probes + 43 CRUD assertions).
-11. [x] Add side-by-side SDK-style `net8.0-windows` x64 project, root SDK pin, and Windows CI workflow. CI restore/build passes; local owner build remains pending.
-12. [x] Owner ran the updated 47-assertion harness on local MariaDB; all four service lifecycle/concurrency probes and 43 legacy CRUD assertions passed. Next: inspect runtime configuration and start the server in loopback-only mode.
+The .NET 8 server project and MariaDB adapter now build on Windows CI. The latest PR-head CI run is **49367638647**, for commit `b1543c6b392552f30f74019674797680e8ebaf65`; all workflow steps passed. This is build/static-test evidence only.
 
-Do not claim a successful build, MariaDB connection, or server startup until the corresponding test has actually passed.
+1. [ ] On the owner's Windows machine, confirm the checkout is `feature/chat-runtime-reliability`, working tree is clean, and `git rev-parse HEAD` equals the tested commit (or record the newer commit).
+2. [ ] Run `dotnet --version` from the repository root; confirm SDK `8.0.428`.
+3. [ ] Run `recovery/scripts/Invoke-Preflight.ps1`; record Windows edition/build, MSBuild, NuGet, Node/npm versions and classify missing references. Do not fetch arbitrary DLLs.
+4. [ ] Review/initialize `peppersprayData/configuration.xml`; keep Chat/REST/Login bound to `127.0.0.1`.
+5. [ ] Set MariaDB connection values only in the launching PowerShell process. Enter the password without echoing it; never commit or paste it.
+6. [ ] Run `recovery/scripts/Start-Pepperspray.ps1 -Configuration Debug`; record startup/shutdown, listener binds and the first exception (with secrets redacted).
+7. [ ] In a second PowerShell window, run `recovery/scripts/Test-PeppersprayLocal.ps1`; record Chat/Login TCP and REST `/health` results.
+8. [ ] Verify the running server's MariaDB CRUD/read/write and restart persistence using disposable test data. The isolated adapter harness and prior CLI smoke test are not substitutes for this.
+9. [ ] Add real protocol tests for two clients: login, reconnect, room join/leave, group membership and chat/event delivery. Capture exact legacy request/response payloads and compare without changing message names or serialization.
+10. [ ] Only after listener and DB startup pass, start the unchanged Socket.IO proxy loopback-only and verify its upstream connection.
+11. [ ] Update `docs/TEST_RESULTS.md` with machine, commit, commands, expected/actual results and redacted logs. Mark each gate separately; do not infer client compatibility from `/health`.
+
+**Current exit gate:** first clean local server start + MariaDB process connection + all three loopback listeners. Two-client protocol compatibility remains a separate later gate.
+
+Do not claim a successful build, MariaDB process connection, server startup, login, room/chat behaviour or client compatibility until its corresponding test has actually passed.
