@@ -123,6 +123,6 @@ The .NET 8 server project and MariaDB adapter now build on Windows CI. The lates
 10. [ ] Only after listener and DB startup pass, start the unchanged Socket.IO proxy loopback-only and verify its upstream connection.
 11. [ ] Update `docs/TEST_RESULTS.md` with machine, commit, commands, expected/actual results and redacted logs. Mark each gate separately; do not infer client compatibility from `/health`.
 
-**Current exit gate:** first clean local server start + MariaDB process connection + all three loopback listeners. Two-client protocol compatibility remains a separate later gate.
+**Current exit gate:** resolve the observed UnityEngine assembly identity mismatch before treating CoreServer connection as healthy. The current file is present but reports AssemblyVersion 0.0.0.0 while ThreeDXChat.Networking references 1.0.0.0; the .deps.json records the same mismatch. Verify an authorized original client copy or another provenance before choosing a compatibility fix. MariaDB main-process CRUD and restart persistence remain open. Two-client protocol compatibility remains a separate later gate.
 
 Do not claim a successful build, MariaDB process connection, server startup, login, room/chat behaviour or client compatibility until its corresponding test has actually passed.
