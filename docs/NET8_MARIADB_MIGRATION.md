@@ -5,7 +5,7 @@
 **Server OS:** Windows only  
 **Target framework:** `net8.0`  
 **Database:** MariaDB  
-**Status:** Planning and source assessment; .NET 8 SDK/runtime and XAMPP MariaDB 10.11.16 on port 3306 verified by owner; no project conversion or application-level database integration has passed yet
+**Status:** MariaDB adapter and Database service boundary passed 46 owner-run assertions; side-by-side SDK-style .NET 8 x64 project created; first project restore/build pending
 
 ## 1. Goal
 
@@ -15,7 +15,7 @@ This is not a clean-room rewrite and not a second server implementation.
 
 ## 2. Confirmed baseline
 
-The current main project is an old-style C# project:
+The preserved legacy project is an old-style C# project. A side-by-side SDK-style conversion has now been added as `pepperspray/pepperspray.net8.csproj`; the original project remains untouched until the new project builds. The legacy project is:
 
 - `pepperspray/pepperspray.csproj`
 - `TargetFrameworkVersion=v4.6.1`
@@ -163,14 +163,15 @@ Inspect every method on `DatabaseConnection`; do not infer schema only from tabl
 1. Capture remaining Windows toolchain versions: Windows edition/build, MSBuild, NuGet and Node/npm. .NET 8 SDK/runtime and MariaDB 10.11.16 / port 3306 have been verified.
 2. Produce the dependency/source-usage matrix for all main-project references.
 3. Identify whether `Spike.Runtime.dll` is actually used and determine its legitimate origin if required.
-4. Convert the existing main `pepperspray.csproj` to SDK-style `net8.0`.
-5. Restore the converted project and run the first Windows build.
+4. [x] Add side-by-side SDK-style `pepperspray/pepperspray.net8.csproj` targeting `net8.0` x64, with NuGet PackageReferences and conditional local game DLL references. The legacy csproj remains unchanged.
+5. Restore the new project and run the first Windows build.
 6. Record all compiler errors and fix only verified issues.
 7. [x] Run the isolated .NET 8 MySqlConnector 2.6.2/Dapper smoke test against `pepperspray_dev`; owner output confirms connection, seven-table discovery, Dapper INSERT/SELECT and BIGINT tick round-trip.
-8. [x] Run `tools/Pepperspray.DatabaseAdapterTest` on Windows after the explicit BIGINT tick mapping correction; owner output confirms 43 PASS assertions across seven connection-local temporary tables.
-9. [x] Inspect the main server Database wrapper and DI construction path; add a separate MariaDB service implementation preserving the `Read`/`Write` callback API. The old SQLite source remains unchanged and must be excluded from the future SDK-style .NET 8 project.
-10. Run the updated adapter harness, including read-only service-wrapper lifecycle probes, on Windows.
-11. Convert the main project to SDK-style net8.0, wire the MariaDB service/adapter into DI, and run restore/build; keep the SQLite baseline source untouched.
+8. [x] Run `tools/Pepperspray.DatabaseAdapterTest`: 43 legacy CRUD assertions passed across seven connection-local temporary tables.
+9. [x] Add and verify the MariaDB service boundary: `Read`, materialized `IEnumerable`, and `Write` lifecycle probes passed.
+10. [x] Expanded integration harness total: 46 PASS.
+11. [x] Add side-by-side SDK-style net8.0 x64 project and pin SDK 8.0.428 with root `global.json`.
+12. Restore/build the new project on Windows; only after success, switch the solution to the new project while retaining the legacy project file as a fallback.
 
 ## 8. Definition of done
 
