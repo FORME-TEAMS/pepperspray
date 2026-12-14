@@ -1,0 +1,101 @@
+using System;
+using MySqlConnector;
+
+namespace pepperspray.SharedServices
+{
+    /// <summary>
+    /// Main-server database service for the .NET 8 MariaDB runtime.
+    /// The legacy Read/Write callback boundary is preserved so feature services
+    /// do not need to know about connection creation or disposal.
+    /// </summary>
+    internal sealed class Database : IDIService
+    {
+        internal sealed class NotFoundException : Exception
+        {
+        }
+
+        private string connectionString;
+
+        public Database()
+        {
+        }
+
+        public void Inject()
+        {
+            var host = Environment.GetEnvironmentVariable("PEPPERSPRAY_DB_HOST") ?? "127.0.0.1";
+            var portText = Environment.GetEnvironmentVariable("PEPPERSPRAY_DB_PORT") ?? "3306";
+            var database = Environment.GetEnvironmentVariable("PEPPERSPRAY_DB_NAME");
+            var user = Environment.GetEnvironmentVariable("PEPPERSPRAY_DB_USER");
+            var password = Environment.GetEnvironmentVariable("PEPPERSPRAY_DB_PASSWORD");
+
+            if (!uint.TryParse(portText, out var port) || port == 0 || port > 65535)
+            {
+                throw new InvalidOperationException("PEPPERSPRAY_DB_PORT must be a valid TCP port.");
+            }
+
+            if (string.IsNullOrWhiteSpace(database))
+            {
+                throw new InvalidOperationException("Set PEPPERSPRAY_DB_NAME to the MariaDB schema name.");
+            }
+
+            if (string.IsNullOrWhiteSpace(user) || string.IsNullOrEmpty(password))
+            {
+                throw new InvalidOperationException("Set PEPPERSPRAY_DB_USER and PEPPERSPRAY_DB_PASSWORD before starting Pepperspray.");
+            }
+
+            var builder = new MySqlConnectionStringBuilder
+            {
+                Server = host,
+                Port = port,
+                Database = database,
+                UserID = user,
+                Password = password,
+                Pooling = true,
+                ConnectionTimeout = 5,
+                DefaultCommandTimeout = 30
+            };
+
+            this.connectionString = builder.ConnectionString;
+        }
+
+        internal T Read<T>(Func<MariaDbDatabaseConnection, T> action)
+        {
+            if (action == null)
+            {
+                throw new ArgumentNullException(nameof(action));
+            }
+
+            var connectionString = this.GetConnectionString();
+            using (var connection = new MariaDbDatabaseConnection(connectionString))
+            {
+                // Adapter query methods materialize their result sets before returning,
+                // so no reader or lazy enumerable outlives this connection scope.
+                return action(connection);
+            }
+        }
+
+        internal void Write(Action<MariaDbDatabaseConnection> action)
+        {
+            if (action == null)
+            {
+                throw new ArgumentNullException(nameof(action));
+            }
+
+            var connectionString = this.GetConnectionString();
+            using (var connection = new MariaDbDatabaseConnection(connectionString))
+            {
+                action(connection);
+            }
+        }
+
+        private string GetConnectionString()
+        {
+            if (string.IsNullOrEmpty(this.connectionString))
+            {
+                throw new InvalidOperationException("Database.Inject() must run before database operations.");
+            }
+
+            return this.connectionString;
+        }
+    }
+}
