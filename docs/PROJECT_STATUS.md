@@ -35,18 +35,18 @@
 | Windows environment | Needs confirmation | Latest `dotnet --info` reports OS version 10.0.19045 (Windows 10 22H2); an earlier preflight note says Windows 11. Confirm whether this is the same machine/session and record edition/build |
 | Visual Studio 2022 Build Tools | Owner-reported available | Earlier output reported VS Build Tools; current `dotnet --info` does not prove MSBuild components for legacy project needs |
 | Git / Python / C++ v143 / Windows SDK / CMake | Owner-reported available | Exact versions not yet recorded |
-| XAMPP database service (Control Panel label: MySQL) | Verified by owner SQL query | MariaDB Server `10.11.16`, TCP port `3306`; `VERSION()`, `@@version_comment` and `@@port` returned expected values. Query succeeded. Server-side Pepperspray connection not yet tested |
+| XAMPP database service (Control Panel label: MySQL) | Verified by owner SQL query | MariaDB Server `10.11.16`, TCP port `3306`; SQL version query succeeded. Dedicated database `pepperspray_dev` was created successfully by `LifeGold`; application-level .NET connection and table privileges still need verification |
 | Node/npm | Not verified in latest output | Record `node --version` and `npm --version` |
 | NuGet restore for legacy solution | Owner-reported partial success | Prior console summary reported 38 packages restored; legacy full-solution restore/build was not yet clean |
 | Legacy main server project | Not yet converted | Old-style csproj, .NET Framework 4.6.1, Debug x86, explicit Compile/Reference entries, packages.config |
 | Legacy plugin | Isolated / not converted | .NET Framework 4.0; machine-specific game DLL paths |
 | Socket.IO proxy | Keep unchanged initially | Separate Node.js project with Express/Socket.IO/Winston and lockfile |
 | Main server storage | SQLite currently | Custom in-repository SQLite implementation and Database wrapper |
-| MariaDB adapter/schema | Not started; model inventory begun | Seven persisted entity classes and SQLite CRUD methods inspected; date values in SQLite are stored as .NET ticks. Need complete schema/constraint/query mapping before migrations |
+| MariaDB adapter/schema | Not started; database created | `pepperspray_dev` exists. Seven persisted entity classes and SQLite CRUD methods inspected; date values in SQLite are stored as .NET ticks. Complete schema/constraint/query mapping and .NET connection test remain |
 | Missing external assembly audit | Open blocker | Main csproj includes machine-specific paths for Spike.Runtime, ThreeDXChat.Networking and UnityEngine; Spike.Runtime is not in tracked tree |
 | .NET 8 SDK-style project conversion | Not started | Next implementation task |
 | Main server build on .NET 8 | Not run | No build claim |
-| MariaDB connection from server | Not run | XAMPP MariaDB 10.11.16 is verified, but no .NET connection test has been run |
+| MariaDB connection from server | Not run | XAMPP MariaDB 10.11.16 and database creation by `LifeGold` verified; no .NET connection test or table DDL test has been run |
 | Server startup / client compatibility | Not run | No runtime claim |
 | Security review | In progress | Targeted log redactions exist; weak legacy password/token design and protocol risks remain |
 
@@ -94,6 +94,7 @@ Source: owner-provided `dotnet --info`, `dotnet --list-sdks` and `dotnet --list-
 - [x] Captured installed .NET SDK/runtime versions from the owner.
 - [x] Added root `global.json` pinning .NET SDK `8.0.428`.
 - [x] Owner confirmed XAMPP database engine is MariaDB Server 10.11.16 on port 3306 using a successful SQL query.
+- [x] Owner created the dedicated `pepperspray_dev` database successfully using the `LifeGold` account.
 
 ## Current blockers / risks
 
