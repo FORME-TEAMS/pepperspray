@@ -16,6 +16,11 @@ var networkingPath = Path.Combine(root, "ThreeDXChat.Networking.dll");
 Check(File.Exists(unityPath), "UnityEngine.dll copied to test output");
 Check(File.Exists(networkingPath), "ThreeDXChat.Networking.dll copied to test output");
 
+var defaultResolverProbe = TryDefaultParserSerialization();
+Console.WriteLine(defaultResolverProbe.Success
+    ? "PASS: default .NET 8 resolver completed the production Parser.SerializeMessage path."
+    : $"FAIL: default .NET 8 resolver could not complete Parser.SerializeMessage: {defaultResolverProbe.ErrorType}: {defaultResolverProbe.ErrorMessage}");
+
 var unityIdentity = AssemblyName.GetAssemblyName(unityPath);
 using (var networking = ModuleDefinition.ReadModule(networkingPath))
 {
@@ -38,7 +43,13 @@ var baseline = TrySerializeRoundTrip(baselineDirectory);
 if (baseline.Success)
 {
     Console.WriteLine("PASS: unmodified legacy assemblies serialize and deserialize a NodeServerEvent.");
-    Console.WriteLine("RESULT: PASS — no assembly-reference compatibility patch is required.");
+    if (!defaultResolverProbe.Success)
+    {
+        throw new InvalidOperationException(
+            "Custom-resolver serialization passed, but the default .NET 8 Parser path failed. See the failure above.");
+    }
+
+    Console.WriteLine("RESULT: PASS — default .NET 8 Parser path and explicit legacy round-trip both succeeded.");
     return 0;
 }
 
@@ -77,8 +88,41 @@ if (!patched.Success)
 Check(patched.Success, "reference-aligned test copy serializes and deserializes NodeServerEvent");
 Console.WriteLine("NOTE: only the temporary test copy of ThreeDXChat.Networking.dll was changed.");
 Console.WriteLine("NOTE: no production binary, source DLL or protocol message definition was modified.");
-Console.WriteLine("RESULT: PASS — the isolated compatibility experiment succeeded; production fix still requires review.");
+if (!defaultResolverProbe.Success)
+{
+    throw new InvalidOperationException(
+        "Temporary reference-aligned experiment passed, but the default .NET 8 Parser path failed. See the failure above.");
+}
+
+Console.WriteLine("RESULT: PASS — default .NET 8 Parser path and isolated compatibility experiment succeeded.");
 return 0;
+
+
+static (bool Success, string ErrorType, string ErrorMessage) TryDefaultParserSerialization()
+{
+    try
+    {
+        // Parser.cs and Message.cs are linked from the production server source.
+        // This exercises the same default AssemblyLoadContext used by the server.
+        var payload = new List<object> { "payload-probe" };
+        var bytes = pepperspray.ChatServer.Protocol.Parser.SerializeMessage(
+            new pepperspray.ChatServer.Protocol.Message("compatibility-probe", payload));
+
+        if (bytes is null || bytes.Length == 0)
+            throw new InvalidOperationException("Parser.SerializeMessage returned an empty frame.");
+
+        Console.WriteLine($"Default Parser frame length: {bytes.Length} bytes.");
+        return (true, "", "");
+    }
+    catch (Exception exception)
+    {
+        var root = exception;
+        while (root is TargetInvocationException { InnerException: not null } invocation)
+            root = invocation.InnerException!;
+
+        return (false, root.GetType().Name, root.Message);
+    }
+}
 
 static (bool Success, string ErrorType, string ErrorMessage) TrySerializeRoundTrip(string directory)
 {
