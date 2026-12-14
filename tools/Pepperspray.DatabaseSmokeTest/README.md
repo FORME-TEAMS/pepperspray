@@ -15,27 +15,21 @@ It verifies:
 From the repository root:
 
 ```powershell
+dotnet run --project .\tools\Pepperspray.DatabaseSmokeTest\Pepperspray.DatabaseSmokeTest.csproj
+```
+
+The program prompts for the MariaDB password with hidden keyboard input. Nothing needs to be converted to an environment variable or placed in PowerShell command history. The password is not printed, stored in the repository, or included in the test output.
+
+Optional connection overrides can be set as environment variables before running:
+
+```powershell
 $env:PEPPERSPRAY_DB_HOST = '127.0.0.1'
 $env:PEPPERSPRAY_DB_PORT = '3306'
 $env:PEPPERSPRAY_DB_NAME = 'pepperspray_dev'
 $env:PEPPERSPRAY_DB_USER = 'LifeGold'
-
-# Enter the password without putting it in the command history or a tracked file.
-$secure = Read-Host 'MariaDB password' -AsSecureString
-$ptr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
-try {
-    $env:PEPPERSPRAY_DB_PASSWORD = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($ptr)
-}
-finally {
-    [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($ptr)
-}
-
-dotnet run --project .\tools\Pepperspray.DatabaseSmokeTest\Pepperspray.DatabaseSmokeTest.csproj
-
-Remove-Item Env:PEPPERSPRAY_DB_PASSWORD
 ```
 
-The password is held only in the current PowerShell process environment for the duration of the test. Do not paste it into chat or commit it. The tool does not print the connection string.
+The test is intentionally restricted to the dedicated `pepperspray_dev` database and defaults to the local XAMPP endpoint.
 
 Expected final line:
 
