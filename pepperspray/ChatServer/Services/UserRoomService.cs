@@ -107,10 +107,19 @@ namespace pepperspray.ChatServer.Services
       return name.Replace('=', ' ').Replace('|', ' ').Replace('+', ' ');
     }
 
-    internal IPromise<Nothing> OpenRoom(UserRoom room) 
+    internal IPromise<Nothing> OpenRoom(UserRoom room)
     {
-      lock(this.server)
+      lock (this.server)
       {
+        // Never replace a live room with the same identifier. Validation and
+        // processing are separate phases, so this check must be repeated here
+        // while holding the world lock.
+        if (this.server.World.FindUserRoom(room.Identifier) != null)
+        {
+          Log.Warning("Rejected duplicate user room identifier {identifier} from {owner}", room.Identifier, room.OwnerName);
+          return Nothing.Resolved();
+        }
+
         this.server.World.AddUserRoom(room);
       }
 
@@ -123,6 +132,14 @@ namespace pepperspray.ChatServer.Services
 
       lock (this.server)
       {
+        // Do not let a stale close request remove a different room that has
+        // since reused this identifier.
+        if (!Object.ReferenceEquals(this.server.World.FindUserRoom(room.Identifier), room))
+        {
+          Log.Warning("Ignoring stale close request for user room {identifier}", room.Identifier);
+          return Nothing.Resolved();
+        }
+
         var lobby = this.server.World.FindLobby(room.Identifier);
         if (lobby != null)
         {
@@ -275,7 +292,9 @@ namespace pepperspray.ChatServer.Services
 
     internal IPromise<Nothing> ExpelPlayer(PlayerHandle player, UserRoom userRoom, TimeSpan duration)
     {
-      lock (this.server)
+      // The expulsion list is protected by this service's lock, not the
+      // world lock. Keep it consistent with PlayerCanJoinRoom and cleanup.
+      lock (this)
       {
         this.expelRecordsFor(player.User.Id).Add(new ExpelRecord
         {
@@ -372,10 +391,9 @@ namespace pepperspray.ChatServer.Services
         if (DateTime.Now - userRoom.OwnerLastSeen > this.config.DanglingRoom.Timeout)
         {
           Log.Debug("Room {identifier} is danging and owner last seen on {date} ({ago} ago) - closing", userRoom.Identifier, userRoom.OwnerLastSeen, DateTime.Now - userRoom.OwnerLastSeen);
-          lock (this)
-          {
-            this.CloseRoom(userRoom);
-          }
+          // CloseRoom acquires the world lock. Do not hold the expulsion
+          // records lock here: ExpelPlayer may need both locks in sequence.
+          this.CloseRoom(userRoom);
         }
       }
     }
