@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Data;
-using System.Globalization;
 using System.Linq;
 using Dapper;
 using MySqlConnector;
@@ -17,13 +16,6 @@ namespace pepperspray.SharedServices
     {
         private readonly MySqlConnection connection;
         private readonly bool ownsConnection;
-
-        static MariaDbDatabaseConnection()
-        {
-            // The original SQLite wrapper stores DateTime as DateTime.Ticks.
-            // Keep the BIGINT representation and the legacy unspecified Kind.
-            SqlMapper.AddTypeHandler(new DateTimeTicksTypeHandler());
-        }
 
         internal MariaDbDatabaseConnection(string connectionString)
             : this(new MySqlConnection(connectionString), true)
@@ -51,7 +43,11 @@ namespace pepperspray.SharedServices
                     (UserId, SpouseId, AvatarSlot, NumberOfSlots, LastLogin, Name, Sex, Appearance, ProfileJSON)
                 VALUES
                     (@UserId, @SpouseId, @AvatarSlot, @NumberOfSlots, @LastLogin, @Name, @Sex, @Appearance, @ProfileJSON);
-                """, ch);
+                """, new
+            {
+                ch.UserId, ch.SpouseId, ch.AvatarSlot, ch.NumberOfSlots,
+                LastLogin = ch.LastLogin.Ticks, ch.Name, ch.Sex, ch.Appearance, ch.ProfileJSON
+            });
             ch.Id = this.LastInsertedId();
         }
 
@@ -64,7 +60,11 @@ namespace pepperspray.SharedServices
                     NumberOfSlots=@NumberOfSlots, LastLogin=@LastLogin, Name=@Name,
                     Sex=@Sex, Appearance=@Appearance, ProfileJSON=@ProfileJSON
                 WHERE Id=@Id;
-                """, ch);
+                """, new
+                {
+                    ch.UserId, ch.SpouseId, ch.AvatarSlot, ch.NumberOfSlots,
+                    LastLogin = ch.LastLogin.Ticks, ch.Name, ch.Sex, ch.Appearance, ch.ProfileJSON, ch.Id
+                });
         }
 
         internal void CharacterDelete(Character ch)
@@ -79,9 +79,11 @@ namespace pepperspray.SharedServices
 
         internal Character CharacterFindByNameIgnoreCase(string name)
         {
-            return this.FindFirst<Character>(
+            return this.FindCharacter(
                 """
-                SELECT * FROM `Character`
+                SELECT Id, UserId, SpouseId, AvatarSlot, NumberOfSlots,
+                       LastLogin AS LastLoginTicks, Name, Sex, Appearance, ProfileJSON
+                FROM `Character`
                 WHERE Name COLLATE utf8mb4_general_ci = @Name COLLATE utf8mb4_general_ci
                 LIMIT 1;
                 """, new { Name = name });
@@ -89,28 +91,42 @@ namespace pepperspray.SharedServices
 
         internal Character CharacterFindByName(string name)
         {
-            return this.FindFirst<Character>(
-                "SELECT * FROM `Character` WHERE Name=@Name LIMIT 1;", new { Name = name });
+            return this.FindCharacter(
+                """
+                SELECT Id, UserId, SpouseId, AvatarSlot, NumberOfSlots,
+                       LastLogin AS LastLoginTicks, Name, Sex, Appearance, ProfileJSON
+                FROM `Character` WHERE Name=@Name LIMIT 1;
+                """, new { Name = name });
         }
 
         internal Character CharacterFindById(uint id)
         {
-            return this.FindFirst<Character>(
-                "SELECT * FROM `Character` WHERE Id=@Id LIMIT 1;", new { Id = id });
+            return this.FindCharacter(
+                """
+                SELECT Id, UserId, SpouseId, AvatarSlot, NumberOfSlots,
+                       LastLogin AS LastLoginTicks, Name, Sex, Appearance, ProfileJSON
+                FROM `Character` WHERE Id=@Id LIMIT 1;
+                """, new { Id = id });
         }
 
         internal Character CharacterFindByIdAndUser(uint id, uint userid)
         {
-            return this.FindFirst<Character>(
-                "SELECT * FROM `Character` WHERE Id=@Id AND UserId=@UserId LIMIT 1;",
-                new { Id = id, UserId = userid });
+            return this.FindCharacter(
+                """
+                SELECT Id, UserId, SpouseId, AvatarSlot, NumberOfSlots,
+                       LastLogin AS LastLoginTicks, Name, Sex, Appearance, ProfileJSON
+                FROM `Character` WHERE Id=@Id AND UserId=@UserId LIMIT 1;
+                """, new { Id = id, UserId = userid });
         }
 
         internal IEnumerable<Character> CharactersFindByUser(User user)
         {
-            return this.connection.Query<Character>(
-                "SELECT * FROM `Character` WHERE UserId=@UserId;",
-                new { UserId = user.Id }).AsList();
+            return this.connection.Query<CharacterRow>(
+                """
+                SELECT Id, UserId, SpouseId, AvatarSlot, NumberOfSlots,
+                       LastLogin AS LastLoginTicks, Name, Sex, Appearance, ProfileJSON
+                FROM `Character` WHERE UserId=@UserId;
+                """, new { UserId = user.Id }).Select(row => row.ToModel()).ToList();
         }
 
         internal void LiaisonInsert(FriendLiaison liaison)
@@ -208,15 +224,22 @@ namespace pepperspray.SharedServices
 
         internal Gift GiftFindById(uint id)
         {
-            return this.FindFirst<Gift>(
-                "SELECT * FROM `Gift` WHERE Id=@Id LIMIT 1;", new { Id = id });
+            return this.FindGift(
+                """
+                SELECT Id, SenderId, RecepientId, Identifier, Message, Date AS DateTicks
+                FROM `Gift` WHERE Id=@Id LIMIT 1;
+                """, new { Id = id });
         }
 
         internal IEnumerable<Gift> GiftsFind(uint id, uint offset, uint limit)
         {
-            return this.connection.Query<Gift>(
-                "SELECT * FROM `Gift` WHERE RecepientId=@RecipientId ORDER BY Date DESC LIMIT @Offset, @Limit;",
-                new { RecipientId = id, Offset = offset, Limit = limit }).AsList();
+            return this.connection.Query<GiftRow>(
+                """
+                SELECT Id, SenderId, RecepientId, Identifier, Message, Date AS DateTicks
+                FROM `Gift` WHERE RecepientId=@RecipientId
+                ORDER BY Date DESC LIMIT @Offset, @Limit;
+                """, new { RecipientId = id, Offset = offset, Limit = limit })
+                .Select(row => row.ToModel()).ToList();
         }
 
         internal uint GiftsCount(uint id)
@@ -232,7 +255,11 @@ namespace pepperspray.SharedServices
                 """
                 INSERT INTO `Gift` (SenderId, RecepientId, Identifier, Message, Date)
                 VALUES (@SenderId, @RecepientId, @Identifier, @Message, @Date);
-                """, gift);
+                """, new
+                {
+                    gift.SenderId, gift.RecepientId, gift.Identifier, gift.Message,
+                    Date = gift.Date.Ticks
+                });
             gift.Id = this.LastInsertedId();
         }
 
@@ -251,7 +278,12 @@ namespace pepperspray.SharedServices
                 VALUES
                     (@AdminFlags, @Currency, @Username, @PasswordHash, @Token, @Status,
                      @LastSeenAt, @CreatedAt, @TotalSecondsOnline, @LastEndpoints);
-                """, user);
+                """, new
+                {
+                    user.AdminFlags, user.Currency, user.Username, user.PasswordHash, user.Token, user.Status,
+                    LastSeenAt = user.LastSeenAt.Ticks, CreatedAt = user.CreatedAt.Ticks,
+                    user.TotalSecondsOnline, user.LastEndpoints
+                });
             user.Id = this.LastInsertedId();
         }
 
@@ -265,7 +297,12 @@ namespace pepperspray.SharedServices
                     LastSeenAt=@LastSeenAt, CreatedAt=@CreatedAt,
                     TotalSecondsOnline=@TotalSecondsOnline, LastEndpoints=@LastEndpoints
                 WHERE Id=@Id;
-                """, user);
+                """, new
+                {
+                    user.AdminFlags, user.Currency, user.Username, user.PasswordHash, user.Token, user.Status,
+                    LastSeenAt = user.LastSeenAt.Ticks, CreatedAt = user.CreatedAt.Ticks,
+                    user.TotalSecondsOnline, user.LastEndpoints, user.Id
+                });
         }
 
         internal void UserDelete(User user)
@@ -275,21 +312,35 @@ namespace pepperspray.SharedServices
 
         internal User UserFind(string username)
         {
-            return this.FindFirst<User>(
-                "SELECT * FROM `User` WHERE Username=@Username LIMIT 1;",
-                new { Username = username });
+            return this.FindUser(
+                """
+                SELECT Id, AdminFlags, Currency, Username, PasswordHash, Token, Status,
+                       LastSeenAt AS LastSeenAtTicks, CreatedAt AS CreatedAtTicks,
+                       TotalSecondsOnline, LastEndpoints
+                FROM `User` WHERE Username=@Username LIMIT 1;
+                """, new { Username = username });
         }
 
         internal User UserFind(uint id)
         {
-            return this.FindFirst<User>(
-                "SELECT * FROM `User` WHERE Id=@Id LIMIT 1;", new { Id = id });
+            return this.FindUser(
+                """
+                SELECT Id, AdminFlags, Currency, Username, PasswordHash, Token, Status,
+                       LastSeenAt AS LastSeenAtTicks, CreatedAt AS CreatedAtTicks,
+                       TotalSecondsOnline, LastEndpoints
+                FROM `User` WHERE Id=@Id LIMIT 1;
+                """, new { Id = id });
         }
 
         internal User UserFindByToken(string token)
         {
-            return this.FindFirst<User>(
-                "SELECT * FROM `User` WHERE Token=@Token LIMIT 1;", new { Token = token });
+            return this.FindUser(
+                """
+                SELECT Id, AdminFlags, Currency, Username, PasswordHash, Token, Status,
+                       LastSeenAt AS LastSeenAtTicks, CreatedAt AS CreatedAtTicks,
+                       TotalSecondsOnline, LastEndpoints
+                FROM `User` WHERE Token=@Token LIMIT 1;
+                """, new { Token = token });
         }
 
         internal void OfflineMessageInsert(OfflineMessage msg)
@@ -316,22 +367,26 @@ namespace pepperspray.SharedServices
 
         internal IEnumerable<Character> BlacklistFindById(uint userId)
         {
-            return this.connection.Query<Character>(
+            return this.connection.Query<CharacterRow>(
                 """
-                SELECT c.* FROM `BlacklistRecord` AS b
+                SELECT c.Id, c.UserId, c.SpouseId, c.AvatarSlot, c.NumberOfSlots,
+                       c.LastLogin AS LastLoginTicks, c.Name, c.Sex, c.Appearance, c.ProfileJSON
+                FROM `BlacklistRecord` AS b
                 INNER JOIN `Character` AS c ON b.ViolatorId=c.Id
                 WHERE b.UserId=@UserId;
-                """, new { UserId = userId }).AsList();
+                """, new { UserId = userId }).Select(row => row.ToModel()).ToList();
         }
 
         internal IEnumerable<Character> BlacklistFindByViolator(Character violator)
         {
-            return this.connection.Query<Character>(
+            return this.connection.Query<CharacterRow>(
                 """
-                SELECT c.* FROM `BlacklistRecord` AS b
+                SELECT c.Id, c.UserId, c.SpouseId, c.AvatarSlot, c.NumberOfSlots,
+                       c.LastLogin AS LastLoginTicks, c.Name, c.Sex, c.Appearance, c.ProfileJSON
+                FROM `BlacklistRecord` AS b
                 INNER JOIN `Character` AS c ON b.UserId=c.UserId
                 WHERE b.ViolatorId=@ViolatorId;
-                """, new { ViolatorId = violator.Id }).AsList();
+                """, new { ViolatorId = violator.Id }).Select(row => row.ToModel()).ToList();
         }
 
         internal BlacklistRecord BlacklistFind(uint userId, uint characterId)
@@ -363,6 +418,89 @@ namespace pepperspray.SharedServices
             return result ?? throw new Database.NotFoundException();
         }
 
+        private User FindUser(string sql, object parameters)
+        {
+            var row = this.connection.QueryFirstOrDefault<UserRow>(sql, parameters);
+            return row?.ToModel() ?? throw new Database.NotFoundException();
+        }
+
+        private Character FindCharacter(string sql, object parameters)
+        {
+            var row = this.connection.QueryFirstOrDefault<CharacterRow>(sql, parameters);
+            return row?.ToModel() ?? throw new Database.NotFoundException();
+        }
+
+        private Gift FindGift(string sql, object parameters)
+        {
+            var row = this.connection.QueryFirstOrDefault<GiftRow>(sql, parameters);
+            return row?.ToModel() ?? throw new Database.NotFoundException();
+        }
+
+        private sealed class UserRow
+        {
+            public uint Id { get; set; }
+            public int AdminFlags { get; set; }
+            public uint Currency { get; set; }
+            public string Username { get; set; }
+            public string PasswordHash { get; set; }
+            public string Token { get; set; }
+            public string Status { get; set; }
+            public long LastSeenAtTicks { get; set; }
+            public long CreatedAtTicks { get; set; }
+            public double TotalSecondsOnline { get; set; }
+            public string LastEndpoints { get; set; }
+
+            public User ToModel() => new User
+            {
+                Id = this.Id, AdminFlags = this.AdminFlags, Currency = this.Currency,
+                Username = this.Username, PasswordHash = this.PasswordHash, Token = this.Token,
+                Status = this.Status,
+                LastSeenAt = new DateTime(this.LastSeenAtTicks, DateTimeKind.Unspecified),
+                CreatedAt = new DateTime(this.CreatedAtTicks, DateTimeKind.Unspecified),
+                TotalSecondsOnline = this.TotalSecondsOnline, LastEndpoints = this.LastEndpoints
+            };
+        }
+
+        private sealed class CharacterRow
+        {
+            public uint Id { get; set; }
+            public uint UserId { get; set; }
+            public uint SpouseId { get; set; }
+            public string AvatarSlot { get; set; }
+            public uint NumberOfSlots { get; set; }
+            public long LastLoginTicks { get; set; }
+            public string Name { get; set; }
+            public string Sex { get; set; }
+            public string Appearance { get; set; }
+            public string ProfileJSON { get; set; }
+
+            public Character ToModel() => new Character
+            {
+                Id = this.Id, UserId = this.UserId, SpouseId = this.SpouseId,
+                AvatarSlot = this.AvatarSlot, NumberOfSlots = this.NumberOfSlots,
+                LastLogin = new DateTime(this.LastLoginTicks, DateTimeKind.Unspecified),
+                Name = this.Name, Sex = this.Sex, Appearance = this.Appearance,
+                ProfileJSON = this.ProfileJSON
+            };
+        }
+
+        private sealed class GiftRow
+        {
+            public uint Id { get; set; }
+            public uint SenderId { get; set; }
+            public uint RecepientId { get; set; }
+            public string Identifier { get; set; }
+            public string Message { get; set; }
+            public long DateTicks { get; set; }
+
+            public Gift ToModel() => new Gift
+            {
+                Id = this.Id, SenderId = this.SenderId, RecepientId = this.RecepientId,
+                Identifier = this.Identifier, Message = this.Message,
+                Date = new DateTime(this.DateTicks, DateTimeKind.Unspecified)
+            };
+        }
+
         private uint LastInsertedId()
         {
             return this.connection.ExecuteScalar<uint>("SELECT LAST_INSERT_ID();");
@@ -376,19 +514,5 @@ namespace pepperspray.SharedServices
             }
         }
 
-        private sealed class DateTimeTicksTypeHandler : SqlMapper.TypeHandler<DateTime>
-        {
-            public override DateTime Parse(object value)
-            {
-                var ticks = Convert.ToInt64(value, CultureInfo.InvariantCulture);
-                return new DateTime(ticks, DateTimeKind.Unspecified);
-            }
-
-            public override void SetValue(IDbDataParameter parameter, DateTime value)
-            {
-                parameter.DbType = DbType.Int64;
-                parameter.Value = value.Ticks;
-            }
-        }
     }
 }
