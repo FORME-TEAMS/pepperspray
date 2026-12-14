@@ -77,7 +77,7 @@ try
     // behaviour while reads may still share the reader lock.
     var activeWriters = 0;
     var maximumActiveWriters = 0;
-    Parallel.For(0, 4, _ =>
+    Parallel.For(0, 4, index =>
     {
         databaseService.Write(db =>
         {
