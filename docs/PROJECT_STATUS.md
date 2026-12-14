@@ -20,10 +20,10 @@
 | Initial static risk audit | Done | See [SERVER_AUDIT.md](SERVER_AUDIT.md); findings still require runtime verification |
 | Windows local config template | Added | `recovery/configuration.example.xml`; loopback listeners and disabled sign-up |
 | Windows data initializer | Added | `Initialize-PeppersprayData.ps1`; creates runtime directories and a random token salt without overwriting existing config |
-| Windows launcher | Added | `Start-Pepperspray.ps1`; keeps repository root as process working directory for legacy relative paths |
+| Windows launchers | Added | `Start-Pepperspray.ps1` for the main server and `Start-PeppersprayProxy.ps1` for Socket.IO proxy |
 | Secret-log mitigation | Implemented, untested | LoginService and Socket.IO proxy no longer intentionally log password hashes/session tokens/payload contents |
 | Runtime data Git exclusions | Added | `peppersprayData/` and proxy log files ignored |
-| Read-only Windows preflight script | Added | `Invoke-Preflight.ps1`; not yet run on Windows |
+| Read-only Windows preflight script | Added | `Invoke-Preflight.ps1`; checks Windows-only platform, project references and recovery scripts; not yet run on Windows |
 | Windows build | Not run | No successful build result yet |
 | Server startup | Not run | No runtime claim can be made |
 | Client compatibility | Not tested | Requires authorized client files and controlled test setup |
@@ -52,7 +52,7 @@
 - [x] Added the initial static server audit and Windows build guide.
 - [x] Added the read-only Windows preflight script.
 - [x] Added a loopback-only sample configuration.
-- [x] Added a PowerShell runtime-data initializer and server launcher.
+- [x] Added a PowerShell runtime-data initializer, main server launcher and Socket.IO proxy launcher.
 - [x] Redacted sensitive authentication values from the LoginService and Socket.IO proxy logs.
 - [x] Excluded runtime configuration, databases and proxy logs from Git.
 - [x] Added a test-results log and changelog.
