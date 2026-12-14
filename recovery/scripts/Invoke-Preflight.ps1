@@ -114,6 +114,15 @@ foreach ($projectFile in $projectFiles) {
     }
 }
 
+if ($env:OS -eq "Windows_NT") {
+    Add-Check "Operating system" "SUPPORTED" (Get-CimInstance Win32_OperatingSystem).Caption
+}
+else {
+    Add-Check "Operating system" "UNSUPPORTED" "Pepperspray server build and runtime are supported on Windows only."
+}
+
+Add-Check "Windows PowerShell" "AVAILABLE" $PSVersionTable.PSVersion.ToString()
+
 $gitBranch = Get-CommandVersion "git" @("-C", $RepoRoot, "rev-parse", "--abbrev-ref", "HEAD")
 if ($gitBranch) {
     Add-Check "Git branch" "INFO" $gitBranch
@@ -160,7 +169,7 @@ Write-Host "Repository: $RepoRoot"
 Write-Host ""
 $checks | Format-Table -Wrap -AutoSize
 
-$missing = @($checks | Where-Object { $_.Status -in @("MISSING", "NOT FOUND", "ERROR") })
+$missing = @($checks | Where-Object { $_.Status -in @("MISSING", "NOT FOUND", "ERROR", "UNSUPPORTED") })
 $notReady = @($checks | Where-Object { $_.Status -eq "NOT YET PRESENT" })
 
 Write-Host ""
