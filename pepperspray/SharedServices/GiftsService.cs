@@ -20,7 +20,6 @@ namespace pepperspray.SharedServices
 
     private Configuration config;
     private LoginServerListener loginServer;
-    private LoginService loginService;
     private CharacterService characterService;
     private Database db;
 
@@ -30,7 +29,6 @@ namespace pepperspray.SharedServices
     {
       this.config = DI.Get<Configuration>();
       this.loginServer = DI.Get<LoginServerListener>();
-      this.loginService = DI.Get<LoginService>();
       this.characterService = DI.Get<CharacterService>();
       this.db = DI.Get<Database>();
     }
@@ -79,19 +77,6 @@ namespace pepperspray.SharedServices
       {
         var character = this.characterService.FindAndAuthorize(token, senderId);
 
-        if (this.config.Currency.Enabled)
-        {
-          var user = this.loginService.AuthorizeUser(token);
-          
-          if (user.Currency < 300)
-          {
-            throw new NotEnoughCurrencyException();
-          }
-
-          user.Currency -= 300;
-          this.db.Write((c) => c.UserUpdate(user));
-        }
-
         var gift = new Gift
         {
           SenderId = senderId,
@@ -101,7 +86,24 @@ namespace pepperspray.SharedServices
           Date = DateTime.Now
         };
 
-        this.db.Write((c) => c.GiftInsert(gift));
+        // Charge the sender and create the gift in one transaction. If either
+        // write fails, Database.Write rolls the whole operation back.
+        this.db.Write((c) =>
+        {
+          if (this.config.Currency.Enabled)
+          {
+            var senderUser = c.UserFind(character.UserId);
+            if (senderUser.Currency < 300)
+            {
+              throw new NotEnoughCurrencyException();
+            }
+
+            senderUser.Currency -= 300;
+            c.UserUpdate(senderUser);
+          }
+
+          c.GiftInsert(gift);
+        });
 
         try
         {
@@ -151,49 +153,71 @@ namespace pepperspray.SharedServices
       try
       {
         var senderCharacter = this.characterService.FindAndAuthorize(token, fromId);
-        var recipientCharacter = this.characterService.Find(toId);
+        var slotsExceeded = false;
+        var notEnoughCurrency = false;
+        uint price = 0;
+        uint currentCurrency = 0;
 
-        if (recipientCharacter.NumberOfSlots + 1 > this.config.PlayerMaxPhotoSlots)
+        // Read the current balance and slot count inside the same serialized
+        // transaction as the updates. Two simultaneous purchases can no longer
+        // spend the same balance or overwrite each other's slot increment.
+        this.db.Write((c) =>
+        {
+          var senderUser = c.UserFind(senderCharacter.UserId);
+          var recipientCharacter = c.CharacterFindById(toId);
+
+          if (recipientCharacter.NumberOfSlots >= this.config.PlayerMaxPhotoSlots)
+          {
+            slotsExceeded = true;
+            return;
+          }
+
+          price = this.nextSlotPrice(recipientCharacter.NumberOfSlots);
+          currentCurrency = senderUser.Currency;
+          if (senderUser.Currency < price)
+          {
+            notEnoughCurrency = true;
+            return;
+          }
+
+          senderUser.Currency -= price;
+          recipientCharacter.NumberOfSlots += 1;
+
+          c.UserUpdate(senderUser);
+          c.CharacterUpdate(recipientCharacter);
+        });
+
+        if (slotsExceeded)
         {
           try
           {
             this.loginServer.Emit(token, "alert", String.Format(Strings.PHOTO_SLOTS_NUMBER_EXCEEDED, this.config.PlayerMaxPhotoSlots));
           }
-          catch (LoginServerListener.NotFoundException) {
+          catch (LoginServerListener.NotFoundException)
+          {
             Log.Warning("Failed to notify {token} about failed buy slot operation - not found on login server!", token);
           }
 
           throw new SlotsAmountExceeded();
         }
 
-        var senderUser = this.db.Read((c) => c.UserFind(senderCharacter.UserId));
-        var price = this.nextSlotPrice(recipientCharacter.NumberOfSlots);
-        if (senderUser.Currency < price)
+        if (notEnoughCurrency)
         {
           try
           {
-            this.loginServer.Emit(token, "alert", String.Format(Strings.NOT_ENOUGH_COINS_REQUIRED, price, senderUser.Currency));
+            this.loginServer.Emit(token, "alert", String.Format(Strings.NOT_ENOUGH_COINS_REQUIRED, price, currentCurrency));
           }
-          catch (LoginServerListener.NotFoundException) {
+          catch (LoginServerListener.NotFoundException)
+          {
             Log.Warning("Failed to notify {token} about failed buy slot operation - not found on login server!", token);
           }
 
           throw new NotEnoughCurrencyException();
         }
-        else
-        {
-          senderUser.Currency -= price;
-          recipientCharacter.NumberOfSlots += 1;
-
-          this.db.Write((c) => {
-            c.UserUpdate(senderUser);
-            c.CharacterUpdate(recipientCharacter);
-          });
-        }
       }
       catch (Database.NotFoundException)
       {
-        Log.Warning("Client {token} from {sender}: failed to send gift - {id} not found", token, fromId, toId);
+        Log.Warning("Client {token} from {sender}: failed to buy slot - character or user not found", token, fromId);
         throw new NotFoundException();
       }
     }
