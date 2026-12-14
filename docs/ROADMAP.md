@@ -1,10 +1,25 @@
 # Pepperspray Remastered — Roadmap
 
-**Roadmap version:** 1.1  
-**Status:** Approved plan; implementation not yet runtime-verified  
+**Roadmap version:** 2.0  
+**Status:** Architecture approved; direct .NET 8 / MariaDB migration not yet implemented or runtime-verified  
 **Legacy baseline:** `master` at `e6afef4a49666d6c45630d3844a96dbb2328d414`  
-**Supported server platform:** Windows only  
+**Active development branch:** `recovery/direct-net8-mariadb`  
+**Server OS:** Windows only  
 **Project owner/operator:** FORME-TEAMS
+
+## Approved architecture (2026-12-14)
+
+| Decision | Approved choice | Notes |
+|---|---|---|
+| Server runtime | .NET 8 | Explicit owner choice. .NET 8 reached end of support on 2026-11-10; it receives no further security servicing. This is an accepted development constraint for now, not a claim that it is currently supported. Revisit before any public/production launch. |
+| Database | MariaDB | Replace SQLite as the primary runtime store after schema and migration tests. |
+| Migration approach | Direct modernization of the existing Pepperspray server project | Keep existing source, namespaces, service boundaries and protocol behaviour; incrementally convert the current project rather than building a parallel clean-room server. |
+| Operating system | Windows only | Development, restore, build, testing, hosting and operations remain Windows-only. |
+| Socket.IO proxy | Keep existing Node.js proxy initially | Modernize separately after backend compatibility is stable. |
+| Legacy game plugin | Keep isolated for now | Its .NET Framework 4.0 target and game-specific dependencies are not automatically part of the .NET 8 server migration. |
+| Client strategy | Preserve original protocol compatibility first | A standalone client remains a later workstream; do not assume official client binaries may be redistributed. |
+
+The .NET 8 decision is recorded as requested. Microsoft lists .NET 8 end of support as 2026-11-10; no security updates are provided after that date. Before exposing the service publicly or declaring production readiness, the owner must explicitly revisit moving to a currently supported LTS runtime. See the [official .NET support policy](https://dotnet.microsoft.com/en-us/platform/support/policy).
 
 ## Platform policy
 
@@ -14,53 +29,74 @@ All server setup scripts, launch instructions, operational runbooks and future d
 
 ## Mission
 
-Restore the historical Pepperspray server as faithfully as is practical, validate its behaviour in a controlled Windows environment, and then modernize it without losing its useful social/gameplay features.
-
-The first milestone is a working, testable server. The original 3DXChat client is only a compatibility test target where the owner has lawful access and the required rights. A standalone client is a later project and is not a prerequisite for server recovery.
+Modernize the existing Pepperspray codebase directly while preserving its useful social/gameplay functionality and client wire protocol. Replace obsolete infrastructure in controlled steps, prove each change with Windows builds and tests, and avoid a clean-room rewrite that discards known legacy behaviour.
 
 ## Working principles
 
-1. Preserve the legacy source and its baseline commit. Do not rewrite history or make experimental changes on `master`.
+1. Preserve the legacy source and baseline commit. Do not rewrite history or make experimental changes on `master`.
 2. Work in short, reviewable branches and commits.
-3. Distinguish source inspection from a successful build, and a successful build from a successful runtime test.
-4. Never commit credentials, private tokens, mail passwords, production database files, or private client/game binaries.
-5. Keep the initial server private and isolated. Do not expose an unverified legacy service to the public Internet.
-6. Verify rights and licences for the server source, client, plugins, and third-party binaries before redistribution or public operation.
-7. Record every test with environment, steps, expected result, actual result, and logs with secrets redacted.
-8. Keep the server platform Windows-only; do not add or maintain macOS/Linux deployment paths.
+3. Keep the existing server source as the starting point; refactor in place and preserve public/internal behaviour where it is part of the client/server contract.
+4. Distinguish source inspection from a successful build, and a successful build from a successful runtime test.
+5. Never commit credentials, private tokens, mail passwords, production database files, or private client/game binaries.
+6. Keep the initial server private and isolated. Do not expose an unverified legacy service to the public Internet.
+7. Verify rights and licences for the server source, client, plugins, and third-party binaries before redistribution or public operation.
+8. Record every test with environment, steps, expected result, actual result, and logs with secrets redacted.
+9. Keep the server platform Windows-only; do not add or maintain macOS/Linux deployment paths.
+10. Preserve protocol message names, serialization, version negotiation and sequencing until compatibility tests prove a deliberate change is safe.
+11. Keep SQLite data and a tested export path available until MariaDB parity and migration validation are complete; never discard the only copy of user data.
+12. Treat .NET 8 end-of-support as an explicit production risk; revisit runtime support before public release.
+
+## Current source facts that shape the migration
+
+- The main server is an old-style C# project targeting .NET Framework 4.6.1, with explicit `<Compile>` and `<Reference>` entries and a legacy `packages.config`.
+- The main server's Debug configuration currently targets x86.
+- The main server uses a custom in-repository SQLite implementation and a `Database` / `DatabaseConnection` wrapper. The database creates tables for `Character`, `User`, `PhotoSlot`, `FriendLiaison`, `Gift`, `OfflineMessage` and `BlacklistRecord`.
+- The main project contains machine-specific references for `Spike.Runtime.dll`, `ThreeDXChat.Networking.dll` and `UnityEngine.dll`. The `Spike.Runtime.dll` path is outside the repository and the binary is not in the tracked source tree. There are also tracked copies of some game-related DLLs; their origin, use and redistribution rights must be verified before depending on or publishing them.
+- The REST API currently uses WatsonWebserver 2.1.7 and HttpMultipartParser. The Socket.IO proxy is a separate Node.js project.
+- The plugin project targets .NET Framework 4.0 and contains machine-specific game DLL paths. Do not force it into the .NET 8 server project.
 
 ## Phases and exit criteria
 
 | Phase | Scope | Estimate | Exit criteria |
 |---|---|---:|---|
-| 0. Project foundation | Branching, roadmap, status, audit and Windows build notes | 1–3 days | Documentation committed; legacy baseline preserved |
-| 1. Source audit | Inventory projects, source files, DLLs, NuGet/npm dependencies, configuration, protocols, storage and licences | 1–2 weeks | Dependency and missing-file inventory; component map; risk register |
-| 2. Reproducible Windows build | Prepare Windows build machine; restore dependencies; resolve paths and missing references without replacing proprietary files | 2–4 weeks | Main server builds reproducibly; proxy install is documented; unresolved blockers listed |
-| 3. Windows runtime configuration | Reconstruct sample configuration, data directories, database initialization and storage paths | 1–2 weeks | Clean Windows environment can be initialized from documented PowerShell steps |
-| 4. First server startup | Start and observe Login Server, REST API, Chat Server and Socket.IO Proxy on Windows | 1–3 weeks | Each component starts; local health/connectivity checks pass; logs are usable |
-| 5. Client compatibility | Verify protocol/version negotiation, login, reconnect, character load, room entry and chat using an authorized compatible client | 2–6 weeks | Repeatable end-to-end test passes, or exact incompatibilities are documented |
-| 6. Feature recovery | Validate characters, rooms, chat, friends, groups, gifts, photos, worlds, messages, moderation and economy | 4–8 weeks | Feature matrix marks each feature as pass, partial, blocked or not implemented |
-| 7. Security and reliability | Remove credential/token logging; replace weak token/password handling; input validation; connection framing; backups; error handling | 3–5 weeks | Security review and regression tests pass for agreed scope |
-| 8. Private Windows deployment | Windows Server host, firewall, TLS/reverse proxy where compatible, monitoring, backups and recovery runbook | 1–3 weeks | Private beta environment can be deployed and restored |
-| 9. Remaster backend | Migrate in controlled slices to a supported .NET platform and modern storage/API architecture on Windows | Separate estimate after Phase 8 | Feature parity and migration tests pass |
-| 10. Standalone client | Unity client, launcher, avatar/world systems, multiplayer and social features | Separate estimate after requirements and asset rights review | Independent client connects to the Remastered backend |
+| 0. Recovery foundation | Branching, Windows scripts, initial audit, status and test log | Complete for initial scope | Legacy baseline preserved; Windows setup scripts and CI checks exist |
+| 1. Windows environment and dependency baseline | Confirm installed .NET 8 SDK, Build Tools, NuGet, Node and MariaDB; record actual versions; classify package and external DLL blockers | 1–3 days | Reproducible local toolchain report and dependency inventory |
+| 2. Direct .NET 8 project conversion | Convert the existing main server project to SDK-style `net8.0`; move from `packages.config` to `PackageReference`; remove stale framework references and resolve real source dependencies without fabricating proprietary DLLs | 1–3 weeks | Main server compiles on Windows or remaining compiler blockers are precisely isolated; baseline protocol tests are in place |
+| 3. MariaDB persistence adapter | Define schema, add provider and data-access layer, preserve the current database service contract, add migrations and integration tests | 2–4 weeks | CRUD parity for all seven existing entity groups; transactions, indexes and restart persistence verified |
+| 4. Configuration, REST and listener compatibility | Port configuration loading, HTTP endpoints and existing TCP listener behaviour; replace incompatible server packages only where required | 2–4 weeks | Login, REST and chat listeners start locally; request/response contract tests pass |
+| 5. First private server startup | Run the converted server and Node proxy on Windows with MariaDB; add health checks and useful redacted logs | 1–2 weeks | Clean local start/stop/restart; database connectivity and health checks pass |
+| 6. Client protocol compatibility | Verify protocol/version negotiation, login, reconnect, character load, room entry and chat using an authorized compatible client or a controlled test harness | 2–6 weeks | Repeatable end-to-end test passes, or exact incompatibilities are documented |
+| 7. Feature recovery | Validate characters, rooms, chat, friends, groups, gifts, photos, worlds, messages, moderation and economy | 4–8 weeks | Feature matrix marks each feature pass, partial, blocked or not implemented |
+| 8. Security and reliability | Replace weak password/token handling with a compatibility-aware migration; input validation; TCP framing; rate limits; backups; error handling and monitoring | 3–5 weeks | Security review and regression tests pass for agreed scope |
+| 9. Private Windows deployment | Windows Server host, firewall, TLS/reverse proxy where compatible, monitoring, backups and recovery runbook | 1–3 weeks | Private beta environment can be deployed and restored |
+| 10. Standalone client | Independent client, launcher, avatar/world systems, multiplayer and social features | Separate estimate after requirements and asset-rights review | Independent client connects to the Remastered backend |
 
-Estimates are planning ranges, not guarantees. Several phases may overlap only after their dependencies are understood. The first eight phases are expected to take roughly 3–6 months for a solo owner working intensively, subject to build blockers and client compatibility.
+Estimates are planning ranges for one owner working with ChatGPT, not guarantees. They depend on resolving the missing runtime/game assemblies, legacy protocol details and database migration. They should be revised after the first .NET 8 build.
+
+## Migration strategy — direct, incremental
+
+1. Preserve the existing source tree and service/domain classes; do not create a second server implementation.
+2. Convert only the main server project first. Keep the game plugin and Node proxy separate.
+3. Establish an exact list of referenced assemblies actually used by source. Remove an unresolved reference only after proving it is unused; otherwise identify its legitimate source or replace its functionality deliberately.
+4. Convert the main project file to SDK-style and migrate package declarations to `PackageReference`. Resolve compiler errors in small groups.
+5. Keep network protocol serializers, message names and login/version negotiation unchanged during the initial runtime conversion.
+6. Replace the storage implementation behind the existing database service boundary. Use MariaDB migrations and a temporary SQLite import/export path; do not rewrite every feature service at once.
+7. Test each persistence operation and feature against the legacy behaviour before removing SQLite compatibility code.
+8. Keep the Node Socket.IO proxy unchanged until the backend endpoints and framing are proven compatible.
 
 ## First playable milestone
 
-The first meaningful end-to-end milestone is:
-
-- server components run in a private Windows test environment;
-- a test account can authenticate;
-- a character can be loaded;
-- two authorized test clients can enter the same room;
-- both clients can see each other's presence/movement if supported by the legacy protocol;
+- main server and proxy run in a private Windows test environment;
+- MariaDB accepts the server connection;
+- a test account authenticates;
+- a character loads;
+- two authorized test clients or protocol harnesses enter the same room;
+- both receive presence/movement events if supported by the legacy protocol;
 - chat messages are delivered;
 - data survives a server restart;
 - logs contain no passwords, password hashes, session tokens or other secrets.
 
-If the original client cannot lawfully or technically be used, the same milestone will be pursued with a minimal test harness or a new client protocol adapter, without bypassing official access controls.
+If the original client cannot lawfully or technically be used, use a minimal protocol test harness or a new client adapter, without bypassing official access controls.
 
 ## Definition of done for each task
 
@@ -71,6 +107,13 @@ A task is complete only when:
 - unresolved issues are linked;
 - no secrets or unlicensed binaries have been added.
 
-## Current next action
+## Current next action — Sprint 2
 
-Complete Phase 1: finish the source/dependency inventory, run the Windows preflight and initialize a clean local runtime-data directory. Then restore NuGet/npm dependencies and perform the first Windows build. Do not start broad refactoring until the baseline build and runtime behaviour are understood.
+1. Verify the .NET 8 SDK and MariaDB versions on the owner's Windows machine.
+2. Audit all source references to `Spike.Runtime`, `ThreeDXChat.Networking` and `UnityEngine`; identify which are truly required.
+3. Create a dependency map for the main server project, including package framework assets and legacy APIs.
+4. Convert the existing `pepperspray.csproj` to SDK-style `net8.0` on this branch, preserving source files and x64 intent.
+5. Run the first Windows build, record each compiler error and resolve only evidence-backed issues.
+6. Design the MariaDB schema from the actual model definitions and existing SQLite operations before writing migrations.
+
+Do not claim a successful build, MariaDB connection, or server startup until the corresponding test has actually passed.
