@@ -58,7 +58,8 @@ namespace pepperspray.SharedServices
     {
       var str = JsonConvert.SerializeObject(arguments);
 #if DEBUG
-      Log.Verbose("Emitting to {endpoint} of {characterName}: json {json}", this.ConnectionEndpoint, this.LoggedCharacter != null ? this.LoggedCharacter.Name : null, str);
+      Log.Verbose("Emitting login-server message to {endpoint} of {characterName} ({byteCount} bytes)",
+        this.ConnectionEndpoint, this.LoggedCharacter != null ? this.LoggedCharacter.Name : null, bytes.Length);
 #endif
       var bytes = Encoding.UTF8.GetBytes(str);
       return this.connection.Write(bytes);
