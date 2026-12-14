@@ -6,6 +6,7 @@ on:
       - recovery/direct-net8-mariadb
     paths:
       - "pepperspray/**"
+      - "tools/Pepperspray.DatabaseAdapterTest/**"
       - "global.json"
       - ".github/workflows/net8-server-build.yml"
   pull_request:
