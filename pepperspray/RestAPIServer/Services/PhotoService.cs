@@ -21,16 +21,18 @@ namespace pepperspray.SharedServices
       this.characterService = DI.Get<CharacterService>();
     }
 
-    internal void SetPhoto(string token, uint id, string slot, string hash)
+    internal string SetPhoto(string token, uint id, string slot, string hash)
     {
       Log.Debug("Client {token} of {id} setting photo {slot} to {hash}", token, id, slot, hash);
       var character = this.characterService.FindAndAuthorize(token, id);
       try
       {
         var photoSlot = this.db.Read((c) => c.PhotoSlotGet(character, slot));
+        var previousHash = photoSlot.Hash;
         photoSlot.Hash = hash;
 
         this.db.Write((c) => c.PhotoSlotUpdate(photoSlot));
+        return previousHash;
       }
       catch (Database.NotFoundException)
       {
@@ -42,6 +44,7 @@ namespace pepperspray.SharedServices
         };
 
         this.db.Write((c) => c.PhotoSlotInsert(photoSlot));
+        return null;
       }
     }
 
