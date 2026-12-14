@@ -1,3 +1,4 @@
+#nullable enable
 using System;
 using System.Collections.Generic;
 using System.Data;
@@ -495,7 +496,7 @@ namespace pepperspray.SharedServices
             return this.connection.Query<T>(sql, parameters, this.transaction);
         }
 
-        private T? QueryFirstOrDefault<T>(string sql, object? parameters = null)
+        private T? QueryFirstOrDefault<T>(string sql, object? parameters = null) where T : class
         {
             return this.connection.QueryFirstOrDefault<T>(sql, parameters, this.transaction);
         }
