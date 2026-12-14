@@ -12,7 +12,7 @@ Install:
 - The .NET Framework 4.6.1 Developer/Targeting Pack required by the main project.
 - .NET Framework 4.0 targeting support for the legacy plugin if it must be built.
 - NuGet tooling / Visual Studio NuGet Package Restore.
-- Node.js and npm for the Socket.IO proxy. Select and pin the version after testing the old dependency tree; the repository does not declare a Node engine range.
+- Node.js and npm for the Socket.IO proxy. Select a compatible version after testing the old dependency tree; the repository does not declare a Node engine range.
 - Optional: Visual Studio Node.js tooling only if opening/building the legacy `.njsproj` inside Visual Studio is required.
 
 Do not install arbitrary DLL bundles from third-party download sites.
@@ -34,7 +34,19 @@ git rev-parse HEAD
 
 Record the output of `git rev-parse HEAD` in the build report.
 
-## 3. Restore NuGet packages
+## 3. Run the read-only preflight
+
+From the repository root:
+
+```powershell
+.\recovery\scripts\Invoke-Preflight.ps1
+```
+
+The script inventories expected project files, checks declared C# `HintPath` references, and reports the available Git/MSBuild/Node/npm/NuGet commands. It does not install software, change files, restore packages, compile code, or start services.
+
+Save the output locally for the sprint report. Review missing DLL references; do not download replacements from untrusted sites.
+
+## 4. Restore NuGet packages
 
 Open `pepperspray.sln` in Visual Studio and allow NuGet restore, or use the NuGet CLI available on the machine:
 
@@ -44,7 +56,7 @@ nuget restore .\pepperspray.sln
 
 Do not commit the generated `packages\` directory. The repository ignores it.
 
-## 4. First build target: main server only
+## 5. First build target: main server only
 
 Build the main server project first, separately from the legacy plugin and Node.js project:
 
@@ -62,20 +74,26 @@ Record:
 - full first build output;
 - every missing reference, without downloading an unverified replacement.
 
-## 5. Inspect the proxy independently
+## 6. Inspect the proxy independently
+
+The repository includes both `package.json` and a tracked npm lockfile (lockfile version 1). After recording Node/npm versions, try a clean lockfile-based install:
 
 ```powershell
 Set-Location C:\src\pepperspray\pepperspraySocketIOProxy
 node --version
 npm --version
-npm install
+npm ci
 ```
 
-Because the manifest uses semver ranges and has no pinned Node engine, preserve the install output and resulting dependency versions. Do not expose the proxy publicly during this phase.
+If the installed npm version cannot consume the old lockfile, stop and record the error before regenerating or upgrading the lockfile. Do not expose the proxy publicly during this phase.
 
-After dependency behaviour is understood, decide whether to add a reviewed lockfile and explicit Node engine constraint.
+## 7. Runtime data prerequisites
 
-## 6. Plugin build
+The main entry point expects `peppersprayData\configuration.xml`. The database layer opens `peppersprayData\database\database.sqlite`.
+
+The tracked baseline does not include these runtime data paths. Do not invent production settings or secrets. We will reconstruct a sanitized sample configuration from the parser and create the required directories as part of the controlled first-run setup.
+
+## 8. Plugin build
 
 The plugin references game-specific DLLs through absolute paths on the original author's machine. Do not attempt to build it until:
 - the exact required client version is known;
@@ -85,7 +103,7 @@ The plugin references game-specific DLLs through absolute paths on the original 
 
 Do not put proprietary client DLLs in this repository unless redistribution rights are confirmed.
 
-## 7. Safe test rules
+## 9. Safe test rules
 
 - Use disposable local test accounts only.
 - Use a fresh test database, not production data.
@@ -95,7 +113,7 @@ Do not put proprietary client DLLs in this repository unless redistribution righ
 - Do not paste passwords, API keys, mail credentials, session tokens or full unredacted logs into issues or chat.
 - Stop the service if it logs credential material; redact logs before sharing.
 
-## 8. What to send back after the first build attempt
+## 10. What to send back after the first build attempt
 
 Provide:
 1. Windows version (Settings → System → About).
@@ -103,5 +121,6 @@ Provide:
 3. Output of `dotnet --info`, `msbuild -version`, `node --version` and `npm --version`.
 4. The complete first build error output, with local usernames and sensitive paths redacted if desired.
 5. Whether NuGet restore completed.
+6. Output from `Invoke-Preflight.ps1`.
 
 Do not fix errors by swapping DLLs or changing protocol versions before we identify the cause.
