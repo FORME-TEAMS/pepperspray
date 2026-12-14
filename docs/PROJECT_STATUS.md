@@ -46,7 +46,7 @@
 ## Confirmed work in this documentation branch
 
 - [x] Created isolated branch `recovery/phase-0-foundation` from `master`.
-- [x] Added the project roadmap.
+- [x] Added the project landing page and roadmap.
 - [x] Added the initial static server audit.
 - [x] Added Windows build preparation instructions.
 - [x] Added a read-only Windows preflight script.
