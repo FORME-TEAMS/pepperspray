@@ -479,3 +479,13 @@ Record every build, startup, protocol, database and feature test here. Do not ma
 - This establishes that the current branch inherits the binaries from repository history; it does not establish where the original contributor obtained or licensed them. Do not describe them as verified copies from the owner's installed 3DXChat client.
 - Owner's local SHA256 comparison confirms source and runtime UnityEngine files are byte-identical. Their assembly identity remains `0.0.0.0`, while Networking requests `1.0.0.0`.
 - Next: inspect the local Git history and binary metadata/provenance; compare with an authorized installed-client copy only if the owner can locate one. No binary patch or replacement is authorized by this evidence alone.
+---
+
+### 2026-12-14 — Added isolated legacy assembly compatibility experiment (not yet run)
+
+- Added `tools/Pepperspray.LegacyAssemblyTest`, a .NET 8 Windows diagnostic harness that copies the tracked legacy binaries to its output and inspects the actual UnityEngine assembly identity and Networking AssemblyRef.
+- The harness first attempts the original binary serialization round-trip in an isolated collectible AssemblyLoadContext. If and only if the baseline fails specifically with FileNotFoundException/FileLoadException, it creates a temporary copy of `ThreeDXChat.Networking.dll` and aligns only its UnityEngine AssemblyRef version to the actual UnityEngine binary version using Mono.Cecil.
+- It then attempts to serialize and deserialize a `NodeServerEvent` through the legacy `BinaryExtender` API using the temporary copy. It never writes to or patches either tracked source DLL, and it does not change message names or payload definitions.
+- The experiment is diagnostic only. Even a successful round-trip does not establish byte-for-byte compatibility with the official game client; that requires a known-good reference frame or an authorized client test.
+- GitHub Actions workflow `net8-server-build.yml` now includes the new test path and invokes the harness on the Windows runner.
+- **Status:** committed but NOT RUN yet. Do not treat the assembly mismatch as fixed and do not replace production binaries until the test output is reviewed.
