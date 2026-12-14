@@ -469,3 +469,13 @@ Record every build, startup, protocol, database and feature test here. Do not ma
 - **Conclusion:** missing-file/copy failure is ruled out. There is a confirmed assembly identity/version mismatch between the Networking reference and deployed UnityEngine binary. This is the leading explanation for the earlier load failure, but a controlled .NET 8 load/serialization reproduction is still required before selecting a fix.
 - **Next action:** establish whether `pepperspray/dlls/UnityEngine.dll` is from an authorized installed game client or another source; compare with any legitimate original copy. Do not edit `.deps.json`, patch DLL metadata, or substitute binaries until provenance and compatibility are established.
 - **Protocol constraint:** preserve `ThreeDXChat.Networking`, legacy binary serialization, message names and payload shape.
+
+---
+
+### 2026-12-14 — Repository provenance check for legacy binaries
+
+- Git tree confirms both `pepperspray/dlls/UnityEngine.dll` and `pepperspray/dlls/ThreeDXChat.Networking.dll` are tracked repository files, not build outputs created by the recent local runtime session.
+- GitHub path history shows both files were already present in commit `c4378f6a8dd8849a95392743a719b974b6f4cead` dated 2019-09-01 (commit message: project file and compilation improvements).
+- This establishes that the current branch inherits the binaries from repository history; it does not establish where the original contributor obtained or licensed them. Do not describe them as verified copies from the owner's installed 3DXChat client.
+- Owner's local SHA256 comparison confirms source and runtime UnityEngine files are byte-identical. Their assembly identity remains `0.0.0.0`, while Networking requests `1.0.0.0`.
+- Next: inspect the local Git history and binary metadata/provenance; compare with an authorized installed-client copy only if the owner can locate one. No binary patch or replacement is authorized by this evidence alone.
