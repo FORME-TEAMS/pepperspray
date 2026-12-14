@@ -335,3 +335,19 @@ Record every build, startup, protocol, database and feature test here. Do not ma
 - **Result:** PASS for owner-local restore/build and the 47-assertion MariaDB adapter/service suite.
 - **Limitations:** the main server executable has not yet been started. This does not yet verify DI initialization, REST/Chat listeners, login, room/chat protocol, or game-client connectivity.
 - **Next:** review server startup configuration and binding addresses; launch only in loopback-only mode after verifying no public listener is enabled.
+
+### 2026-12-14 — Gameplay/runtime reliability follow-up: Windows CI PASS
+
+- **Branch:** `feature/chat-runtime-reliability` (draft PR #3)
+- **Commit tested:** `5e1d62675a93779ecc5e81e2d3d08831acbe9d3b`
+- **Runner:** GitHub-hosted Windows runner
+- **Workflow:** [Pepperspray .NET 8 server build — run 49364430425](https://github.com/FORME-TEAMS/pepperspray/actions/runs/49364430425)
+- **Test type:** PowerShell syntax validation, .NET restore/build, adapter harness build.
+- **Steps and actual results:**
+  - PowerShell syntax validation across `recovery/scripts/*.ps1`: **PASS**.
+  - `dotnet restore .\\pepperspray\\pepperspray.net8.csproj`: **PASS**.
+  - `dotnet build .\\pepperspray\\pepperspray.net8.csproj --no-restore --configuration Debug`: **PASS**.
+  - `dotnet build .\\tools\\Pepperspray.DatabaseAdapterTest\\Pepperspray.DatabaseAdapterTest.csproj --configuration Debug`: **PASS**.
+- **Changes covered by this build:** MariaDB write transactions; room ownership/duplicate/stale-close protections; atomic slowmode; expulsion-record locking; unique/idempotent group membership; synchronized world player removal; login session cleanup and awaited broadcasts; loopback runtime smoke-test script.
+- **Runtime status:** the new `Test-PeppersprayLocal.ps1` was syntax-checked, not executed against a running server. No MariaDB runtime test or game-client login/room/chat compatibility test was performed by this CI run.
+- **Result:** **PASS for Windows CI build and PowerShell syntax.** Server startup and end-to-end multiplayer compatibility remain unverified.
