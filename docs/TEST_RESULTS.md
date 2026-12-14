@@ -136,3 +136,19 @@ Record every build, startup, protocol, database and feature test here. Do not ma
 - **Result:** PARTIAL — local XAMPP database is reported working; exact MariaDB version and connection details NOT VERIFIED
 - **Follow-up:** run `SELECT VERSION() AS server_version, @@version_comment AS server_flavor, @@port AS server_port;` in phpMyAdmin's SQL tab. Do not share passwords or connection secrets.
 - **Reference:** https://www.apachefriends.org/faq_windows
+
+
+### 2026-12-14 — Owner XAMPP MariaDB version query
+
+- **Branch/commit:** owner-provided checkout at `C:\\3DX`; active branch not independently confirmed in the pasted output
+- **Machine:** Owner Windows environment; XAMPP local database service
+- **Toolchain:** XAMPP MariaDB command-line client; exact client version not separately recorded
+- **Component:** XAMPP SQL server
+- **Test type:** database connectivity / server identification
+- **Preconditions:** XAMPP database service running; local CLI connection to `127.0.0.1:3306`
+- **Steps:** executed a SQL query returning `VERSION()`, `@@version_comment` and `@@port`
+- **Expected result:** identify server engine, exact version and listening port
+- **Actual result:** `10.11.16-MariaDB`, `MariaDB Server`, port `3306`; query returned one row successfully
+- **Result:** PASS for local CLI query and server identification
+- **Limitations:** does not yet prove that the Pepperspray .NET process can connect; no schema or application database has been created by this test
+- **Follow-up:** create a dedicated local development database and least-privilege application user; then test a .NET 8 connection using MySqlConnector. Do not use the MariaDB root account in the server configuration and do not commit credentials.
