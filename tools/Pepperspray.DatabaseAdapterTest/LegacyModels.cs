@@ -71,8 +71,4 @@ namespace pepperspray.SharedServices
         public uint ViolatorId { get; set; }
     }
 
-    internal class Database
-    {
-        internal class NotFoundException : Exception { }
-    }
 }
