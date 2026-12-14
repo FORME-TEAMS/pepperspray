@@ -102,28 +102,20 @@ static (bool Success, string ErrorType, string ErrorMessage) TrySerializeRoundTr
             "ThreeDXChat.Networking.BinarySerialization.BinaryExtender",
             throwOnError: true)!;
 
-        var writeMethod = extenderType.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static)
-            .Single(method =>
-            {
-                if (method.Name != "WriteObject") return false;
-                var parameters = method.GetParameters();
-                return parameters.Length == 2
-                    && parameters[0].ParameterType == typeof(BinaryWriter)
-                    && parameters[1].ParameterType == typeof(object);
-            });
+        var writeMethod = FindLegacyMethod(
+            extenderType,
+            "WriteObject",
+            new[] { typeof(BinaryWriter), typeof(object) });
 
         using var stream = new MemoryStream();
         using (var writer = new BinaryWriter(stream, System.Text.Encoding.UTF8, leaveOpen: true))
             writeMethod.Invoke(null, new object[] { writer, eventObject });
 
         stream.Position = 0;
-        var readMethod = extenderType.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static)
-            .Single(method =>
-            {
-                if (method.Name != "ReadObject") return false;
-                var parameters = method.GetParameters();
-                return parameters.Length == 1 && parameters[0].ParameterType == typeof(BinaryReader);
-            });
+        var readMethod = FindLegacyMethod(
+            extenderType,
+            "ReadObject",
+            new[] { typeof(BinaryReader) });
 
         object? roundTripped;
         using (var reader = new BinaryReader(stream, System.Text.Encoding.UTF8, leaveOpen: true))
@@ -144,7 +136,7 @@ static (bool Success, string ErrorType, string ErrorMessage) TrySerializeRoundTr
     {
         var root = exception;
         while (root is TargetInvocationException { InnerException: not null } invocation)
-            root = invocation.InnerException;
+            root = invocation.InnerException!;
 
         return (false, root.GetType().Name, root.Message);
     }
@@ -152,6 +144,41 @@ static (bool Success, string ErrorType, string ErrorMessage) TrySerializeRoundTr
     {
         context.Unload();
     }
+}
+
+static MethodInfo FindLegacyMethod(Type declaringType, string methodName, Type[] parameterTypes)
+{
+    var candidates = declaringType
+        .GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static)
+        .Where(method => method.Name == methodName)
+        .Where(method => method.GetParameters().Select(parameter => parameter.ParameterType)
+            .SequenceEqual(parameterTypes))
+        .ToArray();
+
+    if (candidates.Length == 0)
+    {
+        var available = string.Join(Environment.NewLine,
+            declaringType.GetMethods(BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.Static)
+                .Where(method => method.Name == methodName)
+                .Select(method => method.ToString()));
+        throw new MissingMethodException(
+            $"No exact {methodName} overload found. Available overloads:{Environment.NewLine}{available}");
+    }
+
+    // Some legacy assemblies expose duplicate-looking generic/non-generic helpers.
+    // Prefer a closed, non-generic method, then a stable metadata-token order.
+    var selected = candidates
+        .OrderBy(method => method.IsGenericMethodDefinition ? 1 : 0)
+        .ThenBy(method => method.MetadataToken)
+        .First();
+
+    Console.WriteLine($"Using legacy serializer method: {selected}");
+    if (candidates.Length > 1)
+    {
+        Console.WriteLine($"Found {candidates.Length} matching {methodName} overloads; selected deterministically.");
+    }
+
+    return selected;
 }
 
 static void SetMember(object target, string name, object value)
