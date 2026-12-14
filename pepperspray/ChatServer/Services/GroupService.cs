@@ -90,7 +90,19 @@ namespace pepperspray.ChatServer.Services
 
     internal int NextGroupIdentifier()
     {
-      return random.Next();
+      // Random is not thread-safe, and an identifier collision would merge
+      // otherwise unrelated players when World.FindGroup resolves the ID.
+      lock (this.server)
+      {
+        int identifier;
+        do
+        {
+          identifier = this.random.Next();
+        }
+        while (this.server.World.FindGroup(identifier) != null);
+
+        return identifier;
+      }
     }
   }
 }
