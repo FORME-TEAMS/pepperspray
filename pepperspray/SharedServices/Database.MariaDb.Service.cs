@@ -1,7 +1,7 @@
 using System;
+using System.Diagnostics;
 using System.Threading;
 using MySqlConnector;
-using Serilog;
 
 namespace pepperspray.SharedServices
 {
@@ -104,7 +104,7 @@ namespace pepperspray.SharedServices
                         action(connection);
                         connection.CommitTransaction();
                     }
-                    catch (Exception exception)
+                    catch
                     {
                         try
                         {
@@ -112,7 +112,9 @@ namespace pepperspray.SharedServices
                         }
                         catch (Exception rollbackException)
                         {
-                            Log.Error(rollbackException, "MariaDB rollback failed after a database write error.");
+                            // Preserve the original write exception while still
+                            // surfacing rollback failures to diagnostic listeners.
+                            Trace.TraceError("MariaDB rollback failed: {0}", rollbackException);
                         }
 
                         throw;
