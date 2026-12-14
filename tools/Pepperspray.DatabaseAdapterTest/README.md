@@ -1,6 +1,6 @@
 # MariaDB legacy database adapter integration test
 
-This project compiles `pepperspray/SharedServices/Database.MariaDb.cs` and `Database.MariaDb.Service.cs` directly. It checks the production `Database.Read`/`Write` connection lifecycle with read-only probes, then exercises the adapter legacy CRUD method surface.
+This project compiles `pepperspray/SharedServices/Database.MariaDb.cs` and `Database.MariaDb.Service.cs` directly. It checks the production `Database.Read`/`Write` connection lifecycle with read-only probes (including enumeration after the callback connection is disposed), then exercises the adapter legacy CRUD method surface.
 
 It opens a connection to the dedicated `pepperspray_dev` database, then creates seven **connection-local TEMPORARY tables** with the production table names. In MariaDB, these temporary tables shadow permanent tables only on the current connection. All test inserts, updates and deletes therefore occur only in temporary tables and are discarded when the connection closes.
 
