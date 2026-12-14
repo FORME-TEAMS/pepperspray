@@ -1,6 +1,6 @@
 # Pepperspray — Test Results Log
 
-Record every build, startup, protocol, and feature test here. Do not mark a test as passed without evidence.
+Record every build, startup, protocol, database and feature test here. Do not mark a test as passed without evidence.
 
 ## Test report template
 
@@ -8,7 +8,7 @@ Record every build, startup, protocol, and feature test here. Do not mark a test
 
 - **Branch/commit:**
 - **Machine:** Windows edition/build, CPU, RAM
-- **Toolchain:** Visual Studio/MSBuild, .NET Framework targeting/runtime, Node/npm
+- **Toolchain:** .NET SDK, MSBuild, NuGet, Node/npm, MariaDB
 - **Component:**
 - **Test type:** static / restore / build / startup / integration / load / security
 - **Preconditions:**
@@ -36,9 +36,7 @@ Record every build, startup, protocol, and feature test here. Do not mark a test
 - **Expected result:** identify project layout and declared build dependencies
 - **Actual result:** three projects identified; main server targets .NET Framework 4.6.1, plugin targets .NET Framework 4.0, proxy manifest declares Express/Socket.IO/Winston
 - **Result:** PASS for static inventory only
-- **Limitations:** no NuGet restore, compilation, server startup, or client connection was performed
-
-No build or runtime test has passed yet.
+- **Limitations:** no compilation, server startup, MariaDB connection or client connection was performed
 
 ### 2026-12-14 — Windows recovery CI validation
 
@@ -47,16 +45,11 @@ No build or runtime test has passed yet.
 - **Toolchain:** GitHub Actions Windows runner; Node.js 20
 - **Component:** PowerShell recovery scripts, runtime XML initializer, Socket.IO proxy entry point
 - **Test type:** syntax / configuration validation
-- **Steps:**
-  1. Parse every `.ps1` recovery script with the PowerShell language parser.
-  2. Run `Initialize-PeppersprayData.ps1`.
-  3. Parse the generated XML; verify a 64-character hexadecimal token salt, loopback-only main listeners, disabled public sign-up, and creation of the SQLite parent directory.
-  4. Run `node --check pepperspraySocketIOProxy/app.js`.
-- **Expected result:** all PowerShell scripts parse; initializer creates a valid local-only config and database directory; proxy JavaScript parses.
-- **Actual result:** all workflow steps completed successfully.
+- **Expected result:** PowerShell scripts parse; initializer creates a valid local-only config and database directory; proxy JavaScript parses
+- **Actual result:** all workflow steps completed successfully
 - **Result:** PASS
 - **Logs/artifacts:** [GitHub Actions run #7](https://github.com/FORME-TEAMS/pepperspray/actions/runs/49284514519)
-- **Limitations:** this workflow does not restore NuGet/npm dependencies, compile the legacy .NET Framework server, create the SQLite database file, start the services, or test a client connection.
+- **Limitations:** no legacy .NET build, database file creation, server startup or client connection was tested
 
 ### 2026-12-14 — Windows CI security-log regression checks
 
@@ -65,15 +58,10 @@ No build or runtime test has passed yet.
 - **Toolchain:** PowerShell, Node.js 20
 - **Component:** LoginService and Socket.IO proxy logging
 - **Test type:** static security regression check
-- **Steps:**
-  1. Scan LoginService log statements for password hashes, new password hashes or session-token interpolation.
-  2. Scan the proxy for raw argument-payload logging and console output.
-  3. Re-run PowerShell syntax, runtime configuration generation/validation and Node syntax checks.
-- **Expected result:** no sensitive login/proxy payload logging patterns; all Windows recovery checks pass.
-- **Actual result:** all checks completed successfully.
-- **Result:** PASS
+- **Actual result:** targeted checks completed successfully
+- **Result:** PASS for the targeted static checks only
 - **Logs/artifacts:** [GitHub Actions run #15](https://github.com/FORME-TEAMS/pepperspray/actions/runs/49285130712)
-- **Limitations:** static pattern checks are not a full security audit and do not replace runtime log review or authentication redesign.
+- **Limitations:** not a full security audit or runtime log review
 
 ### 2026-12-14 — Windows CI idempotence and Git-ignore checks
 
@@ -82,31 +70,40 @@ No build or runtime test has passed yet.
 - **Toolchain:** PowerShell, Node.js 20, Git
 - **Component:** Windows runtime-data initializer and repository ignore rules
 - **Test type:** integration / configuration safety
-- **Steps:**
-  1. Initialize the local runtime configuration.
-  2. Hash the generated configuration, run the initializer again, and verify the existing file is unchanged.
-  3. Verify Git ignores the generated configuration and SQLite database paths.
-  4. Re-run PowerShell syntax, XML configuration, secret-log regression and Node syntax checks.
-- **Expected result:** initializer is idempotent and Git excludes local runtime data.
-- **Actual result:** all workflow steps completed successfully.
+- **Actual result:** initializer preserved the existing config on repeat execution; Git ignored generated runtime data; all workflow steps passed
 - **Result:** PASS
 - **Logs/artifacts:** [GitHub Actions run #22](https://github.com/FORME-TEAMS/pepperspray/actions/runs/49285535678)
-- **Limitations:** no legacy .NET build or server process was started.
+- **Limitations:** no legacy .NET build or server process was started
 
 ### 2026-12-14 — Owner Windows 11 preflight and runtime-data initialization
 
-- **Branch/commit:** Not captured in the supplied console output; verify the checkout before the build.
-- **Machine:** Owner-provided Windows 11 PowerShell session, repository directory `C:\3DX`.
-- **Toolchain:** Windows PowerShell; MSBuild and NuGet CLI were not discoverable in this session.
-- **Component:** recovery preflight and local runtime-data initializer.
-- **Test type:** environment preflight / configuration initialization.
-- **Steps:**
-  1. Set process-scoped PowerShell execution policy to Bypass.
-  2. Run `Invoke-Preflight.ps1`.
-  3. Run `Initialize-PeppersprayData.ps1`.
-- **Expected result:** preflight enumerates project files and installed tools; initializer creates a local XML config with a generated token salt and creates the SQLite parent directory.
-- **Actual result:** both scripts executed. Preflight detected Windows and all listed recovery/project files, but reported 40 missing/error findings, including unresolved assembly references and missing MSBuild/NuGet commands. Initializer created `C:\3DX\peppersprayData\configuration.xml` and `C:\3DX\peppersprayData\database\`; it confirmed loopback listener defaults and placeholder SMTP credentials.
-- **Result:** PASS for script execution and runtime-data initialization; BLOCKED for dependency restore and compilation.
-- **Logs/artifacts:** user-provided console output in the ChatGPT conversation. Do not share the generated configuration file because it contains a private token salt.
-- **Follow-up:** activate Visual Studio 2022 MSBuild in Developer PowerShell, install/locate NuGet CLI, restore packages, rerun preflight, then isolate remaining external DLL references. Do not fetch arbitrary DLLs.
+- **Branch/commit:** owner-provided checkout at `C:\3DX`; exact commit not captured
+- **Machine:** Owner Windows 11 PowerShell session
+- **Component:** recovery preflight and local runtime-data initializer
+- **Test type:** environment preflight / configuration initialization
+- **Actual result:** both scripts executed. Runtime configuration was created at `C:\3DX\peppersprayData\configuration.xml`; the SQLite database directory was created. Preflight found unresolved references and initially did not discover MSBuild/NuGet in that shell.
+- **Result:** PASS for script execution and local config initialization; compilation not tested
+- **Logs/artifacts:** user-provided console output in conversation; generated configuration contains a private salt and must not be shared
 
+### 2026-12-14 — Owner toolchain and legacy package restore (reported)
+
+- **Branch/commit:** exact checkout commit not captured
+- **Machine:** Owner Windows machine
+- **Toolchain:** Visual Studio 2022 Build Tools; NuGet CLI 8.0.1.101; owner also reports .NET 8 SDK x64 and MariaDB installed/working
+- **Component:** legacy solution dependency restore
+- **Test type:** toolchain / package restore
+- **Expected result:** package dependencies restore; legacy project can proceed to compile checks
+- **Actual result:** prior console summary reported 38 NuGet packages restored. The legacy .NET Framework 4.6.1 build remained blocked by missing targeting pack/reference assemblies and other external assembly references.
+- **Result:** PARTIAL PASS for package restore; legacy build BLOCKED
+- **Logs/artifacts:** owner-provided console output summarized in conversation; full output should be retained locally with secrets removed
+- **Follow-up:** new development path is the direct SDK-style .NET 8 conversion. This entry does not prove that the .NET 8 project compiles or that MariaDB is connected.
+
+### 2026-12-14 — Architecture decision and migration branch
+
+- **Branch:** `recovery/direct-net8-mariadb`, created from `recovery/phase-0-foundation`
+- **Component:** project governance and architecture
+- **Test type:** repository branch operation / documentation
+- **Expected result:** preserve foundation work and isolate direct .NET 8 + MariaDB modernization
+- **Actual result:** branch creation succeeded; roadmap, status and migration documents are being updated
+- **Result:** PASS for branch creation only
+- **Limitations:** no source project conversion, compilation, MariaDB schema, connection or server startup has been performed
