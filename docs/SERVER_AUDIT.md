@@ -1,8 +1,9 @@
 # Legacy Pepperspray — Initial Server Audit
 
 **Baseline:** `e6afef4a49666d6c45630d3844a96dbb2328d414`  
-**Audit type:** Static source inspection only  
-**Build/runtime status:** Not tested
+**Audit type:** Static source inspection with recovery-branch mitigations  
+**Build/runtime status:** Not tested  
+**Supported server platform:** Windows only
 
 ## Repository layout
 
@@ -49,7 +50,8 @@ This inventory describes source files and declared components, not proven workin
 - A `package-lock.json` is tracked; it uses lockfile version 1. Preserve it for the first dependency restoration attempt.
 - No Node.js engine constraint is declared in the inspected manifest.
 - Runtime version and dependency compatibility must be established on Windows before changing the lockfile.
-- The project uses a Visual Studio Node.js project file; the old Visual Studio Node.js tooling may be needed for solution-level IDE integration. The proxy can also be evaluated independently with Node/npm.
+- The recovery branch now defaults the proxy's TCP and HTTP listeners to loopback and allows explicit Windows environment-variable overrides for controlled LAN testing.
+- Proxy logs no longer intentionally write the full forwarded event payload to the log or console.
 
 ## Startup topology and runtime inputs
 
@@ -61,13 +63,17 @@ The main entry point `pepperspray/pepperspray.cs`:
 The database layer opens:
 - `peppersprayData/database/database.sqlite`
 
-It creates tables for characters, users, photo slots, friend relationships, gifts, offline messages and blacklist records. The tracked baseline tree does not contain `peppersprayData/configuration.xml` or the database directory/file. The first-run procedure must therefore provide the configuration and ensure the database parent directory exists before startup.
+It creates tables for characters, users, photo slots, friend relationships, gifts, offline messages and blacklist records. The tracked baseline tree does not contain `peppersprayData/configuration.xml` or the database directory/file.
 
-The Socket.IO proxy source currently:
-- connects to `localhost:8081`;
-- listens for Socket.IO clients on port `3002`.
+The recovery branch adds:
+- `recovery/configuration.example.xml`: a sanitized local-test config with loopback listeners and disabled sign-up;
+- `Initialize-PeppersprayData.ps1`: creates the database directory and, only if missing, a configuration with a newly generated random token salt;
+- `Start-Pepperspray.ps1`: launches the built executable with the repository root as working directory so legacy relative paths resolve;
+- Git ignore rules for generated runtime data and proxy logs.
 
-These are source defaults, not confirmed production ports. The final port map must be verified against the complete configuration and network flow.
+These scripts have not yet been executed on Windows. The SQLite database file itself is expected to be created by the legacy SQLite connection when the server first starts; this must be verified.
+
+The sample port assignments (chat TCP 8081, REST API 8080, login 8082 and proxy HTTP 3002) are local-test defaults, not confirmed production ports. The proxy chat port default matches its original source default. Confirm the complete network flow before changing firewall rules.
 
 The repository's `pepperspray/App.config` is an application runtime configuration file with assembly binding redirects; it is not the main `peppersprayData/configuration.xml` required by the entry point.
 
@@ -91,8 +97,9 @@ The repository's `pepperspray/App.config` is an application runtime configuratio
 
 These are confirmed source-level concerns, not a penetration-test report:
 
-- `LoginService.cs` writes password hashes and session tokens into application logs in several paths.
-- Token generation uses `System.Random` and MD5-based token construction.
+- The legacy baseline logged password hashes and session tokens from `LoginService.cs`, and the proxy logged complete forwarded payloads.
+- The recovery branch redacts password hashes/session tokens from the affected `LoginService.cs` messages and no longer logs full proxy payloads. This is a targeted mitigation, not a complete security review.
+- Token generation uses `System.Random` and MD5-based construction.
 - Password hashing uses an MD5-based construction.
 - The password recovery flow generates a password and sends it by email.
 - These mechanisms are not suitable for a new public service without a security redesign.
@@ -107,19 +114,19 @@ These are confirmed source-level concerns, not a penetration-test report:
 | C# dependencies | Partial |
 | External DLL provenance | Open |
 | Node/npm dependency audit | Partial; lockfile present |
-| Configuration schema | Partial |
+| Configuration schema | Initial sanitized template added; Windows validation pending |
 | Runtime file inventory | Partial |
 | Database schema | Initial table inventory complete |
 | Wire protocol | Partial |
 | Client compatibility | Not tested |
-| Security review | Initial source findings |
+| Security review | Targeted log redaction committed; full review pending |
 | Windows build | Not tested |
 
 ## Next audit actions
 
-1. Confirm the full runtime file tree and all paths read/written by code.
-2. Establish the provenance and exact versions of the external DLL references.
-3. Build a sanitized sample XML configuration from the parser's required nodes, with placeholders for secrets.
-4. Verify first-run database directory creation/initialization.
-5. Restore npm dependencies from the existing lockfile on Windows and record the Node/npm versions.
-6. Build the main C# project and capture all compiler/reference errors.
+1. Run the preflight and runtime initializer on the Windows host.
+2. Establish the provenance and exact versions of the external DLL references, especially `Spike.Runtime.dll`.
+3. Restore npm dependencies from the existing lockfile on Windows.
+4. Restore NuGet packages and build the main C# project.
+5. Verify the SQLite directory/file is created at first startup.
+6. Run a static review for any remaining credential/token logging and add regression checks.
