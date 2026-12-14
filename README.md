@@ -15,6 +15,7 @@ This repository contains the historical Pepperspray server codebase and the reco
 - [Architecture and recovery decisions](docs/DECISIONS.md)
 - [Test results log](docs/TEST_RESULTS.md)
 - [Changelog](docs/CHANGELOG.md)
+- [Windows recovery CI workflow](.github/workflows/windows-recovery-checks.yml)
 
 ## Current recovery branch
 
