@@ -24,10 +24,15 @@ namespace pepperspray.SharedServices
 
     internal bool Validate(string name)
     {
+      if (String.IsNullOrWhiteSpace(name))
+      {
+        return false;
+      }
+
       var trimmedName = name.Trim();
-      return !trimmedName.Equals(this.ServerName) 
-        && !NameValidator.reservedNames.Contains(trimmedName) 
-        && !ChatActionsAuthenticator.GhostNames.Contains(trimmedName)
+      return !trimmedName.Equals(this.ServerName, StringComparison.OrdinalIgnoreCase)
+        && !NameValidator.reservedNames.Any(reserved => reserved.Equals(trimmedName, StringComparison.OrdinalIgnoreCase))
+        && !ChatActionsAuthenticator.GhostNames.Any(ghost => ghost.Equals(trimmedName, StringComparison.OrdinalIgnoreCase))
         && this.nameRegex.IsMatch(name);
     }
   }
