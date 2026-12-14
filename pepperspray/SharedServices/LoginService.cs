@@ -28,7 +28,6 @@ namespace pepperspray.SharedServices
     private Configuration config;
     private Database db;
     private MailService mailService;
-    private Random random;
     private LoginServerListener socialServer;
     private CharacterService characterService;
 
@@ -37,7 +36,6 @@ namespace pepperspray.SharedServices
       this.config = DI.Get<Configuration>();
       this.db = DI.Get<Database>();
       this.mailService = DI.Get<MailService>();
-      this.random = new Random();
       this.socialServer = DI.Get<LoginServerListener>();
       this.characterService = DI.Get<CharacterService>();
     }
@@ -160,7 +158,7 @@ namespace pepperspray.SharedServices
       {
         Username = username,
         PasswordHash = passwordHash,
-        Token = Hashing.Md5(this.random.Next().ToString()),
+        Token = Hashing.RandomToken(),
         CreatedAt = DateTime.Now,
       };
 
@@ -316,18 +314,12 @@ namespace pepperspray.SharedServices
 
     private void generateToken(User user)
     {
-      user.Token = Hashing.Md5(this.config.TokenSalt + this.random.Next());
+      user.Token = Hashing.RandomToken();
     }
 
     private string generateRandomPassword()
     {
-      var builder = new StringBuilder();
-      for (int i = 0; i < 8; i++)
-      {
-        builder.Append(this.random.Next(9));
-      }
-
-      return builder.ToString();
+      return Hashing.RandomDigits(8);
     }
 
     private string hashPassword(string username, string password)
