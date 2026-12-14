@@ -15,13 +15,14 @@
 | Source tree inventoried at high level | Done | 134 tracked blobs in baseline tree |
 | Main server project inspected | Partial | Old-style C# project; targets .NET Framework 4.6.1 |
 | Plugin project inspected | Partial | Targets .NET Framework 4.0; contains machine-specific game DLL paths |
-| Socket.IO proxy inspected | Partial | Node project; package manifest declares Express, Socket.IO and Winston |
+| Socket.IO proxy inspected | Partial | Express, Socket.IO 2.2, Winston; tracked npm lockfile v1 |
 | Initial static risk audit | Done | See [SERVER_AUDIT.md](SERVER_AUDIT.md); findings still require runtime verification |
 | Roadmap and decisions documented | Done | [ROADMAP.md](ROADMAP.md), [DECISIONS.md](DECISIONS.md) |
 | Windows build instructions drafted | Done | [WINDOWS_BUILD_GUIDE.md](WINDOWS_BUILD_GUIDE.md) |
+| Read-only Windows preflight script added | Done | [Invoke-Preflight.ps1](../recovery/scripts/Invoke-Preflight.ps1); not yet run on Windows |
 | Test report template created | Done | [TEST_RESULTS.md](TEST_RESULTS.md) |
-| Dependency audit | In progress | Exact package list recorded in source; external DLL provenance and availability need checking |
-| Configuration/data audit | Not started | Need locate required runtime configuration and data files |
+| Dependency audit | In progress | Package manifest and lockfile inspected; external DLL provenance and availability need checking |
+| Configuration/data audit | Partial | Entry point expects `peppersprayData/configuration.xml`; DB path is `peppersprayData/database/database.sqlite`; neither data path is tracked |
 | Windows build | Not run | No successful build result yet |
 | Server startup | Not run | No runtime claim can be made |
 | Client compatibility | Not tested | Requires authorized client files and controlled test setup |
@@ -37,6 +38,9 @@
 - Main server target framework: .NET Framework 4.6.1
 - Plugin target framework: .NET Framework 4.0
 - Proxy package manifest: Express `^4.17.1`, Socket.IO `^2.2.0`, Winston `^3.2.1`
+- Tracked proxy lockfile: `pepperspraySocketIOProxy/package-lock.json`, lockfile version 1
+- Tracked DLLs include `pepperspray/dlls/ThreeDXChat.Networking.dll` and `pepperspray/dlls/UnityEngine.dll`; rights and suitability are not yet established.
+- `Spike.Runtime.dll` is referenced by the main project but is not present in the tracked baseline tree.
 - No runtime build or live-client test has been completed.
 
 ## Confirmed work in this documentation branch
@@ -45,6 +49,7 @@
 - [x] Added the project roadmap.
 - [x] Added the initial static server audit.
 - [x] Added Windows build preparation instructions.
+- [x] Added a read-only Windows preflight script.
 - [x] Recorded architecture decisions.
 - [x] Added a test-results log and changelog.
 - [x] Opened [draft PR #1](https://github.com/FORME-TEAMS/pepperspray/pull/1) for review.
@@ -72,11 +77,12 @@
 Next tasks:
 1. Confirm the Windows machine/VM and installed toolchain.
 2. Clone the repository and checkout this branch.
-3. Inventory all tracked files, references and package manifests.
-4. Identify missing external DLLs and their provenance.
-5. Restore NuGet dependencies.
-6. Build the main server project before attempting the complete Visual Studio solution.
-7. Record the first build output and exact errors.
+3. Run `recovery/scripts/Invoke-Preflight.ps1` and save its output.
+4. Inventory all tracked files, references and package manifests.
+5. Identify missing external DLLs and their provenance.
+6. Restore NuGet dependencies.
+7. Build the main server project before attempting the complete Visual Studio solution.
+8. Record the first build output and exact errors.
 
 ## Update protocol
 
