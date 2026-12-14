@@ -124,6 +124,7 @@
     <Compile Include="ChatServer\Protocol\Requests\Send.cs" />
     <Compile Include="ChatServer\Protocol\Responses.cs" />
     <Compile Include="SharedServices\DI.cs" />
+    <Compile Include="SharedServices\LegacyAssemblyResolver.cs" />
     <Compile Include="Utils\ErrorException.cs" />
     <Compile Include="Utils\Hashing.cs" />
     <Compile Include="SharedServices\NameValidator.cs" />
