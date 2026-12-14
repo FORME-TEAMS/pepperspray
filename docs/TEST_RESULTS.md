@@ -152,3 +152,18 @@ Record every build, startup, protocol, database and feature test here. Do not ma
 - **Result:** PASS for local CLI query and server identification
 - **Limitations:** does not yet prove that the Pepperspray .NET process can connect; no schema or application database has been created by this test
 - **Follow-up:** create a dedicated local development database and least-privilege application user; then test a .NET 8 connection using MySqlConnector. Do not use the MariaDB root account in the server configuration and do not commit credentials.
+
+
+### 2026-12-14 — Created dedicated Pepperspray development database
+
+- **Branch/commit:** owner-provided PowerShell/MariaDB CLI session; active Git branch not included in the pasted output
+- **Machine:** Owner Windows environment; XAMPP MariaDB 10.11.16 on TCP port 3306
+- **Component:** MariaDB database provisioning
+- **Test type:** database DDL / permissions
+- **Preconditions:** connected to MariaDB as `LifeGold`
+- **Steps:** executed `CREATE DATABASE IF NOT EXISTS pepperspray_dev CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;`
+- **Expected result:** create the isolated `pepperspray_dev` database using utf8mb4
+- **Actual result:** MariaDB returned `Query OK, 1 row affected`
+- **Result:** PASS for database creation
+- **Limitations:** this confirms the account can create the database. It does not yet prove the .NET server can connect or that table creation, CRUD, transactions and migrations work.
+- **Follow-up:** verify `SELECT DATABASE();`, `SHOW GRANTS;`, and a temporary table create/drop inside `pepperspray_dev`. Keep credentials out of Git and logs.
