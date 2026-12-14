@@ -293,6 +293,36 @@ static void RunAllAdapterChecks(MariaDbDatabaseConnection db)
     db.BlacklistDelete(blacklist);
     Check(!db.BlacklistFindById(user.Id).Any(), "BlacklistDelete");
 
+    // Verify that adapter commands participate in explicit InnoDB transactions.
+    // These records live only in the connection-local TEMPORARY Gift table.
+    var giftsBeforeTransaction = db.GiftsCount(0);
+    var rolledBackGift = new Gift
+    {
+        SenderId = character.Id, RecepientId = 0,
+        Identifier = "transaction-rollback", Message = Guid.NewGuid().ToString("N"),
+        Date = baseTicks
+    };
+
+    db.BeginTransaction();
+    db.GiftInsert(rolledBackGift);
+    db.RollbackTransaction();
+    Check(db.GiftsCount(0) == giftsBeforeTransaction,
+        "MariaDB adapter rolls back every write in a transaction");
+
+    var committedGift = new Gift
+    {
+        SenderId = character.Id, RecepientId = 0,
+        Identifier = "transaction-commit", Message = Guid.NewGuid().ToString("N"),
+        Date = baseTicks
+    };
+
+    db.BeginTransaction();
+    db.GiftInsert(committedGift);
+    db.CommitTransaction();
+    Check(db.GiftsCount(0) == giftsBeforeTransaction + 1,
+        "MariaDB adapter commits all writes in a transaction");
+    db.GiftDelete(committedGift);
+
     // Finish by removing all remaining test records from the TEMPORARY tables.
     db.CharacterDeleteById(character.Id);
     db.CharacterDelete(otherCharacter);
