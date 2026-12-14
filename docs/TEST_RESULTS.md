@@ -259,3 +259,20 @@ Record every build, startup, protocol, database and feature test here. Do not ma
 - **Commit:** adapter/test changes are on `recovery/direct-net8-mariadb`; see latest branch files.
 - **Result after correction:** NOT RUN — awaiting owner rerun.
 - **Follow-up:** pull latest branch and rerun `dotnet run --project .\tools\Pepperspray.DatabaseAdapterTest\Pepperspray.DatabaseAdapterTest.csproj`.
+
+
+### 2026-12-14 — .NET 8 MariaDB legacy adapter integration test PASS (43 assertions)
+
+- **Branch:** `recovery/direct-net8-mariadb`
+- **Machine:** Owner Windows PowerShell; .NET SDK 8.0.428; XAMPP MariaDB Server 10.11.16 at `127.0.0.1:3306`; database `pepperspray_dev`; account `LifeGold`
+- **Component:** `tools/Pepperspray.DatabaseAdapterTest` and `pepperspray/SharedServices/Database.MariaDb.cs`
+- **Test type:** integration / legacy CRUD compatibility
+- **Steps:** ran `dotnet clean .\tools\Pepperspray.DatabaseAdapterTest\Pepperspray.DatabaseAdapterTest.csproj`, then `dotnet run --project .\tools\Pepperspray.DatabaseAdapterTest\Pepperspray.DatabaseAdapterTest.csproj`; supplied password through hidden prompt.
+- **Clean result:** BUILD SUCCEEDED; 0 warnings; 0 errors.
+- **Actual test result:** all 43 assertions printed PASS, followed by:
+  `RESULT: PASS — MariaDbDatabaseConnection passed legacy CRUD checks against seven connection-local temporary tables.`
+- **Coverage:** User insert/find by username/id/token/update and LastSeenAt/CreatedAt BIGINT tick round-trip plus DateTime Kind; Character insert/find variants/list/update and LastLogin ticks; PhotoSlot insert/get/find/list/update/delete; FriendLiaison insert/find in both participant orders/delete; Gift insert/find/count/paging/delete and Date ticks; OfflineMessage insert/find/delete; BlacklistRecord insert/find/list/delete.
+- **Data safety:** the harness creates connection-local MariaDB TEMPORARY TABLEs which shadow same-named permanent tables only on the test connection. These assertions did not operate on permanent application rows.
+- **Result:** PASS for the isolated adapter CRUD compatibility test.
+- **Limitations:** this does not prove that the main Pepperspray server project builds, that its DI/service layer uses the adapter, that a server process starts, or that a game client can authenticate/connect.
+- **Follow-up:** inspect the legacy Database service contract and DI construction path; convert the main server project to SDK-style `net8.0`, wire MariaDB behind the existing service boundary, then build and test server startup in loopback-only mode.
