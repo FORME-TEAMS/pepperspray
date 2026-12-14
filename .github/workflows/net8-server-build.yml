@@ -1,6 +1,7 @@
 name: Pepperspray .NET 8 server build
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - recovery/direct-net8-mariadb
