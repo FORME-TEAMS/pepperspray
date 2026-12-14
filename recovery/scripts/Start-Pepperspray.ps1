@@ -19,6 +19,8 @@ if (-not (Test-Path -LiteralPath $ServerExe -PathType Leaf)) {
     throw "Server executable not found: $ServerExe. Build pepperspray\pepperspray.csproj first."
 }
 
+ $serverExitCode = 0
+
 Write-Host "Starting Pepperspray from: $ServerExe"
 Write-Host "Working directory: $RepoRoot"
 Write-Host "Press Ctrl+C in this window to stop the server."
@@ -32,10 +34,6 @@ try {
 }
 finally {
     Pop-Location
-}
-
-if ($null -eq $serverExitCode) {
-    $serverExitCode = 0
 }
 
 exit $serverExitCode
