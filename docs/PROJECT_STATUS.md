@@ -125,23 +125,29 @@ Source: owner-provided `dotnet --info`, `dotnet --list-sdks` and `dotnet --list-
 
 ## Current sprint
 
-**Sprint 2 — Direct .NET 8 conversion and MariaDB design**
+**Sprint 3 — First private runtime validation (next roadmap gate)**
+
+Latest verified repository evidence:
+- Active branch: `feature/chat-runtime-reliability`.
+- PR #3 remains open and draft; current PR head: `b1543c6b392552f30f74019674797680e8ebaf65`.
+- Windows CI run [49367638647](https://github.com/FORME-TEAMS/pepperspray/actions/runs/49367638647) tested that exact HEAD and completed successfully. Its single `build-server` job passed PowerShell syntax, targeted auth/chat log guards, .NET 8 restore/build, MariaDB adapter harness build and all 7 protocol redaction assertions.
+- The CI workflow did not start the server, connect the server process to MariaDB, authenticate a client, or test room/group/chat traffic.
 
 Next tasks:
-1. Confirm the checkout is on `recovery/direct-net8-mariadb` and that the working tree is clean.
-2. Confirm SDK selection using `dotnet --version` from the repository root; it should report `8.0.428`.
-3. Record Windows edition/build and Node/npm versions; XAMPP database engine/version/port are verified.
-4. Audit all source usage of the unresolved/game-specific DLL references.
-5. Inventory package dependencies and .NET Framework-only APIs.
-6. [x] Add side-by-side SDK-style `pepperspray/pepperspray.net8.csproj` targeting `net8.0-windows` x64 with PackageReference dependencies; preserve the old csproj unchanged.
-7. [x] Windows CI and owner-local restore/build passed: main server build 42 warnings / 0 errors; adapter harness build 0 warnings / 0 errors.
-8. [x] Run `tools/Pepperspray.DatabaseSmokeTest`: owner confirmed .NET 8 connection, seven tables, Dapper INSERT/SELECT and BIGINT tick round-trip.
-9. Inventory all legacy `DatabaseConnection` methods and preserve their signatures/query semantics in a MariaDB adapter.
-10. [x] Compile and run `tools/Pepperspray.DatabaseAdapterTest`; owner output confirms 43 PASS assertions against seven MariaDB connection-local temporary tables.
-11. [x] Add `Database.MariaDb.Service.cs`, preserving the `Read`/`Write` callback API, using MySqlConnector pooling and a reader/writer lock to retain legacy write serialization.
-12. [x] Owner confirmed 47 PASS locally: 4 service lifecycle/concurrency probes + 43 legacy CRUD assertions across seven connection-local temporary tables.
-13. [x] Windows CI and owner-local restore/build passed for `pepperspray/pepperspray.net8.csproj` and the adapter harness. Main server process startup, DI runtime behaviour, and client compatibility remain unverified; do not switch solution entry point or expose listeners yet.
+1. [ ] Owner Windows checkout: verify branch, clean worktree, exact HEAD and SDK pin.
+2. [ ] Run the read-only Windows preflight; record OS/MSBuild/NuGet/Node/npm and resolve missing-reference questions through source audit only.
+3. [ ] Confirm the generated runtime XML remains loopback-only; keep credentials in process environment and out of logs/repository.
+4. [ ] Start the .NET 8 server in Debug and record process startup, Chat/REST/Login listener binds and clean shutdown.
+5. [ ] Run `Test-PeppersprayLocal.ps1`; require Chat/Login TCP reachability and REST `/health` HTTP 200/body `ok`.
+6. [ ] Verify MariaDB connectivity from the running server, then disposable CRUD and persistence after restart.
+7. [ ] Build repeatable two-client protocol coverage for authentication, reconnect, room/group membership and event/chat delivery; preserve legacy wire names, payload formats and sequencing.
+8. [ ] Start the unchanged Node proxy loopback-only only after backend listeners pass; verify proxy-to-chat upstream.
+9. [ ] Record each result in `docs/TEST_RESULTS.md` with exact commit, environment, commands, expected/actual output and redacted logs.
 
+**Not yet verified:** local process startup, DI/runtime lifecycle, server-to-MariaDB connectivity, game-client login, two-client room/group/chat behaviour and Socket.IO proxy integration.
+
+The next hands-on gate requires the owner's Windows environment. GitHub-hosted CI cannot prove access to that machine's local MariaDB instance or its authorized game client.
+ 
 ## Update protocol
 
 At the end of each work session, update completed tasks and evidence, blockers, changed files/commit SHA, tests and next actions. Never mark build or runtime work complete solely because code was written.
