@@ -76,3 +76,22 @@ No build or runtime test has passed yet.
 - **Result:** PASS
 - **Logs/artifacts:** [GitHub Actions run #15](https://github.com/FORME-TEAMS/pepperspray/actions/runs/49285130712)
 - **Limitations:** static pattern checks are not a full security audit and do not replace runtime log review or authentication redesign.
+
+
+### 2026-12-14 — Windows CI idempotence and Git-ignore checks
+
+- **Branch/commit:** `recovery/phase-0-foundation` / `82ff3669e9ea2aa1a43901ad33ea2ab5bc00c56a`
+- **Machine:** GitHub-hosted `windows-latest` runner
+- **Toolchain:** PowerShell, Node.js 20, Git
+- **Component:** Windows runtime-data initializer and repository ignore rules
+- **Test type:** integration / configuration safety
+- **Steps:**
+  1. Initialize the local runtime configuration.
+  2. Hash the generated configuration, run the initializer again, and verify the existing file is unchanged.
+  3. Verify Git ignores the generated configuration and SQLite database paths.
+  4. Re-run PowerShell syntax, XML configuration, secret-log regression and Node syntax checks.
+- **Expected result:** initializer is idempotent and Git excludes local runtime data.
+- **Actual result:** all workflow steps completed successfully.
+- **Result:** PASS
+- **Logs/artifacts:** [GitHub Actions run #22](https://github.com/FORME-TEAMS/pepperspray/actions/runs/49285535678)
+- **Limitations:** no legacy .NET build or server process was started.
