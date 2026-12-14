@@ -119,13 +119,14 @@ Inspect every method on `DatabaseConnection`; do not infer schema only from tabl
 
 ### B2. Provider and adapter
 
-- Proposed candidate: MySqlConnector + Dapper; verify compatibility and package versions before adoption.
-- Keep the existing `Database` service contract initially, so feature services need minimal changes.
-- Replace SQLite-specific connection/query implementations behind that boundary.
-- Use parameterized SQL for every value.
-- Define transaction boundaries for multi-table operations.
-- Add connection pooling, command timeouts and cancellation.
-- Ensure asynchronous I/O is used consistently; do not wrap synchronous database calls in unbounded tasks.
+- Provider selected for the isolated adapter: MySqlConnector 2.6.2 + Dapper 2.1.66; adapter CRUD harness passed 43 owner-run assertions across seven temporary tables.
+- Added `pepperspray/SharedServices/Database.MariaDb.Service.cs` as the .NET 8 implementation of the legacy `Database` service boundary. It retains the `Read`/`Write` callback pattern used by feature services, creates one adapter per callback, and disposes it at callback completion so MySqlConnector returns the physical connection to its provider-managed pool.
+- The adapter methods materialize query results before returning; this is required because the service disposes the connection at the end of each callback.
+- Connection settings are read from process environment variables: `PEPPERSPRAY_DB_HOST` (default `127.0.0.1`), `PEPPERSPRAY_DB_PORT` (default `3306`), `PEPPERSPRAY_DB_NAME`, `PEPPERSPRAY_DB_USER`, and `PEPPERSPRAY_DB_PASSWORD`. The schema, username and password are required; do not store the password in Git or the sample XML.
+- The adapter test harness now performs read-only `Gift` count probes through both `Database.Read` and `Database.Write`, then runs the existing CRUD suite against connection-local temporary tables. The updated harness has not yet been run by the owner.
+- The old-style main csproj still compiles the SQLite `Database.cs`. During SDK-style conversion, exclude `SharedServices/Database.cs` and include `Database.MariaDb.Service.cs` plus `Database.MariaDb.cs`; do not compile both `Database` implementations together.
+- Keep parameterized SQL for every value. Review transaction boundaries for multi-table operations as part of feature-level integration.
+- Use provider pooling and bounded connection/command timeouts. The current wrapper preserves the synchronous legacy service API; async conversion is a separate compatibility task, not a reason to block this boundary change.
 
 ### B3. Migrations and data transfer
 
@@ -167,7 +168,9 @@ Inspect every method on `DatabaseConnection`; do not infer schema only from tabl
 6. Record all compiler errors and fix only verified issues.
 7. [x] Run the isolated .NET 8 MySqlConnector 2.6.2/Dapper smoke test against `pepperspray_dev`; owner output confirms connection, seven-table discovery, Dapper INSERT/SELECT and BIGINT tick round-trip.
 8. [x] Run `tools/Pepperspray.DatabaseAdapterTest` on Windows after the explicit BIGINT tick mapping correction; owner output confirms 43 PASS assertions across seven connection-local temporary tables.
-9. Inspect the main server Database wrapper and DI construction path; then convert the main project to SDK-style net8.0 and wire the verified adapter into the existing DI service; keep SQLite baseline untouched until migration acceptance.
+9. [x] Inspect the main server Database wrapper and DI construction path; add a separate MariaDB service implementation preserving the `Read`/`Write` callback API. The old SQLite source remains unchanged and must be excluded from the future SDK-style .NET 8 project.
+10. Run the updated adapter harness, including read-only service-wrapper lifecycle probes, on Windows.
+11. Convert the main project to SDK-style net8.0, wire the MariaDB service/adapter into DI, and run restore/build; keep the SQLite baseline source untouched.
 
 ## 8. Definition of done
 
