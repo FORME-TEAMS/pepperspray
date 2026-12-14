@@ -261,3 +261,10 @@ paket-files/
 # Python Tools for Visual Studio (PTVS)
 __pycache__/
 *.pyc
+
+# Pepperspray runtime data: local config, generated token salt, SQLite database and user content
+/peppersprayData/
+
+# Socket.IO proxy runtime logs
+/pepperspraySocketIOProxy/app.log
+/pepperspraySocketIOProxy/app.log.*

@@ -1,7 +1,9 @@
 'use strict';
 
-var ADDRESS = "localhost";
-var PORT = 8081;
+var ADDRESS = process.env.PEPPERSPRAY_SERVER_ADDRESS || "127.0.0.1";
+var PORT = Number(process.env.PEPPERSPRAY_CHAT_PORT || 8081);
+var HTTP_ADDRESS = process.env.PEPPERSPRAY_PROXY_BIND_ADDRESS || "127.0.0.1";
+var HTTP_PORT = Number(process.env.PEPPERSPRAY_PROXY_PORT || 3002);
 
 const { createLogger, format, transports } = require("winston");
 const net = require('net');
@@ -66,7 +68,7 @@ socketServer.on("connection", socket => {
 	});
 
 	var proxy = (args) => {
-		logger.info("socket.io received, sending to client", { args: args });
+		logger.info("socket.io event forwarded", { event: args[0] });
 		client.write(JSON.stringify(Array.from(args)));
 	};
 
@@ -86,7 +88,6 @@ socketServer.on("connection", socket => {
 
 			logger.info("client received, sending to socket", { bytes: dataBuffer.length });
 			socket.emit.apply(socket, emitArgs);
-			console.log(emitArgs[1]);
 			dataBuffer = "";
 		} catch (error) {
 			if (error.name != "SyntaxError") {
@@ -97,4 +98,4 @@ socketServer.on("connection", socket => {
 });
 
 logger.info("pepperspraySocketIOProxy v1.0.1");
-httpServer.listen(3002, () => logger.info("listening on ", { address: ADDRESS, port: 3002 }));
+httpServer.listen(HTTP_PORT, HTTP_ADDRESS, () => logger.info("listening on ", { address: HTTP_ADDRESS, port: HTTP_PORT }));
