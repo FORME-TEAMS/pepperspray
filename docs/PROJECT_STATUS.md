@@ -47,7 +47,7 @@
 | .NET 8 SDK-style project conversion | Not started | Next implementation task |
 | Main server build on .NET 8 | Not run | No build claim |
 | .NET 8 MariaDB smoke test | PASS (owner-run) | Owner output confirms MySqlConnector connected to MariaDB 10.11.16 at 127.0.0.1:3306 using `LifeGold`; all seven tables found; Dapper INSERT/SELECT and BIGINT .NET-tick round-trip passed. This is an isolated smoke test, not yet main-server integration |
-| Legacy MariaDB CRUD adapter | DateTime mapping correction committed; rerun pending | Owner test compiled and connected, then passed User insert/find checks but failed exact `LastSeenAt` tick read. Adapter now converts DateTime to/from explicit BIGINT tick projection DTOs for User, Character and Gift instead of relying on a global Dapper DateTime type handler. Nullable test-model warnings also addressed. Fix is committed; rerun not yet verified |
+| Legacy MariaDB CRUD adapter | PASS — owner-run 43 assertions | Owner reran the .NET 8 harness after the explicit BIGINT tick fix. All 43 assertions passed across User, Character, PhotoSlot, FriendLiaison, Gift, OfflineMessage and BlacklistRecord, including User/Character/Gift DateTime round-trips. Harness uses connection-local temporary tables; permanent application tables were not changed. `dotnet clean` reported 0 warnings and 0 errors. Main server is not yet wired to this adapter. |
 | Server startup / client compatibility | Not run | No runtime claim |
 | Security review | In progress | Targeted log redactions exist; weak legacy password/token design and protocol risks remain |
 
@@ -105,7 +105,7 @@ Source: owner-provided `dotnet --info`, `dotnet --list-sdks` and `dotnet --list-
 - [x] Owner reran the .NET 8 MariaDB smoke test successfully: connection, seven-table discovery, Dapper INSERT/SELECT, and BIGINT .NET-tick round-trip all passed.
 - [x] Added an initial MariaDB implementation of the legacy database operation surface in `Database.MariaDb.cs`.
 - [x] Added an isolated adapter integration harness that shadows all seven real table names with connection-local TEMPORARY TABLEs; it is ready for owner execution.
-- [ ] Rerun adapter harness after explicit BIGINT tick mapping fix; verify User/Character/Gift DateTime round-trips and full CRUD before wiring into main DI service.
+- [x] Run adapter harness after explicit BIGINT tick mapping fix; owner output confirms all 43 assertions passed across seven entity groups, including DateTime tick read/update checks. The adapter is ready for controlled main-server integration, subject to project conversion/build and DI wiring.
 
 ## Current blockers / risks
 
@@ -135,7 +135,7 @@ Next tasks:
 7. Build on Windows and log the first compiler errors; do not suppress unexplained errors.
 8. [x] Run `tools/Pepperspray.DatabaseSmokeTest`: owner confirmed .NET 8 connection, seven tables, Dapper INSERT/SELECT and BIGINT tick round-trip.
 9. Inventory all legacy `DatabaseConnection` methods and preserve their signatures/query semantics in a MariaDB adapter.
-10. Compile and run `tools/Pepperspray.DatabaseAdapterTest` to validate all legacy CRUD method groups against MariaDB temporary tables.
+10. [x] Compile and run `tools/Pepperspray.DatabaseAdapterTest`; owner output confirms 43 PASS assertions against seven MariaDB connection-local temporary tables.
 11. Convert the main server project to SDK-style `net8.0`, add the tested provider dependencies and wire the adapter into the existing `Database` DI service.
 
 ## Update protocol
