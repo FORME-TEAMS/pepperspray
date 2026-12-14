@@ -16,6 +16,7 @@ namespace pepperspray.SharedServices
     {
         private readonly MySqlConnection connection;
         private readonly bool ownsConnection;
+        private MySqlTransaction? transaction;
 
         internal MariaDbDatabaseConnection(string connectionString)
             : this(new MySqlConnection(connectionString), true)
@@ -35,9 +36,57 @@ namespace pepperspray.SharedServices
             }
         }
 
+        internal void BeginTransaction()
+        {
+            if (this.transaction != null)
+            {
+                throw new InvalidOperationException("A database transaction is already active.");
+            }
+
+            this.transaction = this.connection.BeginTransaction(IsolationLevel.ReadCommitted);
+        }
+
+        internal void CommitTransaction()
+        {
+            var activeTransaction = this.transaction;
+            if (activeTransaction == null)
+            {
+                throw new InvalidOperationException("There is no active database transaction to commit.");
+            }
+
+            this.transaction = null;
+            try
+            {
+                activeTransaction.Commit();
+            }
+            finally
+            {
+                activeTransaction.Dispose();
+            }
+        }
+
+        internal void RollbackTransaction()
+        {
+            var activeTransaction = this.transaction;
+            if (activeTransaction == null)
+            {
+                return;
+            }
+
+            this.transaction = null;
+            try
+            {
+                activeTransaction.Rollback();
+            }
+            finally
+            {
+                activeTransaction.Dispose();
+            }
+        }
+
         internal void CharacterInsert(Character ch)
         {
-            this.connection.Execute(
+            this.Execute(
                 """
                 INSERT INTO `Character`
                     (UserId, SpouseId, AvatarSlot, NumberOfSlots, LastLogin, Name, Sex, Appearance, ProfileJSON)
@@ -53,7 +102,7 @@ namespace pepperspray.SharedServices
 
         internal void CharacterUpdate(Character ch)
         {
-            this.connection.Execute(
+            this.Execute(
                 """
                 UPDATE `Character`
                 SET UserId=@UserId, SpouseId=@SpouseId, AvatarSlot=@AvatarSlot,
@@ -69,12 +118,12 @@ namespace pepperspray.SharedServices
 
         internal void CharacterDelete(Character ch)
         {
-            this.connection.Execute("DELETE FROM `Character` WHERE Id=@Id;", new { ch.Id });
+            this.Execute("DELETE FROM `Character` WHERE Id=@Id;", new { ch.Id });
         }
 
         internal void CharacterDeleteById(uint uid)
         {
-            this.connection.Execute("DELETE FROM `Character` WHERE Id=@Id;", new { Id = uid });
+            this.Execute("DELETE FROM `Character` WHERE Id=@Id;", new { Id = uid });
         }
 
         internal Character CharacterFindByNameIgnoreCase(string name)
@@ -121,7 +170,7 @@ namespace pepperspray.SharedServices
 
         internal IEnumerable<Character> CharactersFindByUser(User user)
         {
-            return this.connection.Query<CharacterRow>(
+            return this.Query<CharacterRow>(
                 """
                 SELECT Id, UserId, SpouseId, AvatarSlot, NumberOfSlots,
                        LastLogin AS LastLoginTicks, Name, Sex, Appearance, ProfileJSON
@@ -131,7 +180,7 @@ namespace pepperspray.SharedServices
 
         internal void LiaisonInsert(FriendLiaison liaison)
         {
-            this.connection.Execute(
+            this.Execute(
                 "INSERT INTO `FriendLiaison` (InitiatorId, ReceiverId) VALUES (@InitiatorId, @ReceiverId);",
                 liaison);
             liaison.Id = this.LastInsertedId();
@@ -139,19 +188,19 @@ namespace pepperspray.SharedServices
 
         internal void LiaisonDelete(FriendLiaison liaison)
         {
-            this.connection.Execute("DELETE FROM `FriendLiaison` WHERE Id=@Id;", new { liaison.Id });
+            this.Execute("DELETE FROM `FriendLiaison` WHERE Id=@Id;", new { liaison.Id });
         }
 
         internal IEnumerable<FriendLiaison> LiaisonFindByCharacter(Character character)
         {
-            return this.connection.Query<FriendLiaison>(
+            return this.Query<FriendLiaison>(
                 "SELECT * FROM `FriendLiaison` WHERE InitiatorId=@Id OR ReceiverId=@Id;",
                 new { Id = character.Id }).AsList();
         }
 
         internal IEnumerable<FriendLiaison> LiaisonFindByParticipants(Character char1, Character char2)
         {
-            return this.connection.Query<FriendLiaison>(
+            return this.Query<FriendLiaison>(
                 """
                 SELECT * FROM `FriendLiaison`
                 WHERE (InitiatorId=@FirstId AND ReceiverId=@SecondId)
@@ -161,7 +210,7 @@ namespace pepperspray.SharedServices
 
         internal void LiaisonDeleteByParticipants(uint ch1, uint ch2)
         {
-            this.connection.Execute(
+            this.Execute(
                 """
                 DELETE FROM `FriendLiaison`
                 WHERE (InitiatorId=@FirstId AND ReceiverId=@SecondId)
@@ -171,14 +220,14 @@ namespace pepperspray.SharedServices
 
         internal void LiaisonDeleteByParticipant(uint ch1)
         {
-            this.connection.Execute(
+            this.Execute(
                 "DELETE FROM `FriendLiaison` WHERE InitiatorId=@Id OR ReceiverId=@Id;",
                 new { Id = ch1 });
         }
 
         internal void PhotoSlotInsert(PhotoSlot slot)
         {
-            this.connection.Execute(
+            this.Execute(
                 "INSERT INTO `PhotoSlot` (CharacterId, Identifier, Hash) VALUES (@CharacterId, @Identifier, @Hash);",
                 slot);
             slot.Id = this.LastInsertedId();
@@ -186,14 +235,14 @@ namespace pepperspray.SharedServices
 
         internal void PhotoSlotUpdate(PhotoSlot slot)
         {
-            this.connection.Execute(
+            this.Execute(
                 "UPDATE `PhotoSlot` SET CharacterId=@CharacterId, Identifier=@Identifier, Hash=@Hash WHERE Id=@Id;",
                 slot);
         }
 
         internal void PhotoSlotDelete(PhotoSlot slot)
         {
-            this.connection.Execute("DELETE FROM `PhotoSlot` WHERE Id=@Id;", new { slot.Id });
+            this.Execute("DELETE FROM `PhotoSlot` WHERE Id=@Id;", new { slot.Id });
         }
 
         internal PhotoSlot PhotoSlotGet(Character character, string slot)
@@ -205,14 +254,14 @@ namespace pepperspray.SharedServices
 
         internal IEnumerable<PhotoSlot> PhotoSlotFindByCharacterId(uint id)
         {
-            return this.connection.Query<PhotoSlot>(
+            return this.Query<PhotoSlot>(
                 "SELECT * FROM `PhotoSlot` WHERE CharacterId=@CharacterId ORDER BY Identifier;",
                 new { CharacterId = id }).AsList();
         }
 
         internal void PhotoSlotDeleteByCharacterId(uint id)
         {
-            this.connection.Execute("DELETE FROM `PhotoSlot` WHERE CharacterId=@CharacterId;", new { CharacterId = id });
+            this.Execute("DELETE FROM `PhotoSlot` WHERE CharacterId=@CharacterId;", new { CharacterId = id });
         }
 
         internal PhotoSlot PhotoSlotFind(uint id, string slot)
@@ -233,7 +282,7 @@ namespace pepperspray.SharedServices
 
         internal IEnumerable<Gift> GiftsFind(uint id, uint offset, uint limit)
         {
-            return this.connection.Query<GiftRow>(
+            return this.Query<GiftRow>(
                 """
                 SELECT Id, SenderId, RecepientId, Identifier, Message, Date AS DateTicks
                 FROM `Gift` WHERE RecepientId=@RecipientId
@@ -244,14 +293,14 @@ namespace pepperspray.SharedServices
 
         internal uint GiftsCount(uint id)
         {
-            return this.connection.ExecuteScalar<uint>(
+            return this.ExecuteScalar<uint>(
                 "SELECT COUNT(Id) FROM `Gift` WHERE RecepientId=@RecipientId;",
                 new { RecipientId = id });
         }
 
         internal void GiftInsert(Gift gift)
         {
-            this.connection.Execute(
+            this.Execute(
                 """
                 INSERT INTO `Gift` (SenderId, RecepientId, Identifier, Message, Date)
                 VALUES (@SenderId, @RecepientId, @Identifier, @Message, @Date);
@@ -265,12 +314,12 @@ namespace pepperspray.SharedServices
 
         internal void GiftDelete(Gift gift)
         {
-            this.connection.Execute("DELETE FROM `Gift` WHERE Id=@Id;", new { gift.Id });
+            this.Execute("DELETE FROM `Gift` WHERE Id=@Id;", new { gift.Id });
         }
 
         internal void UserInsert(User user)
         {
-            this.connection.Execute(
+            this.Execute(
                 """
                 INSERT INTO `User`
                     (AdminFlags, Currency, Username, PasswordHash, Token, Status,
@@ -289,7 +338,7 @@ namespace pepperspray.SharedServices
 
         internal void UserUpdate(User user)
         {
-            this.connection.Execute(
+            this.Execute(
                 """
                 UPDATE `User`
                 SET AdminFlags=@AdminFlags, Currency=@Currency, Username=@Username,
@@ -307,7 +356,7 @@ namespace pepperspray.SharedServices
 
         internal void UserDelete(User user)
         {
-            this.connection.Execute("DELETE FROM `User` WHERE Id=@Id;", new { user.Id });
+            this.Execute("DELETE FROM `User` WHERE Id=@Id;", new { user.Id });
         }
 
         internal User UserFind(string username)
@@ -345,7 +394,7 @@ namespace pepperspray.SharedServices
 
         internal void OfflineMessageInsert(OfflineMessage msg)
         {
-            this.connection.Execute(
+            this.Execute(
                 "INSERT INTO `OfflineMessage` (SenderId, RecepientId, Message) VALUES (@SenderId, @RecepientId, @Message);",
                 msg);
             msg.Id = this.LastInsertedId();
@@ -353,21 +402,21 @@ namespace pepperspray.SharedServices
 
         internal IEnumerable<OfflineMessage> OfflineMessageFind(uint recipientId)
         {
-            return this.connection.Query<OfflineMessage>(
+            return this.Query<OfflineMessage>(
                 "SELECT * FROM `OfflineMessage` WHERE RecepientId=@RecipientId;",
                 new { RecipientId = recipientId }).AsList();
         }
 
         internal void OfflineMessageDelete(uint recipientId)
         {
-            this.connection.Execute(
+            this.Execute(
                 "DELETE FROM `OfflineMessage` WHERE RecepientId=@RecipientId;",
                 new { RecipientId = recipientId });
         }
 
         internal IEnumerable<Character> BlacklistFindById(uint userId)
         {
-            return this.connection.Query<CharacterRow>(
+            return this.Query<CharacterRow>(
                 """
                 SELECT c.Id, c.UserId, c.SpouseId, c.AvatarSlot, c.NumberOfSlots,
                        c.LastLogin AS LastLoginTicks, c.Name, c.Sex, c.Appearance, c.ProfileJSON
@@ -379,7 +428,7 @@ namespace pepperspray.SharedServices
 
         internal IEnumerable<Character> BlacklistFindByViolator(Character violator)
         {
-            return this.connection.Query<CharacterRow>(
+            return this.Query<CharacterRow>(
                 """
                 SELECT c.Id, c.UserId, c.SpouseId, c.AvatarSlot, c.NumberOfSlots,
                        c.LastLogin AS LastLoginTicks, c.Name, c.Sex, c.Appearance, c.ProfileJSON
@@ -401,7 +450,7 @@ namespace pepperspray.SharedServices
 
         internal void BlacklistInsert(BlacklistRecord record)
         {
-            this.connection.Execute(
+            this.Execute(
                 "INSERT INTO `BlacklistRecord` (UserId, ViolatorId) VALUES (@UserId, @ViolatorId);",
                 record);
             record.Id = this.LastInsertedId();
@@ -409,31 +458,51 @@ namespace pepperspray.SharedServices
 
         internal void BlacklistDelete(BlacklistRecord record)
         {
-            this.connection.Execute("DELETE FROM `BlacklistRecord` WHERE Id=@Id;", new { record.Id });
+            this.Execute("DELETE FROM `BlacklistRecord` WHERE Id=@Id;", new { record.Id });
         }
 
         private T FindFirst<T>(string sql, object parameters) where T : class
         {
-            var result = this.connection.QueryFirstOrDefault<T>(sql, parameters);
+            var result = this.QueryFirstOrDefault<T>(sql, parameters);
             return result ?? throw new Database.NotFoundException();
         }
 
         private User FindUser(string sql, object parameters)
         {
-            var row = this.connection.QueryFirstOrDefault<UserRow>(sql, parameters);
+            var row = this.QueryFirstOrDefault<UserRow>(sql, parameters);
             return row?.ToModel() ?? throw new Database.NotFoundException();
         }
 
         private Character FindCharacter(string sql, object parameters)
         {
-            var row = this.connection.QueryFirstOrDefault<CharacterRow>(sql, parameters);
+            var row = this.QueryFirstOrDefault<CharacterRow>(sql, parameters);
             return row?.ToModel() ?? throw new Database.NotFoundException();
         }
 
         private Gift FindGift(string sql, object parameters)
         {
-            var row = this.connection.QueryFirstOrDefault<GiftRow>(sql, parameters);
+            var row = this.QueryFirstOrDefault<GiftRow>(sql, parameters);
             return row?.ToModel() ?? throw new Database.NotFoundException();
+        }
+
+        private int Execute(string sql, object? parameters = null)
+        {
+            return this.connection.Execute(sql, parameters, this.transaction);
+        }
+
+        private IEnumerable<T> Query<T>(string sql, object? parameters = null)
+        {
+            return this.connection.Query<T>(sql, parameters, this.transaction);
+        }
+
+        private T? QueryFirstOrDefault<T>(string sql, object? parameters = null)
+        {
+            return this.connection.QueryFirstOrDefault<T>(sql, parameters, this.transaction);
+        }
+
+        private T ExecuteScalar<T>(string sql, object? parameters = null)
+        {
+            return this.connection.ExecuteScalar<T>(sql, parameters, this.transaction);
         }
 
         private sealed class UserRow
@@ -503,14 +572,21 @@ namespace pepperspray.SharedServices
 
         private uint LastInsertedId()
         {
-            return this.connection.ExecuteScalar<uint>("SELECT LAST_INSERT_ID();");
+            return this.ExecuteScalar<uint>("SELECT LAST_INSERT_ID();");
         }
 
         public void Dispose()
         {
-            if (this.ownsConnection)
+            try
             {
-                this.connection.Dispose();
+                this.RollbackTransaction();
+            }
+            finally
+            {
+                if (this.ownsConnection)
+                {
+                    this.connection.Dispose();
+                }
             }
         }
 
