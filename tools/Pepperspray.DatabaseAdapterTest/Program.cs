@@ -61,6 +61,14 @@ try
     var serviceReadCount = databaseService.Read(db => db.GiftsCount(0));
     Check(serviceReadCount == expectedGiftCount, "Database.Read opens and disposes a pooled MariaDB connection");
 
+    var expectedCharacterCount = await connection.ExecuteScalarAsync<uint>(
+        "SELECT COUNT(Id) FROM `Character` WHERE UserId=@UserId;",
+        new { UserId = 0u });
+    var materializedCharacters = databaseService.Read(
+        db => db.CharactersFindByUser(new User { Id = 0 }).ToList());
+    Check(materializedCharacters.Count == expectedCharacterCount,
+        "Database.Read materializes IEnumerable results before disposing its connection");
+
     var writeProbeMatched = false;
     databaseService.Write(db => writeProbeMatched = db.GiftsCount(0) == expectedGiftCount);
     Check(writeProbeMatched, "Database.Write executes its callback through a pooled MariaDB connection (read-only probe)");
