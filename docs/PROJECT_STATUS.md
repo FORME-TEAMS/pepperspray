@@ -162,3 +162,6 @@ At the end of each work session, update completed tasks and evidence, blockers, 
 
 
 **Legacy serializer test update:** owner-run round-trip of the original NodeServerEvent passed in a custom collectible AssemblyLoadContext that explicitly resolves DLLs by simple name. This validates serialization after successful dependency resolution, but does not validate the default .NET 8 application resolver used by the main server. Next: default-context and exact Parser.SerializeMessage reproduction. No production assembly metadata has been changed.
+
+
+**Default resolver probe added:** the diagnostic project now compiles the production Parser.cs/Message.cs and calls Parser.SerializeMessage under the test app's default AssemblyLoadContext. The project references the same two legacy DLLs as dependencies (rather than loose copied content), and the test fails if the default-context probe fails. Awaiting Windows execution/CI; no production binaries changed.
