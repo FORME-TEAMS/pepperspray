@@ -40,3 +40,7 @@ jobs:
       - name: Build .NET 8 server project
         shell: pwsh
         run: dotnet build .\pepperspray\pepperspray.net8.csproj --no-restore --configuration Debug
+
+      - name: Build MariaDB adapter integration harness
+        shell: pwsh
+        run: dotnet build .\tools\Pepperspray.DatabaseAdapterTest\Pepperspray.DatabaseAdapterTest.csproj --configuration Debug
