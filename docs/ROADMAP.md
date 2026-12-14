@@ -117,7 +117,8 @@ A task is complete only when:
 6. Run the first Windows build, record each compiler error and resolve only evidence-backed issues.
 7. [x] Implement and validate MariaDB persistence operations behind the legacy method contract in an isolated adapter harness; owner confirmed 43 passing assertions across seven temporary tables.
 8. [x] Inspect the legacy `Database` wrapper. Confirmed it owns SQLite-specific pooled connections, reader/writer locking and `Read(Func<DatabaseConnection,...>)` / `Write(Action<DatabaseConnection>)`; the standalone MariaDB adapter is not a drop-in replacement.
-9. Refactor the storage boundary to preserve the existing service call-site contract while replacing SQLite-specific lifecycle with MariaDB connection lifecycle; use provider-managed pooling and ensure connections are scoped/disposed per operation.
-10. Convert the main server project to SDK-style `net8.0`, wire the tested MariaDB adapter behind the existing service boundary, then run restore/build on Windows.
+9. [x] Add a separate MariaDB-backed `Database` wrapper preserving the legacy `Read`/`Write` callback shape; each callback gets a scoped adapter connection which is disposed back to MySqlConnector pooling. The test harness has read-only probes for both wrapper paths; owner-run verification is pending.
+10. Run the updated adapter harness on Windows and report the wrapper probes plus existing CRUD assertions.
+11. Convert the main server project to SDK-style `net8.0`, exclude the legacy SQLite `Database.cs`, compile the MariaDB wrapper/adapter, add compatible package references, then run restore/build on Windows.
 
 Do not claim a successful build, MariaDB connection, or server startup until the corresponding test has actually passed.
