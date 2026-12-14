@@ -39,6 +39,7 @@ namespace pepperspray.RestAPIServer
 
       this.server = new Server(ip, port, false, DefaultRoute);
 
+      this.server.StaticRoutes.Add(HttpMethod.GET, "/health", this.Health);
       this.server.StaticRoutes.Add(HttpMethod.GET, "/getmoney", this.GetMoney);
       this.server.StaticRoutes.Add(HttpMethod.POST, "/news.php", this.News);
       this.server.StaticRoutes.Add(HttpMethod.POST, "/radio.php", this.Radio);
@@ -52,7 +53,18 @@ namespace pepperspray.RestAPIServer
       new Controllers.OfflineMessageController(this.server);
       new Controllers.BlacklistController(this.server);
 
+      // WatsonWebserver does not begin accepting HTTP requests in its
+      // constructor; the listener must be started explicitly after routes
+      // have been registered.
+      this.server.Start();
+      Log.Information("REST API server is listening on {ip}:{port}", ip, port);
+
       return new Promise<Nothing>();
+    }
+
+    internal HttpResponse Health(HttpRequest req)
+    {
+      return req.TextResponse("ok");
     }
 
     internal HttpResponse DefaultRoute(HttpRequest req)
