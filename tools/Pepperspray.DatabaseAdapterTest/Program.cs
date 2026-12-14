@@ -73,6 +73,30 @@ try
     databaseService.Write(db => writeProbeMatched = db.GiftsCount(0) == expectedGiftCount);
     Check(writeProbeMatched, "Database.Write executes its callback through a pooled MariaDB connection (read-only probe)");
 
+    // The old SQLite service serialized all mutating callbacks. Keep that
+    // behaviour while reads may still share the reader lock.
+    var activeWriters = 0;
+    var maximumActiveWriters = 0;
+    Parallel.For(0, 4, _ =>
+    {
+        databaseService.Write(db =>
+        {
+            var active = Interlocked.Increment(ref activeWriters);
+            var observed = Volatile.Read(ref maximumActiveWriters);
+            while (active > observed)
+            {
+                var prior = Interlocked.CompareExchange(ref maximumActiveWriters, active, observed);
+                if (prior == observed) break;
+                observed = prior;
+            }
+
+            _ = db.GiftsCount(0);
+            Thread.Sleep(20);
+            Interlocked.Decrement(ref activeWriters);
+        });
+    });
+    Check(maximumActiveWriters == 1, "Database.Write serializes mutating callbacks like legacy ReaderWriterLockSlim");
+
     // TEMPORARY tables shadow the seven real tables only on this connection.
     // Adapter integration tests therefore cannot alter real application rows.
     string[] ddl =
