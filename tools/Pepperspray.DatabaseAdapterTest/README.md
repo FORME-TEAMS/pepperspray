@@ -22,6 +22,6 @@ From the repository root in PowerShell:
 dotnet run --project .\tools\Pepperspray.DatabaseAdapterTest\Pepperspray.DatabaseAdapterTest.csproj
 ```
 
-The program prompts for the MariaDB password using hidden console input. It defaults to `127.0.0.1:3306`, database `pepperspray_dev`, user `LifeGold`. The test rejects a database name other than `pepperspray_dev`.
+The program accepts `PEPPERSPRAY_DB_PASSWORD` from the process environment; otherwise it prompts using hidden console input. It defaults to `127.0.0.1:3306`, database `pepperspray_dev`, user `LifeGold`. The test rejects a database name other than `pepperspray_dev`.
 
-The production `Database.MariaDb.Service.cs` preserves the legacy callback boundary and creates/disposes one adapter per operation, relying on MySqlConnector pooling. The existing old-style main project still compiles the SQLite `Database.cs`; the upcoming SDK-style .NET 8 project conversion must explicitly exclude that legacy file and compile the MariaDB service instead. This harness validates the new service boundary independently of the full server build.
+The production `Database.MariaDb.Service.cs` preserves the legacy callback boundary, opens/disposes one adapter per operation, uses MySqlConnector pooling, and serializes mutating callbacks with `ReaderWriterLockSlim` to retain the old write-exclusion semantics. The side-by-side SDK-style .NET 8 project excludes the old SQLite `Database.cs` and compiles the MariaDB service instead. Windows CI compiles both the server project and this harness. The database-backed harness itself still needs the owner to run it against the local MariaDB after each test-code change.
