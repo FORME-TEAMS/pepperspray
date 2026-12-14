@@ -36,6 +36,9 @@ namespace pepperspray.ChatServer.Services
 
     public void PlayerLoggedOff(PlayerLoggedOffEvent ev)
     {
+      // Do not retain disconnected PlayerHandle instances in the slowmode cache.
+      this.chatPlayerDates.TryRemove(ev.Handle, out _);
+
       if (ev.Handle.CurrentLobby != null)
       {
         this.manager.Sink(this.Leave(ev.Handle, ev.Handle.CurrentLobby));
@@ -177,24 +180,34 @@ namespace pepperspray.ChatServer.Services
 
     private bool checkSlowmodeTimer(string identifier, PlayerHandle handle, TimeSpan interval)
     {
-      if (!this.chatPlayerDates.TryGetValue(handle, out ConcurrentDictionary<string, DateTime> dateTimes)) {
-        dateTimes = new ConcurrentDictionary<string, DateTime>();
-        this.chatPlayerDates[handle] = dateTimes;
-      }
+      var dateTimes = this.chatPlayerDates.GetOrAdd(
+        handle,
+        _ => new ConcurrentDictionary<string, DateTime>());
 
-      if (!dateTimes.TryGetValue(identifier, out DateTime date))
+      // A read-then-write check lets two concurrent messages pass slowmode
+      // together. Use TryAdd/TryUpdate so only one request can claim a slot.
+      while (true)
       {
-        date = DateTime.MinValue;
-      }
+        var now = DateTime.UtcNow;
+        if (!dateTimes.TryGetValue(identifier, out DateTime previous))
+        {
+          if (dateTimes.TryAdd(identifier, now))
+          {
+            return true;
+          }
 
-      if ((DateTime.Now - date) > interval)
-      {
-        dateTimes[identifier] = DateTime.Now;
-        return true;
-      }
-      else
-      {
-        return false;
+          continue;
+        }
+
+        if ((now - previous) <= interval)
+        {
+          return false;
+        }
+
+        if (dateTimes.TryUpdate(identifier, now, previous))
+        {
+          return true;
+        }
       }
     }
   }
