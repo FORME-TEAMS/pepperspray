@@ -47,7 +47,7 @@
 | .NET 8 SDK-style project conversion | Not started | Next implementation task |
 | Main server build on .NET 8 | Not run | No build claim |
 | .NET 8 MariaDB smoke test | PASS (owner-run) | Owner output confirms MySqlConnector connected to MariaDB 10.11.16 at 127.0.0.1:3306 using `LifeGold`; all seven tables found; Dapper INSERT/SELECT and BIGINT .NET-tick round-trip passed. This is an isolated smoke test, not yet main-server integration |
-| Legacy MariaDB CRUD adapter | Initial implementation drafted; awaiting owner integration test | `pepperspray/SharedServices/Database.MariaDb.cs` implements all 7 legacy entity groups and existing `DatabaseConnection` operation names. Separate test harness uses connection-local temporary tables so permanent application rows are not changed. Not yet compiled or run on owner's Windows machine |
+| Legacy MariaDB CRUD adapter | DateTime mapping correction committed; rerun pending | Owner test compiled and connected, then passed User insert/find checks but failed exact `LastSeenAt` tick read. Adapter now converts DateTime to/from explicit BIGINT tick projection DTOs for User, Character and Gift instead of relying on a global Dapper DateTime type handler. Nullable test-model warnings also addressed. Fix is committed; rerun not yet verified |
 | Server startup / client compatibility | Not run | No runtime claim |
 | Security review | In progress | Targeted log redactions exist; weak legacy password/token design and protocol risks remain |
 
@@ -105,7 +105,7 @@ Source: owner-provided `dotnet --info`, `dotnet --list-sdks` and `dotnet --list-
 - [x] Owner reran the .NET 8 MariaDB smoke test successfully: connection, seven-table discovery, Dapper INSERT/SELECT, and BIGINT .NET-tick round-trip all passed.
 - [x] Added an initial MariaDB implementation of the legacy database operation surface in `Database.MariaDb.cs`.
 - [x] Added an isolated adapter integration harness that shadows all seven real table names with connection-local TEMPORARY TABLEs; it is ready for owner execution.
-- [ ] Compile and run the adapter harness on Windows; resolve any build/runtime issues before wiring it into the main DI service.
+- [ ] Rerun adapter harness after explicit BIGINT tick mapping fix; verify User/Character/Gift DateTime round-trips and full CRUD before wiring into main DI service.
 
 ## Current blockers / risks
 
