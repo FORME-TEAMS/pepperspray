@@ -1,7 +1,7 @@
 # Pepperspray Remastered — Roadmap
 
 **Roadmap version:** 2.0  
-**Status:** Architecture approved; Windows .NET 8 toolchain and local MariaDB verified; adapter/service tests PASS (46 owner assertions); side-by-side `net8.0-windows` x64 server project and adapter harness both build on Windows CI; main server runtime/startup and latest 47th concurrency assertion await owner-local validation  
+**Status:** Architecture approved; Windows .NET 8 toolchain and local MariaDB verified; adapter/service tests PASS (47 owner assertions); side-by-side `net8.0-windows` x64 server project and adapter harness build on Windows CI and owner machine; main server runtime/startup and protocol compatibility remain unverified  
 **Legacy baseline:** `master` at `e6afef4a49666d6c45630d3844a96dbb2328d414`  
 **Active development branch:** `recovery/direct-net8-mariadb`  
 **Server OS:** Windows only  
@@ -120,6 +120,6 @@ A task is complete only when:
 9. [x] Add a separate MariaDB-backed `Database` wrapper preserving the legacy `Read`/`Write` callback shape; each callback gets a scoped adapter connection disposed back to MySqlConnector pooling.
 10. [x] Owner ran the expanded harness: 46 PASS (3 service lifecycle probes + 43 CRUD assertions).
 11. [x] Add side-by-side SDK-style `net8.0-windows` x64 project, root SDK pin, and Windows CI workflow. CI restore/build passes; local owner build remains pending.
-12. Added a fourth assertion for legacy exclusive-write serialization; run updated 47-assertion harness on owner's MariaDB before moving to server startup.
+12. [x] Owner ran the updated 47-assertion harness on local MariaDB; all four service lifecycle/concurrency probes and 43 legacy CRUD assertions passed. Next: inspect runtime configuration and start the server in loopback-only mode.
 
 Do not claim a successful build, MariaDB connection, or server startup until the corresponding test has actually passed.
