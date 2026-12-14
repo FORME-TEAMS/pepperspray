@@ -2,7 +2,7 @@
 
 Windows is the **only supported platform** for server development, dependency restoration, compilation, testing and hosting. macOS, Linux and WSL are not supported server environments.
 
-This guide prepares a private Windows development/test machine. It does not claim the project currently builds or starts.
+This guide prepares a private Windows development/test machine. The side-by-side .NET 8 server project now restores and builds locally and in Windows CI; process startup and client compatibility are the next validation gates.
 
 ## 1. Recommended Windows environment
 
@@ -10,9 +10,9 @@ Use a dedicated Windows 10/11 x64 machine or VM for the first build. After a suc
 
 Install:
 - Git for Windows.
-- Visual Studio 2022 Community or Build Tools with **Desktop development with .NET**.
-- The .NET Framework 4.6.1 Developer/Targeting Pack required by the main project.
-- .NET Framework 4.0 targeting support for the legacy plugin if it must be built.
+- .NET SDK **8.0.428** (the repository pins this version through `global.json`).
+- Visual Studio 2022 Community or Build Tools with **Desktop development with .NET** for diagnostics and legacy tooling.
+- .NET Framework 4.0 targeting support only if the legacy client plugin must be built; it is not required for the new .NET 8 server project.
 - NuGet tooling / Visual Studio NuGet Package Restore.
 - Node.js and npm for the Socket.IO proxy. Select a compatible version after testing the old dependency tree; the repository does not declare a Node engine range.
 - Optional: Visual Studio Node.js tooling only if opening/building the legacy `.njsproj` inside Visual Studio is required.
@@ -29,7 +29,7 @@ Set-Location C:\src
 git clone https://github.com/FORME-TEAMS/pepperspray.git
 Set-Location .\pepperspray
 git fetch origin
-git checkout recovery/phase-0-foundation
+git checkout recovery/direct-net8-mariadb
 git status
 git rev-parse HEAD
 ```
@@ -61,7 +61,7 @@ This creates:
 - a unique 256-bit random token salt in the generated config;
 - `peppersprayData\database\` for the SQLite file.
 
-The script preserves an existing config and never creates or overwrites the database file. The generated sample binds the main server listeners to `127.0.0.1`, disables public sign-up and disables reCAPTCHA/static redirection until they are configured. SMTP values are placeholders; email features will not work until valid SMTP settings are supplied. Runtime data is ignored by Git.
+The script preserves an existing config and never overwrites existing runtime files. The generated sample binds the main server listeners to `127.0.0.1`, disables public sign-up and disables reCAPTCHA/static redirection until they are configured. SMTP values are placeholders; email features will not work until valid SMTP settings are supplied. The active .NET 8 server uses MariaDB; set its `PEPPERSPRAY_DB_*` process environment variables as described below. Runtime data is ignored by Git.
 
 ## 5. Restore NuGet packages
 
@@ -124,7 +124,7 @@ Do not expose the proxy publicly during recovery.
 
 ## .NET 8 server project — first restore/build
 
-The repository now pins SDK `8.0.428` through root `global.json`. The Windows CI restore/build has passed for both the main server project (42 warnings, 0 errors) and the adapter harness (0 warnings, 0 errors). From the repository root, confirm the selected SDK and restore/build the side-by-side SDK-style server project:
+The repository pins SDK `8.0.428` through root `global.json`. Windows CI and the owner's local Windows machine both successfully restored and built the main server project (42 warnings, 0 errors) and adapter harness (0 warnings, 0 errors). From the repository root, confirm the selected SDK and build the side-by-side SDK-style server project:
 
 ```powershell
 dotnet --version
@@ -136,28 +136,47 @@ The expected SDK version is `8.0.428`. The new project targets `net8.0-windows` 
 
 A Windows GitHub Actions workflow also runs restore/build for this project: [Pepperspray .NET 8 server build](../.github/workflows/net8-server-build.yml).
 
-Do not start the new server until restore and build both succeed and the runtime configuration is confirmed to bind to loopback.
+The owner has now confirmed the local restore/build. Before first startup, initialize or review `peppersprayData\configuration.xml`, set the MariaDB process environment variables, and keep the run in Debug mode. `pepperspray.cs` forces the Chat, REST, Login and CORS addresses to `127.0.0.1` in Debug; the example config uses ports 8081, 8080 and 8082 respectively.
 ## 8. MariaDB environment for the .NET 8 branch
 
-The new MariaDB `Database` service reads its connection settings from the process environment; it does not put database credentials in `configuration.xml`. Set these variables in the same PowerShell session that will run the server or test harness:
+The .NET 8 `Database` service reads connection settings from the process environment; it does not put database credentials in `configuration.xml`. Set these in the same PowerShell session that will run the server:
 
 ```powershell
 $env:PEPPERSPRAY_DB_HOST = "127.0.0.1"
 $env:PEPPERSPRAY_DB_PORT = "3306"
 $env:PEPPERSPRAY_DB_NAME = "pepperspray_dev"
 $env:PEPPERSPRAY_DB_USER = "LifeGold"
-$env:PEPPERSPRAY_DB_PASSWORD = Read-Host "MariaDB password"
+$secure = Read-Host "MariaDB password" -AsSecureString
+$credential = New-Object System.Net.NetworkCredential("", $secure)
+$env:PEPPERSPRAY_DB_PASSWORD = $credential.Password
 ```
 
-For a persistent Windows host, use a protected secret store or service-level environment configuration rather than a plaintext script. Do not commit credentials. The current old-style main project still uses the SQLite `Database.cs`; MariaDB becomes the active runtime service only after the SDK-style .NET 8 project conversion excludes that legacy file and includes the MariaDB service/adapter. Do not launch the current main project expecting MariaDB until that conversion and build are complete.
+The password must never be committed or pasted into logs. The process environment variable is plaintext while the process runs; after stopping the server, clear it and dispose of the temporary credential objects:
+
+```powershell
+Remove-Item Env:PEPPERSPRAY_DB_PASSWORD -ErrorAction SilentlyContinue
+Remove-Variable credential -ErrorAction SilentlyContinue
+if ($secure) { $secure.Dispose() }
+Remove-Variable secure -ErrorAction SilentlyContinue
+```
+
+The side-by-side `pepperspray.net8.csproj` excludes the old SQLite `Database.cs` and compiles the MariaDB service. The original project file remains untouched as a fallback.
 
 ## 9. Launch the main server
 
-After a successful .NET 8 build and after initializing runtime data, run from the repository root:
+After the successful .NET 8 build, prepare runtime data (the initializer preserves an existing configuration):
+
+```powershell
+.\recovery\scripts\Initialize-PeppersprayData.ps1
+```
+
+Then, with the MariaDB environment variables set in the same PowerShell window, start from the repository root:
 
 ```powershell
 .\recovery\scripts\Start-Pepperspray.ps1 -Configuration Debug
 ```
+
+The launcher now runs `pepperspray\bin\Debug\net8.0-windows\pepperspray.dll` through `dotnet`, checks that the required MariaDB environment variables are present, and keeps the repository root as the process working directory. Debug startup forces the three listeners to loopback. Press Ctrl+C to stop the server. If startup fails, capture the first exception and the preceding log lines, but redact all credential material.
 
 The launcher keeps the repository root as the process working directory because the legacy code resolves its configuration and SQLite paths relative to that directory. It runs in the foreground; press Ctrl+C to stop it. A Windows Service / automatic-start deployment will be designed only after the console startup and shutdown behaviour have been verified.
 
@@ -181,15 +200,15 @@ Do not put proprietary client DLLs in this repository unless redistribution righ
 - Do not paste passwords, API keys, mail credentials, session tokens or full unredacted logs into issues or chat.
 - Stop the service if it logs credential material; redact logs before sharing.
 
-## 12. What to send back after the first build attempt
+## 12. What to send back after the first startup attempt
 
 Provide:
 1. Windows version (Settings → System → About).
 2. Visual Studio edition/version.
 3. Output of `dotnet --info`, `msbuild -version`, `node --version` and `npm --version`.
-4. The complete first build error output, with local usernames and sensitive paths redacted if desired.
-5. Whether NuGet restore completed.
-6. Output from `Invoke-Preflight.ps1`.
-7. Whether the runtime initializer completed and whether the config was created or preserved.
+4. Whether `Initialize-PeppersprayData.ps1` created or preserved the runtime config.
+5. The first server startup log lines and any first exception, with credentials, tokens and local usernames redacted.
+6. Whether the server reports successful binds on ports 8080, 8081 and 8082.
+7. Output from `Invoke-Preflight.ps1` if any dependency or runtime path is missing.
 
 Do not fix errors by swapping DLLs or changing protocol versions before we identify the cause.
