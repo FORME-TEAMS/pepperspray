@@ -14,7 +14,7 @@ namespace pepperspray.SharedServices
         {
         }
 
-        private string connectionString;
+        private string? connectionString;
 
         public Database()
         {
