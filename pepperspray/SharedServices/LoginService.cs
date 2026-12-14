@@ -64,7 +64,7 @@ namespace pepperspray.SharedServices
 
     internal User Login(string endpoint, string username, string passwordHash)
     {
-      Log.Information("Client {endpoint} logging in with {username}:{passwordHash}", endpoint, username, passwordHash);
+      Log.Information("Client {endpoint} attempting login for {username}", endpoint, username);
       this.checkEndpointIfBanned(endpoint);
 
       try
@@ -97,7 +97,7 @@ namespace pepperspray.SharedServices
 
     internal void ChangePassword(string endpoint, string token, string passwordHash, string newPasswordHash)
     {
-      Log.Information("Client {endpoint} changing password with {token}:{passwordHash} to {newPasswordHash}", endpoint, token, passwordHash, newPasswordHash);
+      Log.Information("Client {endpoint} requested a password change", endpoint);
 
       try
       {
@@ -164,11 +164,7 @@ namespace pepperspray.SharedServices
         CreatedAt = DateTime.Now,
       };
 
-      Log.Debug("Client {endpoint} signing up {name}/{password}",
-        endpoint,
-        username,
-        passwordHash
-      );
+      Log.Debug("Client {endpoint} signing up {username}", endpoint, username);
 
       this.checkEndpointIfBanned(endpoint);
 
@@ -178,7 +174,7 @@ namespace pepperspray.SharedServices
 
     internal void DeleteAccount(string endpoint, string token, string passwordHash)
     {
-      Log.Information("Client {endpoint} deleting account with {username}:{passwordHash}", endpoint, token, passwordHash);
+      Log.Information("Client {endpoint} requested account deletion", endpoint);
 
       try
       {
@@ -208,7 +204,7 @@ namespace pepperspray.SharedServices
 
     internal User AuthorizeUser(string token)
     {
-      Log.Verbose("Authorizing client by token {token}", token);
+      Log.Verbose("Authorizing client by session token");
 
       try
       {
@@ -222,7 +218,7 @@ namespace pepperspray.SharedServices
 
     internal Client AuthorizeClient(string token)
     {
-      Log.Verbose("Authorizing client on social by token {token}", token);
+      Log.Verbose("Authorizing social client by session token");
 
       try
       {
