@@ -276,3 +276,15 @@ Record every build, startup, protocol, database and feature test here. Do not ma
 - **Result:** PASS for the isolated adapter CRUD compatibility test.
 - **Limitations:** this does not prove that the main Pepperspray server project builds, that its DI/service layer uses the adapter, that a server process starts, or that a game client can authenticate/connect.
 - **Follow-up:** inspect the legacy Database service contract and DI construction path; convert the main server project to SDK-style `net8.0`, wire MariaDB behind the existing service boundary, then build and test server startup in loopback-only mode.
+
+
+### 2026-12-14 — MariaDB Database service wrapper added (verification pending)
+
+- Added `pepperspray/SharedServices/Database.MariaDb.Service.cs`.
+- Preserves the existing `Database.Read` / `Database.Write` callback pattern used by feature services, with the callback parameter inferred as `MariaDbDatabaseConnection`.
+- Opens one adapter connection per callback and disposes it at callback completion; MySqlConnector provider pooling is enabled.
+- Reads host, port, schema, user and password from `PEPPERSPRAY_DB_*` process environment variables. Schema, user and password are mandatory; no credential is stored in source.
+- Extended `tools/Pepperspray.DatabaseAdapterTest` to compile the wrapper and perform read-only `Gift` count probes through both `Read` and `Write`, before running the existing seven-table temporary-table CRUD suite.
+- The two wrapper probes and the updated harness have **not** yet been executed by the owner. No build or runtime success is claimed.
+- Integration constraint: the legacy old-style main csproj still compiles `SharedServices/Database.cs` (SQLite). The SDK-style .NET 8 conversion must exclude that file and include `Database.MariaDb.Service.cs` and `Database.MariaDb.cs`.
+- Next: owner runs the updated harness; then convert the main project and perform the first Windows restore/build.
