@@ -21,12 +21,9 @@ namespace pepperspray.RestAPIServer.Storage
     internal static int ThumbnailWidth = 200, ThumbnailHeight = 200;
 
     private Configuration config;
-    private Random random;
-
     public void Inject()
     {
       this.config = DI.Get<Configuration>();
-      this.random = new Random();
     }
 
     internal uint SizeLimit
@@ -78,7 +75,7 @@ namespace pepperspray.RestAPIServer.Storage
 
     private string randomHash()
     {
-      return Hashing.Md5(this.random.Next().ToString());
+      return Hashing.RandomToken();
     }
 
     private string filePath(string hash, bool isThumbnail = false)
