@@ -489,3 +489,12 @@ Record every build, startup, protocol, database and feature test here. Do not ma
 - The experiment is diagnostic only. Even a successful round-trip does not establish byte-for-byte compatibility with the official game client; that requires a known-good reference frame or an authorized client test.
 - GitHub Actions workflow `net8-server-build.yml` now includes the new test path and invokes the harness on the Windows runner.
 - **Status:** committed but NOT RUN yet. Do not treat the assembly mismatch as fixed and do not replace production binaries until the test output is reviewed.
+---
+
+### 2026-12-14 — First owner run of legacy assembly harness: harness-side overload ambiguity
+
+- **Command:** `dotnet run --project .\\tools\\Pepperspray.LegacyAssemblyTest\\Pepperspray.LegacyAssemblyTest.csproj` on owner Windows PowerShell.
+- **Actual result:** both legacy DLLs were copied to test output; UnityEngine identity reported 0.0.0.0; Networking AssemblyRef reported 1.0.0.0. The baseline probe then stopped with `InvalidOperationException: Sequence contains more than one matching element`.
+- **Interpretation:** this is an ambiguity in the diagnostic harness's reflection lookup for legacy serializer methods, not evidence that the assembly binding itself failed. The harness deliberately refused to patch metadata because the exception was not FileNotFoundException/FileLoadException. No production binary was modified.
+- **Correction committed:** reflection lookup now enumerates exact-signature candidates, reports available methods if none exist, and deterministically selects a non-generic candidate (then metadata-token order) if duplicate-looking overloads exist. Nullable warning in exception unwrapping also corrected.
+- **Result:** harness correction committed; owner rerun and Windows CI result pending. Assembly identity issue remains unresolved.
