@@ -26,6 +26,6 @@ All notable changes to the recovery documentation and Remastered work are record
 - All recovery work is on `recovery/phase-0-foundation`.
 - Draft review: [PR #1](https://github.com/FORME-TEAMS/pepperspray/pull/1).
 - Legacy `master` source has not been modified.
-- Windows recovery CI validations passed on `windows-latest` (PowerShell syntax, sample config generation/validation, Node syntax and targeted secret-log regression checks).
+- Windows recovery CI validations passed on `windows-latest` (PowerShell syntax, sample config generation/validation, Node syntax, targeted secret-log regression, initializer idempotence and runtime-data Git-ignore checks).
 - The main .NET Framework server build and full runtime/client validation have not yet been performed.
 - GitHub Issues are disabled; the status document is the current task tracker.
