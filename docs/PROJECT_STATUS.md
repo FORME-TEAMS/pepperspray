@@ -35,24 +35,24 @@
 | Windows environment | Needs confirmation | Latest `dotnet --info` reports OS version 10.0.19045 (Windows 10 22H2); an earlier preflight note says Windows 11. Confirm whether this is the same machine/session and record edition/build |
 | Visual Studio 2022 Build Tools | Owner-reported available | Earlier output reported VS Build Tools; current `dotnet --info` does not prove MSBuild components for legacy project needs |
 | Git / Python / C++ v143 / Windows SDK / CMake | Owner-reported available | Exact versions not yet recorded |
-| XAMPP database service (Control Panel label: MySQL) | Owner-reported running | Apache Friends documents that XAMPP ships MariaDB instead of MySQL; exact server version, port, service state and connection test still need to be captured with SQL `VERSION()` / `@@version_comment` |
+| XAMPP database service (Control Panel label: MySQL) | Verified by owner SQL query | MariaDB Server `10.11.16`, TCP port `3306`; `VERSION()`, `@@version_comment` and `@@port` returned expected values. Query succeeded. Server-side Pepperspray connection not yet tested |
 | Node/npm | Not verified in latest output | Record `node --version` and `npm --version` |
 | NuGet restore for legacy solution | Owner-reported partial success | Prior console summary reported 38 packages restored; legacy full-solution restore/build was not yet clean |
 | Legacy main server project | Not yet converted | Old-style csproj, .NET Framework 4.6.1, Debug x86, explicit Compile/Reference entries, packages.config |
 | Legacy plugin | Isolated / not converted | .NET Framework 4.0; machine-specific game DLL paths |
 | Socket.IO proxy | Keep unchanged initially | Separate Node.js project with Express/Socket.IO/Winston and lockfile |
 | Main server storage | SQLite currently | Custom in-repository SQLite implementation and Database wrapper |
-| MariaDB adapter/schema | Not started | Must be based on actual model classes and all existing database operations |
+| MariaDB adapter/schema | Not started; model inventory begun | Seven persisted entity classes and SQLite CRUD methods inspected; date values in SQLite are stored as .NET ticks. Need complete schema/constraint/query mapping before migrations |
 | Missing external assembly audit | Open blocker | Main csproj includes machine-specific paths for Spike.Runtime, ThreeDXChat.Networking and UnityEngine; Spike.Runtime is not in tracked tree |
 | .NET 8 SDK-style project conversion | Not started | Next implementation task |
 | Main server build on .NET 8 | Not run | No build claim |
-| MariaDB connection from server | Not run | No integration claim |
+| MariaDB connection from server | Not run | XAMPP MariaDB 10.11.16 is verified, but no .NET connection test has been run |
 | Server startup / client compatibility | Not run | No runtime claim |
 | Security review | In progress | Targeted log redactions exist; weak legacy password/token design and protocol risks remain |
 
 ## Verified local toolchain report
 
-Source: owner-provided `dotnet --info`, `dotnet --list-sdks` and `dotnet --list-runtimes` output, plus owner clarification that the SQL server runs through XAMPP, 2026-12-14.
+Source: owner-provided `dotnet --info`, `dotnet --list-sdks` and `dotnet --list-runtimes` output, plus owner-provided successful XAMPP MariaDB version query, 2026-12-14.
 
 - OS reported by .NET host: Windows, version `10.0.19045`, RID `win-x64`.
 - Active SDK selected before adding the repository SDK pin: `10.0.301`.
@@ -62,6 +62,7 @@ Source: owner-provided `dotnet --info`, `dotnet --list-sdks` and `dotnet --list-
 - .NET 8 SDK and runtime are therefore present; this is not yet evidence that the project restores or builds.
 - MAUI/iOS/Android/Mac Catalyst workloads are listed, but they are not required for this Windows server project. Do not run `dotnet workload restore` for the server migration.
 - The initial `dotnet --info` reported no `global.json`; this branch now adds one to select SDK `8.0.428` consistently.
+- XAMPP SQL query returned `10.11.16-MariaDB`, `MariaDB Server`, port `3306`; this confirms the local database engine/version and successful CLI query, not yet a connection from the Pepperspray process.
 
 ## Verified repository facts
 
@@ -92,7 +93,7 @@ Source: owner-provided `dotnet --info`, `dotnet --list-sdks` and `dotnet --list-
 - [x] Created modernization branch `recovery/direct-net8-mariadb` from the recovery foundation.
 - [x] Captured installed .NET SDK/runtime versions from the owner.
 - [x] Added root `global.json` pinning .NET SDK `8.0.428`.
-- [x] Owner confirmed the database is run through XAMPP (Control Panel module is labelled MySQL); exact engine/version remains to be verified.
+- [x] Owner confirmed XAMPP database engine is MariaDB Server 10.11.16 on port 3306 using a successful SQL query.
 
 ## Current blockers / risks
 
@@ -115,7 +116,7 @@ Source: owner-provided `dotnet --info`, `dotnet --list-sdks` and `dotnet --list-
 Next tasks:
 1. Confirm the checkout is on `recovery/direct-net8-mariadb` and that the working tree is clean.
 2. Confirm SDK selection using `dotnet --version` from the repository root; it should report `8.0.428`.
-3. Record Windows edition/build, XAMPP database engine/version/port and Node/npm versions.
+3. Record Windows edition/build and Node/npm versions; XAMPP database engine/version/port are verified.
 4. Audit all source usage of the unresolved/game-specific DLL references.
 5. Inventory package dependencies and .NET Framework-only APIs.
 6. Convert the existing main `pepperspray.csproj` to SDK-style `net8.0` and migrate package declarations.
