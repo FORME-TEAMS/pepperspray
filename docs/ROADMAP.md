@@ -116,8 +116,8 @@ The .NET 8 server project and MariaDB adapter now build on Windows CI. The lates
 3. [ ] Run `recovery/scripts/Invoke-Preflight.ps1`; record Windows edition/build, MSBuild, NuGet, Node/npm versions and classify missing references. Do not fetch arbitrary DLLs.
 4. [ ] Review/initialize `peppersprayData/configuration.xml`; keep Chat/REST/Login bound to `127.0.0.1`.
 5. [ ] Set MariaDB connection values only in the launching PowerShell process. Enter the password without echoing it; never commit or paste it.
-6. [ ] Run `recovery/scripts/Start-Pepperspray.ps1 -Configuration Debug`; record startup/shutdown, listener binds and the first exception (with secrets redacted).
-7. [ ] In a second PowerShell window, run `recovery/scripts/Test-PeppersprayLocal.ps1`; record Chat/Login TCP and REST `/health` results.
+6. [x] Run `recovery/scripts/Start-Pepperspray.ps1 -Configuration Debug`; owner output confirms Chat, REST and Login bound to loopback. Clean shutdown remains pending.
+7. [x] In a second PowerShell window, run `recovery/scripts/Test-PeppersprayLocal.ps1`; owner output confirms Chat/Login TCP and REST `/health` HTTP 200/body `ok`.
 8. [ ] Verify the running server's MariaDB CRUD/read/write and restart persistence using disposable test data. The isolated adapter harness and prior CLI smoke test are not substitutes for this.
 9. [ ] Add real protocol tests for two clients: login, reconnect, room join/leave, group membership and chat/event delivery. Capture exact legacy request/response payloads and compare without changing message names or serialization.
 10. [ ] Only after listener and DB startup pass, start the unchanged Socket.IO proxy loopback-only and verify its upstream connection.
