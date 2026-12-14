@@ -5,7 +5,7 @@
 **Server OS:** Windows only  
 **Target framework:** `net8.0`  
 **Database:** MariaDB  
-**Status:** Planning and source assessment; no conversion or database integration has passed yet
+**Status:** Planning and source assessment; .NET 8 SDK/runtime presence verified on owner's Windows machine; no conversion or database integration has passed yet
 
 ## 1. Goal
 
@@ -41,6 +41,10 @@ The current database code is in `pepperspray/SharedServices/Database.cs` and `pe
 The game plugin remains a separate .NET Framework 4.0 project. The Socket.IO proxy remains a separate Node.js project.
 
 ## 3. Workstream A — direct project conversion
+
+### Local SDK selection
+
+The owner has .NET SDKs 8.0.428, 9.0.315 and 10.0.301 installed, plus .NET 8 runtime 8.0.34. The shell initially selected SDK 10.0.301 because no repository `global.json` was present. A root `global.json` now pins SDK 8.0.428 with `rollForward: latestPatch` so this repository consistently uses the selected .NET 8 SDK. From the repository root, verify with `dotnet --version`. This confirms tool availability only, not project restore/build.
 
 ### A1. Dependency and source-usage audit
 
