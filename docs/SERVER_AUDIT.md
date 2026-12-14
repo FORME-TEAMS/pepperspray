@@ -30,8 +30,9 @@ This inventory describes source files and declared components, not proven workin
 
 - Target framework: .NET Framework 4.6.1.
 - Uses a legacy `packages.config` dependency set, including Newtonsoft.Json, Google.Protobuf, Serilog, SQLitePCLRaw, Watson and other packages.
-- The project file contains a reference to `Spike.Runtime.dll` through a machine-specific path ending in `usr\local\Spike.Runtime.dll`.
-- The project file contains Unity/3DXChat networking references. Some references point to `pepperspray/dlls`; other references point to a machine-specific path.
+- The project file contains a reference to `Spike.Runtime.dll` through a machine-specific path ending in `usr\local\Spike.Runtime.dll`. This DLL is not present in the tracked baseline tree.
+- The project has references to `ThreeDXChat.Networking.dll` and `UnityEngine.dll`; copies are present under `pepperspray/dlls`, but their provenance/licence and suitability for the intended use must be established.
+- The project file also contains machine-specific references to Unity/3DXChat assemblies, in addition to the local `dlls` references.
 - Package restore and compilation have not yet been tested on Windows.
 
 ### Client plugin
@@ -45,9 +46,30 @@ This inventory describes source files and declared components, not proven workin
 ### Socket.IO proxy
 
 - The manifest declares Express `^4.17.1`, Socket.IO `^2.2.0` and Winston `^3.2.1`.
+- A `package-lock.json` is tracked; it uses lockfile version 1. Preserve it for the first dependency restoration attempt.
 - No Node.js engine constraint is declared in the inspected manifest.
-- Runtime version and dependency resolution must be pinned after a controlled installation/test.
+- Runtime version and dependency compatibility must be established on Windows before changing the lockfile.
 - The project uses a Visual Studio Node.js project file; the old Visual Studio Node.js tooling may be needed for solution-level IDE integration. The proxy can also be evaluated independently with Node/npm.
+
+## Startup topology and runtime inputs
+
+The main entry point `pepperspray/pepperspray.cs`:
+- loads `peppersprayData/configuration.xml` relative to the process working directory;
+- initializes the Chat Server, REST API and Login Server listeners;
+- in Debug builds, overrides the configured listener addresses to `127.0.0.1`.
+
+The database layer opens:
+- `peppersprayData/database/database.sqlite`
+
+It creates tables for characters, users, photo slots, friend relationships, gifts, offline messages and blacklist records. The tracked baseline tree does not contain `peppersprayData/configuration.xml` or the database directory/file. The first-run procedure must therefore provide the configuration and ensure the database parent directory exists before startup.
+
+The Socket.IO proxy source currently:
+- connects to `localhost:8081`;
+- listens for Socket.IO clients on port `3002`.
+
+These are source defaults, not confirmed production ports. The final port map must be verified against the complete configuration and network flow.
+
+The repository's `pepperspray/App.config` is an application runtime configuration file with assembly binding redirects; it is not the main `peppersprayData/configuration.xml` required by the entry point.
 
 ## Compatibility findings requiring verification
 
@@ -77,17 +99,6 @@ These are confirmed source-level concerns, not a penetration-test report:
 - For compatibility testing, use disposable test accounts and synthetic data. Never use real credentials.
 - Do not expose the legacy server to the public Internet.
 
-## Configuration and runtime data
-
-The configuration loader expects an XML configuration tree with login server, chat server, REST API, token salt, and other settings. A complete sample configuration and data-directory inventory has not yet been established.
-
-Next audit actions:
-1. Trace the exact configuration filename and working-directory resolution in the entry point.
-2. Find every file/directory read or written at runtime.
-3. Document database schema creation and migration behaviour.
-4. Identify required preset/world/photo resources and whether they are included.
-5. Build a sanitized sample configuration with placeholder secrets only after the schema is fully traced.
-
 ## Audit status
 
 | Area | Status |
@@ -95,11 +106,20 @@ Next audit actions:
 | Project/solution inventory | Initial pass complete |
 | C# dependencies | Partial |
 | External DLL provenance | Open |
-| Node/npm dependency audit | Partial |
+| Node/npm dependency audit | Partial; lockfile present |
 | Configuration schema | Partial |
-| Runtime file inventory | Open |
-| Database schema | Open |
+| Runtime file inventory | Partial |
+| Database schema | Initial table inventory complete |
 | Wire protocol | Partial |
 | Client compatibility | Not tested |
 | Security review | Initial source findings |
 | Windows build | Not tested |
+
+## Next audit actions
+
+1. Confirm the full runtime file tree and all paths read/written by code.
+2. Establish the provenance and exact versions of the external DLL references.
+3. Build a sanitized sample XML configuration from the parser's required nodes, with placeholders for secrets.
+4. Verify first-run database directory creation/initialization.
+5. Restore npm dependencies from the existing lockfile on Windows and record the Node/npm versions.
+6. Build the main C# project and capture all compiler/reference errors.
