@@ -316,3 +316,22 @@ Record every build, startup, protocol, database and feature test here. Do not ma
 - **Warnings:** remaining warnings are legacy source quality/analyzer items (notably `CA2200` rethrow patterns, duplicate using directives, unused/unreachable code, and SQLite package RID metadata). The earlier NU1904 IpMatcher and NU1903 Newtonsoft.Json audit warnings disappeared after upgrading those package references.
 - **Result:** PASS for Windows CI restore/build. This is not a local build on the owner's machine and does not prove server startup or client compatibility.
 - **Follow-up:** owner pulls latest branch, runs local restore/build, then executes the updated MariaDB adapter harness. A new concurrency assertion has been added after the previously owner-verified 46-check run; the updated total is 47 and needs a fresh owner-run result.
+### 2026-12-14 — Owner-local .NET 8 build and MariaDB adapter suite PASS (47 assertions)
+
+- **Branch:** `recovery/direct-net8-mariadb`
+- **Machine:** Owner Windows PowerShell, local `C:\3DX` checkout
+- **Toolchain:** .NET SDK 8.0.428; target output `net8.0-windows`
+- **Restore command:** `dotnet restore .\pepperspray\pepperspray.net8.csproj`
+- **Restore result:** succeeded.
+- **Server build command:** `dotnet build .\pepperspray\pepperspray.net8.csproj --no-restore --configuration Debug`
+- **Server build result:** `pepperspray.dll` emitted to `pepperspray\bin\Debug\net8.0-windows`; build succeeded with 42 warnings and 0 errors.
+- **Warnings observed:** duplicate using directives (CS0105), lowercase type name (CS8981), unused variable/field (CS0168/CS0169), unreachable code (CS0162), uninitialized field (CS0649), stack-trace-losing rethrows (CA2200), and SQLite native runtime identifier warning (NETSDK1206). These are warnings, not build failures; several should be triaged before release.
+- **MariaDB test command:** `dotnet run --project .\tools\Pepperspray.DatabaseAdapterTest\Pepperspray.DatabaseAdapterTest.csproj`
+- **Actual result:** 47 PASS lines and final `RESULT: PASS`.
+- **Service checks (4):** pooled `Database.Read` lifecycle; materialized `IEnumerable` lifetime; `Database.Write` callback lifecycle; concurrent mutating `Database.Write` callbacks serialized to preserve legacy `ReaderWriterLockSlim` semantics.
+- **Legacy CRUD checks (43):** User, Character, PhotoSlot, Liaison, Gift, OfflineMessage and Blacklist operations, including BIGINT DateTime ticks and DateTime Kind compatibility.
+- **Data safety:** CRUD checks use seven MariaDB connection-local TEMPORARY TABLEs; permanent application tables were not changed.
+- **Credential handling:** password entry was hidden in the PowerShell/console prompts; no password appears in the supplied log.
+- **Result:** PASS for owner-local restore/build and the 47-assertion MariaDB adapter/service suite.
+- **Limitations:** the main server executable has not yet been started. This does not yet verify DI initialization, REST/Chat listeners, login, room/chat protocol, or game-client connectivity.
+- **Next:** review server startup configuration and binding addresses; launch only in loopback-only mode after verifying no public listener is enabled.
