@@ -380,3 +380,19 @@ Record every build, startup, protocol, database and feature test here. Do not ma
 - **Full workflow:** PowerShell syntax, static authentication/chat log checks, .NET 8 server restore/build, MariaDB adapter harness build and protocol redaction test execution all **PASS**.
 - **Limitations:** the protocol harness tests debug-description redaction only. It does not open sockets, connect to MariaDB, authenticate a game client or validate live room/chat behaviour.
 - **Result:** **PASS for the Windows CI build and 7 protocol logging regression assertions.**
+
+
+---
+
+### 2026-12-14 — Windows CI on current PR HEAD (run #76)
+
+- **Branch/commit:** `feature/chat-runtime-reliability` / `b1543c6b392552f30f74019674797680e8ebaf65`
+- **Machine:** GitHub-hosted Windows runner
+- **Component:** .NET 8 server project, MariaDB adapter test harness, PowerShell launch/test scripts, targeted authentication/chat log guards, protocol redaction harness
+- **Test type:** Windows CI / restore / build / static security regression / protocol logging regression
+- **Expected result:** PowerShell scripts parse; targeted log guards pass; .NET 8 server and adapter harness restore/build; seven redaction assertions pass.
+- **Actual result:** workflow run `49367638647` (#76) completed with conclusion **success**. The single `build-server` job and all listed steps passed: SDK setup, PowerShell syntax, auth/chat log leak checks, .NET 8 restore/build, MariaDB adapter harness build and protocol redaction tests.
+- **Result:** **PASS for CI build and targeted static/protocol-redaction checks only.**
+- **Logs/artifacts:** [GitHub Actions run #76](https://github.com/FORME-TEAMS/pepperspray/actions/runs/49367638647)
+- **Limitations:** this run does not launch the server, connect the server process to MariaDB, validate live CRUD/restart persistence, authenticate a user, open two client sessions, or test room/group/chat events. It therefore does not establish runtime or game-client compatibility.
+- **Follow-up:** Sprint 3 is the first private Windows runtime gate: server start, MariaDB process connection, loopback listener/health checks, then two-client legacy protocol tests.
