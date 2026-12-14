@@ -10,6 +10,7 @@
     <PackageReference Include="Mono.Cecil" Version="0.11.6" />
   </ItemGroup>
   <ItemGroup>
+    <Compile Include="..\..\pepperspray\SharedServices\LegacyAssemblyResolver.cs" Link="LegacyServerProtocol\LegacyAssemblyResolver.cs" />
     <Compile Include="..\..\pepperspray\ChatServer\Protocol\Message.cs" Link="LegacyServerProtocol\Message.cs" />
     <Compile Include="..\..\pepperspray\ChatServer\Protocol\Parser.cs" Link="LegacyServerProtocol\Parser.cs" />
   </ItemGroup>
