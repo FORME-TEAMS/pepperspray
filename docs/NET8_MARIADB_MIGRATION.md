@@ -5,7 +5,7 @@
 **Server OS:** Windows only  
 **Target framework:** `net8.0`  
 **Database:** MariaDB  
-**Status:** Planning and source assessment; .NET 8 SDK/runtime presence verified on owner's Windows machine; no conversion or database integration has passed yet
+**Status:** Planning and source assessment; .NET 8 SDK/runtime and XAMPP MariaDB 10.11.16 on port 3306 verified by owner; no project conversion or application-level database integration has passed yet
 
 ## 1. Goal
 
@@ -82,7 +82,9 @@ The owner has .NET SDKs 8.0.428, 9.0.315 and 10.0.301 installed, plus .NET 8 run
 
 ### Local XAMPP database
 
-The owner reports that the XAMPP database service is working; the XAMPP Control Panel labels the module `MySQL`. Apache Friends states that XAMPP has shipped MariaDB instead of Oracle MySQL since XAMPP 5.5.30 / 5.6.14, while keeping the MySQL naming in its tools. Therefore, treat this as a likely MariaDB-compatible local development database, but do not assume the exact engine/version until queried. In phpMyAdmin, execute:
+The owner reports that the XAMPP database service is working; the XAMPP Control Panel labels the module `MySQL`. The owner successfully ran the MariaDB CLI query and returned `10.11.16-MariaDB`, `MariaDB Server`, port `3306`. This verifies the local server engine/version and CLI query. It does not yet prove that the Pepperspray .NET process can connect. XAMPP is suitable for local development/testing; it should not automatically be treated as the hardened permanent production hosting setup.
+
+For reference, the query used was:
 
 ```sql
 SELECT VERSION() AS server_version,
@@ -90,7 +92,7 @@ SELECT VERSION() AS server_version,
        @@port AS server_port;
 ```
 
-Record the result without sharing credentials. Keep the initial database bound to localhost. XAMPP is suitable for local development/testing; it should not automatically be treated as the hardened permanent production hosting setup.
+Record the result without sharing credentials. Keep the initial database bound to localhost.
 
 Official reference: https://www.apachefriends.org/faq_windows
 
@@ -149,7 +151,7 @@ Inspect every method on `DatabaseConnection`; do not infer schema only from tabl
 
 ## 7. First sprint tasks
 
-1. Capture exact Windows toolchain versions: `dotnet --info`, `dotnet --list-sdks`, MSBuild, NuGet, Node/npm and MariaDB.
+1. Capture remaining Windows toolchain versions: Windows edition/build, MSBuild, NuGet and Node/npm. .NET 8 SDK/runtime and MariaDB 10.11.16 / port 3306 have been verified.
 2. Produce the dependency/source-usage matrix for all main-project references.
 3. Identify whether `Spike.Runtime.dll` is actually used and determine its legitimate origin if required.
 4. Convert the existing main `pepperspray.csproj` to SDK-style `net8.0`.
