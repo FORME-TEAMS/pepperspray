@@ -80,6 +80,21 @@ The owner has .NET SDKs 8.0.428, 9.0.315 and 10.0.301 installed, plus .NET 8 run
 
 ## 4. Workstream B — MariaDB persistence
 
+### Local XAMPP database
+
+The owner reports that the XAMPP database service is working; the XAMPP Control Panel labels the module `MySQL`. Apache Friends states that XAMPP has shipped MariaDB instead of Oracle MySQL since XAMPP 5.5.30 / 5.6.14, while keeping the MySQL naming in its tools. Therefore, treat this as a likely MariaDB-compatible local development database, but do not assume the exact engine/version until queried. In phpMyAdmin, execute:
+
+```sql
+SELECT VERSION() AS server_version,
+       @@version_comment AS server_flavor,
+       @@port AS server_port;
+```
+
+Record the result without sharing credentials. Keep the initial database bound to localhost. XAMPP is suitable for local development/testing; it should not automatically be treated as the hardened permanent production hosting setup.
+
+Official reference: https://www.apachefriends.org/faq_windows
+
+
 ### B1. Model and schema inventory
 
 For each SQLite model, document:
