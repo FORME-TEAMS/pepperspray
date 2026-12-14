@@ -8,12 +8,14 @@ on:
     paths:
       - "pepperspray/**"
       - "tools/Pepperspray.DatabaseAdapterTest/**"
+      - "tools/Pepperspray.ProtocolTest/**"
       - "recovery/scripts/**"
       - "global.json"
       - ".github/workflows/net8-server-build.yml"
   pull_request:
     paths:
       - "pepperspray/**"
+      - "tools/Pepperspray.ProtocolTest/**"
       - "recovery/scripts/**"
       - "global.json"
       - ".github/workflows/net8-server-build.yml"
@@ -94,3 +96,7 @@ jobs:
       - name: Build MariaDB adapter integration harness
         shell: pwsh
         run: dotnet build .\tools\Pepperspray.DatabaseAdapterTest\Pepperspray.DatabaseAdapterTest.csproj --configuration Debug
+
+      - name: Run protocol payload redaction tests
+        shell: pwsh
+        run: dotnet run --project .\tools\Pepperspray.ProtocolTest\Pepperspray.ProtocolTest.csproj --configuration Debug
