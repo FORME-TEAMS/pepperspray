@@ -428,3 +428,17 @@ Record every build, startup, protocol, database and feature test here. Do not ma
 - **Not yet verified:** REST health response, independent TCP reachability from a second shell, server-process MariaDB connection/CRUD, login, room/group/chat protocol, Socket.IO proxy or game-client compatibility.
 - **Evidence limitation:** local Git branch and exact source commit SHA were not included in the submitted console output. Do not associate this runtime result with a particular repository commit until verified locally.
 - **Next gate:** keep the server process running and execute `.\recovery\scripts\Test-PeppersprayLocal.ps1` from a second PowerShell window. Then verify MariaDB access from the running server process before attempting client authentication.
+
+
+---
+
+### 2026-12-14 — Owner Windows loopback smoke test
+
+- **Machine/working directory:** owner Windows machine, `C:\\3DX`; server remained running in the first PowerShell window.
+- **Test command:** `.\recovery\scripts\Test-PeppersprayLocal.ps1` from a second PowerShell window after a process-scoped ExecutionPolicy bypass.
+- **Local script repair:** the local script tail had encoding damage that caused a PowerShell parser error. The owner repaired the final output lines using UTF-8 with BOM; the parser then reported zero syntax errors. The test ran successfully.
+- **Actual result:** Chat TCP `127.0.0.1:8081` PASS; Login TCP `127.0.0.1:8082` PASS; REST `http://127.0.0.1:8080/health` PASS (HTTP 200 and body `ok`). Final message: all three loopback listeners reachable.
+- **Result:** **PASS — 3/3 loopback listener/health checks.**
+- **Limitations:** TCP reachability and REST health do not test authentication or the game protocol. They do not prove the main server process has opened a MariaDB connection: database service injection builds a connection string, while a connection is opened when an application DB operation runs. The separate adapter harness result remains distinct.
+- **Not tested:** permanent application schema/tables, server-process DB CRUD, restart persistence, login, room/group/chat events, Socket.IO proxy and game-client compatibility.
+- **Next gate:** verify the actual application schema and perform a safe server-process database read using a controlled login/test account. Do not enable public binding or alter legacy wire message names/payloads.
