@@ -29,16 +29,16 @@ namespace pepperspray.SharedServices
   internal void AcceptFriendRequest(string token, uint id, uint friendId)
     {
       Log.Debug("Client {token} of {id} accepting friend request of {friendId}", token, id, friendId);
+
+      if (id == friendId)
+      {
+        throw new InvalidOperationException("A character cannot add itself as a friend.");
+      }
+
       try
       {
         Character friendCharacter = this.characterService.Find(friendId);
         Character character = this.characterService.FindAndAuthorize(token, id);
-
-        if (this.db.Read((c) => c.LiaisonFindByParticipants(character, friendCharacter)).Count() != 0)
-        {
-          Log.Warning("Client {token} can't accept friend request of {id} - already have liaison with {friendId}", token, id, friendId);
-          throw new InvalidOperationException();
-        }
 
         var liaison = new FriendLiaison
         {
@@ -46,19 +46,38 @@ namespace pepperspray.SharedServices
           ReceiverId = friendCharacter.Id
         };
 
-        friendCharacter.AppendLiaison(liaison);
-        character.AppendLiaison(liaison);
-        this.db.Write((c) => c.LiaisonInsert(liaison));
-
-        this.loginServer.Emit(friendId, "friend", new Dictionary<string, string>
+        // Check and insert under the same database write transaction. This
+        // prevents simultaneous accept requests from creating duplicate links.
+        this.db.Write((c) =>
         {
-          { "for", friendCharacter.Id.ToString() },
-          { "id", character.Id.ToString() },
-          { "name", character.Name },
-          { "sex", character.Sex },
+          if (c.LiaisonFindByParticipants(character, friendCharacter).Any())
+          {
+            throw new InvalidOperationException("These characters are already friends.");
+          }
+
+          c.LiaisonInsert(liaison);
         });
+
+        character.AppendLiaison(liaison);
+        friendCharacter.AppendLiaison(liaison);
+
+        try
+        {
+          this.loginServer.Emit(friendId, "friend", new Dictionary<string, string>
+          {
+            { "for", friendCharacter.Id.ToString() },
+            { "id", character.Id.ToString() },
+            { "name", character.Name },
+            { "sex", character.Sex },
+          });
+        }
+        catch (LoginServerListener.NotFoundException)
+        {
+          // The database relationship is valid even when the recipient is
+          // offline; they will see it on their next friends-list refresh.
+        }
       }
-      catch (LoginService.NotFoundException)
+      catch (CharacterService.NotFoundException)
       {
         throw new NotFoundException();
       }
