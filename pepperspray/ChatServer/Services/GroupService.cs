@@ -82,10 +82,15 @@ namespace pepperspray.ChatServer.Services
 
     internal void ResetGroup(PlayerHandle sender)
     {
-      var group = new Group(this.NextGroupIdentifier());
-      group.AddPlayer(sender);
+      // Keep identifier allocation and publication of the new group atomic.
+      // Otherwise two simultaneous logins can both observe an unused ID.
+      lock (this.server)
+      {
+        var group = new Group(this.NextGroupIdentifier());
+        group.AddPlayer(sender);
 
-      sender.CurrentGroup = group;
+        sender.CurrentGroup = group;
+      }
     }
 
     internal int NextGroupIdentifier()
