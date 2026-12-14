@@ -351,3 +351,20 @@ Record every build, startup, protocol, database and feature test here. Do not ma
 - **Changes covered by this build:** MariaDB write transactions; room ownership/duplicate/stale-close protections; atomic slowmode; expulsion-record locking; unique/idempotent group membership; synchronized world player removal; login session cleanup and awaited broadcasts; loopback runtime smoke-test script.
 - **Runtime status:** the new `Test-PeppersprayLocal.ps1` was syntax-checked, not executed against a running server. No MariaDB runtime test or game-client login/room/chat compatibility test was performed by this CI run.
 - **Result:** **PASS for Windows CI build and PowerShell syntax.** Server startup and end-to-end multiplayer compatibility remain unverified.
+
+### 2026-12-14 — Login/chat payload redaction and latest Windows CI PASS
+
+- **Branch:** `feature/chat-runtime-reliability` (draft PR #3)
+- **Commit tested:** `e8a9b72fdda43024d2a06c4d55469e5c76aaf6ba`
+- **Runner:** GitHub-hosted Windows runner
+- **Workflow:** [Pepperspray .NET 8 server build — run 49365818266](https://github.com/FORME-TEAMS/pepperspray/actions/runs/49365818266)
+- **Security changes:** login request logs now record command name and argument count rather than raw request JSON; session tokens are omitted from disconnect logs; outbound login response logs record byte count rather than JSON; chat protocol debug descriptions report payload type/count rather than message contents.
+- **Session lifecycle changes:** initial login and reconnect associate the session token with the client object; disconnected clients are removed only if they are still the active connection for that token; login broadcasts collect and await each send promise.
+- **CI checks and actual results:**
+  - PowerShell script syntax validation: **PASS**.
+  - Static checks against raw login request, session token, password-hash and chat payload logs: **PASS**.
+  - .NET 8 server restore/build: **PASS**.
+  - MariaDB adapter harness build: **PASS**.
+- **Intermediate build correction:** an earlier CI attempt caught CS0841 because the redacted client log referenced the outbound byte buffer before its declaration. The final implementation uses `Encoding.UTF8.GetByteCount(str)`; the final run above passed.
+- **Runtime status:** CI did not start the server, connect to MariaDB, or authenticate a game client. The loopback smoke-test script was syntax-checked only.
+- **Result:** **PASS for Windows CI build and static secret-log checks.** End-to-end login, room, chat and client compatibility remain unverified.
