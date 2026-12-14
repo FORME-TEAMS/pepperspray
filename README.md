@@ -4,7 +4,7 @@ This repository contains the historical Pepperspray server codebase and the reco
 
 **Windows is the only supported platform for building, running, testing and hosting the Pepperspray server. macOS and Linux are not supported server platforms.**
 
-**The legacy server has not yet been successfully built or run in the current recovery effort.** Do not treat this repository as a ready-to-deploy server.
+**The original .NET Framework project remains unverified.** A side-by-side .NET 8 server project now builds on Windows CI, but live startup, MariaDB process integration and client compatibility are not yet verified. Do not treat this repository as a ready-to-deploy server.
 
 ## Recovery documentation
 
@@ -17,11 +17,11 @@ This repository contains the historical Pepperspray server codebase and the reco
 - [Changelog](docs/CHANGELOG.md)
 - [Windows recovery CI workflow](.github/workflows/windows-recovery-checks.yml)
 
-## Current recovery branch
+## Current modernization work
 
-`recovery/phase-0-foundation`
+`feature/chat-runtime-reliability` (draft [Pull Request #3](https://github.com/FORME-TEAMS/pepperspray/pull/3)), based on `recovery/direct-net8-mariadb`.
 
-The branch adds recovery documentation, Windows PowerShell setup/launch scripts, a loopback-only sample configuration and targeted logging protections. The historical `master` branch remains unchanged.
+The historical `master` branch remains unchanged. The side-by-side .NET 8 x64 server project and MariaDB adapter build on Windows CI; live server startup and authorized client/protocol compatibility remain open validation gates.
 
 ## First setup on Windows
 
@@ -29,12 +29,12 @@ Run PowerShell from the repository root:
 
 ```powershell
 git fetch origin
-git checkout recovery/phase-0-foundation
+git checkout feature/chat-runtime-reliability
 .\recovery\scripts\Invoke-Preflight.ps1
 .\recovery\scripts\Initialize-PeppersprayData.ps1
 ```
 
-After the main server project has been built successfully, start the main server in one PowerShell window:
+Build the side-by-side .NET 8 server project, then start it in one PowerShell window:
 
 ```powershell
 .\recovery\scripts\Start-Pepperspray.ps1 -Configuration Debug
