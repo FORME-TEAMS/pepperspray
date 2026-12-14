@@ -69,6 +69,7 @@ The recovery branch adds:
 - `recovery/configuration.example.xml`: a sanitized local-test config with loopback listeners and disabled sign-up;
 - `Initialize-PeppersprayData.ps1`: creates the database directory and, only if missing, a configuration with a newly generated random token salt;
 - `Start-Pepperspray.ps1`: launches the built executable with the repository root as working directory so legacy relative paths resolve;
+- `Start-PeppersprayProxy.ps1`: checks Node.js dependencies and starts the Socket.IO proxy on Windows, defaulting to loopback;
 - Git ignore rules for generated runtime data and proxy logs.
 
 These scripts have not yet been executed on Windows. The SQLite database file itself is expected to be created by the legacy SQLite connection when the server first starts; this must be verified.
