@@ -54,7 +54,8 @@ $requiredPaths = @(
     @{ Name = "NuGet package manifest"; Path = "pepperspray\packages.config" },
     @{ Name = "Windows sample configuration"; Path = "recovery\configuration.example.xml" },
     @{ Name = "Runtime data initializer"; Path = "recovery\scripts\Initialize-PeppersprayData.ps1" },
-    @{ Name = "Windows server launcher"; Path = "recovery\scripts\Start-Pepperspray.ps1" }
+    @{ Name = "Windows server launcher"; Path = "recovery\scripts\Start-Pepperspray.ps1" },
+    @{ Name = "Windows proxy launcher"; Path = "recovery\scripts\Start-PeppersprayProxy.ps1" }
 )
 
 foreach ($item in $requiredPaths) {
