@@ -80,6 +80,12 @@ The owner has .NET SDKs 8.0.428, 9.0.315 and 10.0.301 installed, plus .NET 8 run
 
 ## 4. Workstream B — MariaDB persistence
 
+### Schema baseline prepared
+
+The owner created `pepperspray_dev` as `LifeGold` and successfully created/dropped a temporary table in it. Source inspection covered the seven original models and their declared indexes. Added `database/migrations/001_initial_schema.sql` and `docs/MARIADB_SCHEMA.md`. The DDL preserves original names and indexes, does not invent foreign keys/unique constraints, uses `utf8mb4_bin` to avoid changing legacy string equality semantics, and stores the original SQLite DateTime tick representation in BIGINT columns. The schema is not yet applied to the user's database; application-level integration is not yet tested.
+
+
+
 ### Local XAMPP database
 
 The owner reports that the XAMPP database service is working; the XAMPP Control Panel labels the module `MySQL`. The owner successfully ran the MariaDB CLI query and returned `10.11.16-MariaDB`, `MariaDB Server`, port `3306`. This verifies the local server engine/version and CLI query. It does not yet prove that the Pepperspray .NET process can connect. XAMPP is suitable for local development/testing; it should not automatically be treated as the hardened permanent production hosting setup.
