@@ -107,3 +107,19 @@ Record every build, startup, protocol, database and feature test here. Do not ma
 - **Actual result:** branch creation succeeded; roadmap, status and migration documents are being updated
 - **Result:** PASS for branch creation only
 - **Limitations:** no source project conversion, compilation, MariaDB schema, connection or server startup has been performed
+
+
+### 2026-12-14 — Owner .NET SDK/runtime inventory
+
+- **Branch/commit:** owner-provided checkout path `C:\\3DX`; active Git branch was not included in the pasted output
+- **Machine:** Windows reported by .NET host, OS version `10.0.19045`, RID `win-x64`; Windows edition and exact machine identity not shown
+- **Toolchain:** .NET SDKs `8.0.428`, `9.0.315`, `10.0.301`; initially selected SDK `10.0.301`; MSBuild `18.6.4+96856fd72`; .NET 8 runtime `Microsoft.NETCore.App 8.0.34` and `Microsoft.AspNetCore.App 8.0.34`
+- **Component:** local Windows .NET toolchain
+- **Test type:** environment inventory
+- **Expected result:** confirm .NET 8 SDK/runtime availability for the planned `net8.0` build
+- **Actual result:** SDK 8.0.428 and runtime 8.0.34 are installed. SDK 10.0.301 was selected by default because the output reports no `global.json` in the current directory hierarchy. The modernization branch now adds a repository-root `global.json` pinning SDK 8.0.428.
+- **Result:** PASS for SDK/runtime presence; project restore/build NOT RUN
+- **Logs/artifacts:** owner-provided console output in the ChatGPT conversation
+- **Follow-up:** from repository root run `dotnet --version` and verify it reports 8.0.428. Confirm the Git branch and working tree. The pasted output did not include MariaDB version/service results or Node/npm versions.
+- **Note:** MAUI/iOS/Android/Mac Catalyst workloads are not needed for this server project; no workload restore is required. Earlier notes describe Windows 11, while this output reports OS version 10.0.19045; confirm the actual Windows edition/build.
+
