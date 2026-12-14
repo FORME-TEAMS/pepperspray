@@ -122,6 +122,21 @@ Proxy defaults are loopback-only. For a controlled LAN test, set these environme
 
 Do not expose the proxy publicly during recovery.
 
+## .NET 8 server project — first restore/build
+
+The repository now pins SDK `8.0.428` through root `global.json`. From the repository root, confirm the selected SDK and restore/build the side-by-side SDK-style server project:
+
+```powershell
+dotnet --version
+dotnet restore .\pepperspray\pepperspray.net8.csproj
+dotnet build .\pepperspray\pepperspray.net8.csproj --no-restore --configuration Debug
+```
+
+The expected SDK version is `8.0.428`. The new project targets `net8.0` x64 and deliberately leaves the original `pepperspray.csproj` unchanged. It excludes the old SQLite-backed `SharedServices/Database.cs`; `CIO/SQLite.cs` and SQLite model attributes are retained for source compatibility while the runtime persistence service is MariaDB. The new project references tracked `ThreeDXChat.Networking.dll` and `UnityEngine.dll` only when those files exist. The old project also names `Spike.Runtime.dll`, but that binary is not in the repository; do not download an arbitrary replacement. If the .NET 8 build reports a missing type from it, we will identify the exact source dependency before deciding how to proceed.
+
+A Windows GitHub Actions workflow also runs restore/build for this project: [Pepperspray .NET 8 server build](../.github/workflows/net8-server-build.yml).
+
+Do not start the new server until restore and build both succeed and the runtime configuration is confirmed to bind to loopback.
 ## 8. MariaDB environment for the .NET 8 branch
 
 The new MariaDB `Database` service reads its connection settings from the process environment; it does not put database credentials in `configuration.xml`. Set these variables in the same PowerShell session that will run the server or test harness:
