@@ -29,6 +29,7 @@ namespace pepperspray
 
     public static int Main(String[] args)
     {
+      LegacyAssemblyResolver.Configure();
 #if DEBUG
         Utils.Logging.ConfigureLogger(LogEventLevel.Verbose);
 #else
