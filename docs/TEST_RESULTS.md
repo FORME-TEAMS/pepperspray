@@ -442,3 +442,17 @@ Record every build, startup, protocol, database and feature test here. Do not ma
 - **Limitations:** TCP reachability and REST health do not test authentication or the game protocol. They do not prove the main server process has opened a MariaDB connection: database service injection builds a connection string, while a connection is opened when an application DB operation runs. The separate adapter harness result remains distinct.
 - **Not tested:** permanent application schema/tables, server-process DB CRUD, restart persistence, login, room/group/chat events, Socket.IO proxy and game-client compatibility.
 - **Next gate:** verify the actual application schema and perform a safe server-process database read using a controlled login/test account. Do not enable public binding or alter legacy wire message names/payloads.
+
+---
+
+### 2026-12-14 — Owner Windows permanent-schema MariaDB smoke test
+
+- **Machine/working directory:** owner Windows machine, PowerShell prompt `PS C:\\3DX>`.
+- **Command:** `dotnet run --project .\\tools\\Pepperspray.DatabaseSmokeTest\\Pepperspray.DatabaseSmokeTest.csproj`.
+- **Database:** MariaDB Server 10.11.16 at `127.0.0.1:3306`, database `pepperspray_dev`; password requested through the test's hidden console input.
+- **Expected result:** connect to MariaDB, find all seven permanent legacy tables, and complete an isolated Dapper INSERT/SELECT plus BIGINT .NET-tick round-trip.
+- **Actual result:** owner output reports `Connected: MariaDB Server 10.11.16`; `Schema check: PASS (7 legacy tables found)`; `Dapper INSERT/SELECT and BIGINT .NET-tick round-trip: PASS`; final `RESULT: PASS`.
+- **Result:** **PASS — MariaDB connectivity, permanent legacy schema discovery and isolated Dapper round-trip.**
+- **Limitations:** this is a standalone smoke-test process using its own connection and isolated round-trip. It does not prove that the already-running main Pepperspray server has performed a DB operation, nor does it test login, restart persistence, game protocol or client compatibility.
+- **Next gate:** diagnose the observed ChatServer serialization failure (UnityEngine, Version=1.0.0.0 assembly load) using the legitimate UnityEngine assembly from the authorized game/runtime installation. Then verify DB CRUD through a controlled main-server application operation; retain loopback-only listeners and legacy binary protocol.
+- **Evidence:** owner-provided PowerShell output in the project conversation; no credentials included.
