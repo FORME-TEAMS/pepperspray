@@ -63,10 +63,10 @@ namespace pepperspray.LoginServer
                 }
 
                 var token = ev.ElementAt(1).ToString();
+                client.Token = token;
                 try
                 {
                   var previousClient = this.FindClient(token);
-                  client.Token = token;
                   client.LoggedCharacter = previousClient.LoggedCharacter;
                 }
                 catch (NotFoundException) {}
@@ -92,6 +92,7 @@ namespace pepperspray.LoginServer
                   this.loginService.CheckProtocolVersion(protocolVersion);
 
                   var user = this.loginService.Login(client.ConnectionEndpoint, username, passwordHash);
+                  client.Token = user.Token;
                   lock(this)
                   {
                     this.loggedClients[user.Token] = client;
@@ -127,21 +128,10 @@ namespace pepperspray.LoginServer
           .Catch(e =>
           {
             Log.Warning("Caught exception during LoginServer: {exception}, terminating connection of {endpoint}/{token}", e, client.ConnectionEndpoint, client.Token);
-            if (client.Token != null)
-            {
-              lock (this)
-              {
-                Client currentClient;
-                if (this.loggedClients.TryGetValue(client.Token, out currentClient)
-                  && Object.ReferenceEquals(currentClient, client))
-                {
-                  this.loggedClients.Remove(client.Token);
-                }
-              }
-            }
           })
           .Then(() =>
           {
+            this.RemoveClientIfCurrent(client);
             if (client.IsConnectionAlive)
             {
               client.Terminate();
@@ -150,6 +140,24 @@ namespace pepperspray.LoginServer
         });
 
       return task.Then(a => Nothing.Resolved());
+    }
+
+    private void RemoveClientIfCurrent(Client client)
+    {
+      if (client.Token == null)
+      {
+        return;
+      }
+
+      lock (this)
+      {
+        Client currentClient;
+        if (this.loggedClients.TryGetValue(client.Token, out currentClient)
+          && Object.ReferenceEquals(currentClient, client))
+        {
+          this.loggedClients.Remove(client.Token);
+        }
+      }
     }
 
     internal bool HasClient(string token)
