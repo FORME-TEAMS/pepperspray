@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Net;
 
@@ -53,10 +54,20 @@ namespace pepperspray.RestAPIServer
       new Controllers.OfflineMessageController(this.server);
       new Controllers.BlacklistController(this.server);
 
-      // WatsonWebserver does not begin accepting HTTP requests in its
-      // constructor; the listener must be started explicitly after routes
-      // have been registered.
-      this.server.StartAsync().GetAwaiter().GetResult();
+      // Watson 2.1.7 starts its HttpListener asynchronously from the
+      // constructor. Wait for that background startup to finish before
+      // reporting the REST API as ready.
+      var startupDeadline = DateTime.UtcNow.AddSeconds(10);
+      while (!this.server.IsListening && DateTime.UtcNow < startupDeadline)
+      {
+        Thread.Sleep(10);
+      }
+
+      if (!this.server.IsListening)
+      {
+        throw new InvalidOperationException("REST API listener did not start within 10 seconds.");
+      }
+
       Log.Information("REST API server is listening on {ip}:{port}", ip, port);
 
       return new Promise<Nothing>();
