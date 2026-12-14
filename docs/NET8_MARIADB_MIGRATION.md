@@ -165,7 +165,8 @@ Inspect every method on `DatabaseConnection`; do not infer schema only from tabl
 4. Convert the existing main `pepperspray.csproj` to SDK-style `net8.0`.
 5. Restore the converted project and run the first Windows build.
 6. Record all compiler errors and fix only verified issues.
-7. Run the isolated .NET 8 MySqlConnector 2.6.2/Dapper smoke test against the already-created `pepperspray_dev` schema; the program now requests the password interactively without echo. Record output before integrating the provider into the main server.
+7. [x] Run the isolated .NET 8 MySqlConnector 2.6.2/Dapper smoke test against `pepperspray_dev`; owner output confirms connection, seven-table discovery, Dapper INSERT/SELECT and BIGINT tick round-trip.
+8. Audit the legacy `DatabaseConnection` API and replace SQLite behind the existing service boundary only after the main project is converted to SDK-style net8.0.
 
 ## 8. Definition of done
 
