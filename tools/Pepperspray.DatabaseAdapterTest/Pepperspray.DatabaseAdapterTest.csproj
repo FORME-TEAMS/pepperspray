@@ -9,5 +9,6 @@
     <PackageReference Include="Dapper" Version="2.1.66" />
     <PackageReference Include="MySqlConnector" Version="2.6.2" />
     <Compile Include="..\..\pepperspray\SharedServices\Database.MariaDb.cs" Link="Database.MariaDb.cs" />
+    <Compile Include="..\..\pepperspray\SharedServices\Database.MariaDb.Service.cs" Link="Database.MariaDb.Service.cs" />
   </ItemGroup>
 </Project>
