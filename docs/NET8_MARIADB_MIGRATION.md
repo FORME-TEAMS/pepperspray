@@ -5,7 +5,7 @@
 **Server OS:** Windows only  
 **Target framework:** `net8.0`  
 **Database:** MariaDB  
-**Status:** MariaDB adapter and Database service boundary passed 46 owner-run assertions; side-by-side SDK-style .NET 8 x64 project created; first project restore/build pending
+**Status:** MariaDB adapter/service boundary passed 46 owner-run assertions; side-by-side SDK-style `net8.0-windows` x64 project and adapter harness both restore/build successfully on Windows CI; owner-local build and latest concurrency assertion remain pending
 
 ## 1. Goal
 
@@ -123,7 +123,7 @@ Inspect every method on `DatabaseConnection`; do not infer schema only from tabl
 - Added `pepperspray/SharedServices/Database.MariaDb.Service.cs` as the .NET 8 implementation of the legacy `Database` service boundary. It retains the `Read`/`Write` callback pattern used by feature services, creates one adapter per callback, and disposes it at callback completion so MySqlConnector returns the physical connection to its provider-managed pool.
 - The adapter methods materialize query results before returning; this is required because the service disposes the connection at the end of each callback.
 - Connection settings are read from process environment variables: `PEPPERSPRAY_DB_HOST` (default `127.0.0.1`), `PEPPERSPRAY_DB_PORT` (default `3306`), `PEPPERSPRAY_DB_NAME`, `PEPPERSPRAY_DB_USER`, and `PEPPERSPRAY_DB_PASSWORD`. The schema, username and password are required; do not store the password in Git or the sample XML.
-- The adapter test harness now performs three read-only service probes (`Database.Read`, a materialized `IEnumerable` returned from `Read`, and `Database.Write`), then runs the existing CRUD suite against connection-local temporary tables. The updated harness has not yet been run by the owner.
+- The adapter test harness performs three read-only service probes (`Database.Read`, a materialized `IEnumerable` returned from `Read`, and `Database.Write`), then runs the CRUD suite against connection-local temporary tables. The Database wrapper now also uses `ReaderWriterLockSlim` to preserve exclusive writes as in the old service; a fourth concurrency assertion has been added. The earlier three probes plus 43 CRUD assertions passed (46 total); the new 47th assertion is compiled in CI but awaits owner execution.
 - The old-style main csproj still compiles the SQLite `Database.cs`. During SDK-style conversion, exclude `SharedServices/Database.cs` and include `Database.MariaDb.Service.cs` plus `Database.MariaDb.cs`; do not compile both `Database` implementations together.
 - Keep parameterized SQL for every value. Review transaction boundaries for multi-table operations as part of feature-level integration.
 - Use provider pooling and bounded connection/command timeouts. The current wrapper preserves the synchronous legacy service API; async conversion is a separate compatibility task, not a reason to block this boundary change.
@@ -163,15 +163,15 @@ Inspect every method on `DatabaseConnection`; do not infer schema only from tabl
 1. Capture remaining Windows toolchain versions: Windows edition/build, MSBuild, NuGet and Node/npm. .NET 8 SDK/runtime and MariaDB 10.11.16 / port 3306 have been verified.
 2. Produce the dependency/source-usage matrix for all main-project references.
 3. Identify whether `Spike.Runtime.dll` is actually used and determine its legitimate origin if required.
-4. [x] Add side-by-side SDK-style `pepperspray/pepperspray.net8.csproj` targeting `net8.0` x64, with NuGet PackageReferences and conditional local game DLL references. The legacy csproj remains unchanged.
-5. Restore the new project and run the first Windows build.
-6. Record all compiler errors and fix only verified issues.
+4. [x] Add side-by-side SDK-style `pepperspray/pepperspray.net8.csproj` targeting `net8.0-windows` x64, with PackageReferences and conditional local game DLL references. The legacy csproj remains unchanged.
+5. [x] Windows CI restore/build passed: server build 42 warnings / 0 errors; adapter harness build 0 warnings / 0 errors.
+6. Owner-local restore/build and 47-assertion MariaDB harness run remain pending.
 7. [x] Run the isolated .NET 8 MySqlConnector 2.6.2/Dapper smoke test against `pepperspray_dev`; owner output confirms connection, seven-table discovery, Dapper INSERT/SELECT and BIGINT tick round-trip.
 8. [x] Run `tools/Pepperspray.DatabaseAdapterTest`: 43 legacy CRUD assertions passed across seven connection-local temporary tables.
 9. [x] Add and verify the MariaDB service boundary: `Read`, materialized `IEnumerable`, and `Write` lifecycle probes passed.
-10. [x] Expanded integration harness total: 46 PASS.
-11. [x] Add side-by-side SDK-style net8.0 x64 project and pin SDK 8.0.428 with root `global.json`.
-12. Restore/build the new project on Windows; only after success, switch the solution to the new project while retaining the legacy project file as a fallback.
+10. [x] Expanded integration harness owner result: 46 PASS; a 47th concurrent-write serialization assertion was added afterward and needs a fresh owner run.
+11. [x] Add side-by-side SDK-style `net8.0-windows` x64 project and pin SDK 8.0.428 with root `global.json`.
+12. [x] Windows CI restore/build passes for both server and adapter harness. Owner-local restore/build and latest 47-assertion DB test are next; only after owner confirmation consider switching the solution entry point.
 
 ## 8. Definition of done
 
