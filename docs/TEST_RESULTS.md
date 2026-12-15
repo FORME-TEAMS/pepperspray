@@ -578,3 +578,13 @@ Record every build, startup, protocol, database and feature test here. Do not ma
 - **Result:** **PASS** for 3/3 loopback checks and 47/47 isolated MariaDB adapter/service checks.
 - **Limitations:** the adapter harness runs in its own process. It does not yet prove that the already-running main server handled a login request or wrote to MariaDB. No CoreServer player login, character selection, room/group/chat, proxy, restart-persistence or real client compatibility test was performed.
 - **Follow-up:** a separate `tools/Pepperspray.LoginIntegrationTest` harness has been added. It creates a random disposable account in `pepperspray_dev`, sends the legacy LoginServer `addr` and `login request` events over loopback, checks `answer=ok` and verifies the main server's token/LastSeenAt update, then deletes the test account. Owner execution is pending.
+
+
+### 2026-12-15 — Windows CI build of main-process login integration harness PASS
+
+- **Branch/commit:** `feature/chat-runtime-reliability` / `ea290a5a40d8219d1eb0bc62ba30cef208875571`
+- **Machine:** GitHub-hosted Windows runner
+- **Workflow:** [Pepperspray .NET 8 server build — run 49503505816](https://github.com/FORME-TEAMS/pepperspray/actions/runs/49503505816)
+- **Actual result:** all steps passed, including .NET 8 server restore/build, MariaDB adapter harness build, new `Pepperspray.LoginIntegrationTest` build, protocol payload redaction tests, and legacy assembly binding/serialization compatibility probe.
+- **Result:** **PASS** for Windows CI build/static checks.
+- **Limitations:** CI does not connect to the owner's local MariaDB, start the server, or execute the live login integration harness. Owner execution of `Pepperspray.LoginIntegrationTest` remains pending.
