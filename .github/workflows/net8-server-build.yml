@@ -9,7 +9,9 @@ on:
     paths:
       - "pepperspray/**"
       - "tools/Pepperspray.DatabaseAdapterTest/**"
+      - "tools/Pepperspray.LoginIntegrationTest/**"
       - "tools/Pepperspray.ProtocolTest/**"
+      - "tools/Pepperspray.LoginIntegrationTest/**"
       - "tools/Pepperspray.LegacyAssemblyTest/**"
       - "recovery/scripts/**"
       - "global.json"
@@ -99,6 +101,10 @@ jobs:
       - name: Build MariaDB adapter integration harness
         shell: pwsh
         run: dotnet build .\tools\Pepperspray.DatabaseAdapterTest\Pepperspray.DatabaseAdapterTest.csproj --configuration Debug
+
+      - name: Build main-process login integration harness
+        shell: pwsh
+        run: dotnet build .\tools\Pepperspray.LoginIntegrationTest\Pepperspray.LoginIntegrationTest.csproj --configuration Debug
 
       - name: Run protocol payload redaction tests
         shell: pwsh
