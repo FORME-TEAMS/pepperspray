@@ -1,3 +1,4 @@
+using System.Net;
 using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -26,11 +27,18 @@ if (string.IsNullOrEmpty(dbPassword))
     return 2;
 }
 
-if (dbName != requiredDatabase ||
+var isLoopbackDatabaseHost =
+    string.Equals(dbHost, "localhost", StringComparison.OrdinalIgnoreCase) ||
+    (IPAddress.TryParse(dbHost, out var parsedDatabaseAddress) &&
+     IPAddress.IsLoopback(parsedDatabaseAddress));
+
+if (!isLoopbackDatabaseHost ||
+    dbName != requiredDatabase ||
     !uint.TryParse(dbPortText, out var dbPort) ||
     dbPort is 0 or > 65535)
 {
-    Console.Error.WriteLine("FAIL: this test is restricted to pepperspray_dev and a valid MariaDB port.");
+    Console.Error.WriteLine(
+        "FAIL: this test is restricted to a loopback MariaDB host, pepperspray_dev, and a valid TCP port.");
     return 2;
 }
 
