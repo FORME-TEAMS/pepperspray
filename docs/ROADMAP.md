@@ -109,7 +109,7 @@ A task is complete only when:
 
 ## Current next action — Sprint 3: first private runtime validation
 
-The .NET 8 server project and MariaDB adapter now build on Windows CI. The latest PR-head CI run is **49367638647**, for commit `b1543c6b392552f30f74019674797680e8ebaf65`; all workflow steps passed. This is build/static-test evidence only.
+The .NET 8 server project, MariaDB adapter harness and new main-process login integration harness build on Windows CI. Latest Windows CI run **49503505816** for commit `ea290a5a40d8219d1eb0bc62ba30cef208875571** passed all workflow steps, including PowerShell checks, server build, both database harness builds, protocol redaction tests and legacy assembly serialization probe. This is build/static-test evidence only; it does not run the local MariaDB/login integration harness.
 
 1. [ ] On the owner's Windows machine, confirm the checkout is `feature/chat-runtime-reliability`, working tree is clean, and `git rev-parse HEAD` equals the tested commit (or record the newer commit).
 2. [ ] Run `dotnet --version` from the repository root; confirm SDK `8.0.428`.
