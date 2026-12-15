@@ -88,7 +88,7 @@ try
     Console.WriteLine("Connecting to the main Pepperspray LoginServer at 127.0.0.1:8082.");
 
     var successfulResponse = await SendLoginRequestAsync(
-        testUsername, testPasswordHash, "web");
+        loginHost, loginPort, testUsername, testPasswordHash, "web");
     var answerLine = FindResponseLine(successfulResponse, "answer=");
     var responseTokenLine = FindResponseLine(successfulResponse, "token=");
 
@@ -135,7 +135,7 @@ try
     Console.WriteLine("PASS: login response token matches the token persisted in MariaDB.");
 
     var invalidPasswordResponse = await SendLoginRequestAsync(
-        testUsername, "wrong-" + testPasswordHash, "web");
+        loginHost, loginPort, testUsername, "wrong-" + testPasswordHash, "web");
     if (FindResponseLine(invalidPasswordResponse, "answer=") != "answer=fail")
     {
         throw new InvalidOperationException(
@@ -145,7 +145,7 @@ try
     Console.WriteLine("PASS: invalid password receives answer=fail.");
 
     var unsupportedProtocolResponse = await SendLoginRequestAsync(
-        testUsername, testPasswordHash, "0");
+        loginHost, loginPort, testUsername, testPasswordHash, "0");
     if (FindResponseLine(unsupportedProtocolResponse, "answer=") != "answer=expired")
     {
         throw new InvalidOperationException(
@@ -222,12 +222,14 @@ Console.Error.WriteLine("RESULT: FAIL — inspect the error above. Do not treat 
 return 1;
 
 static async Task<string[]> SendLoginRequestAsync(
+    string host,
+    int port,
     string username,
     string passwordHash,
     string protocolVersion)
 {
     using var client = new TcpClient { NoDelay = true };
-    await client.ConnectAsync(loginHost, loginPort);
+    await client.ConnectAsync(host, port);
     await using var stream = client.GetStream();
 
     // The legacy LoginServer expects the address announcement and login request
