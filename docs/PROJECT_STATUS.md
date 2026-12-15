@@ -201,3 +201,11 @@ At the end of each work session, update completed tasks and evidence, blockers, 
 
 
 - Windows CI run [49503505816](https://github.com/FORME-TEAMS/pepperspray/actions/runs/49503505816) PASS for commit `ea290a5a40d8219d1eb0bc62ba30cef208875571`. It restored/built the .NET 8 server, built the MariaDB adapter and new LoginIntegrationTest harnesses, ran protocol payload redaction checks, and ran the legacy assembly binding/serialization probe. This CI run does not connect to the owner's local MariaDB or run the live login integration test.
+
+
+## 2026-12-15 — Login integration negative-path coverage added
+
+- Extended `tools/Pepperspray.LoginIntegrationTest` to run three isolated LoginServer sessions against one random disposable account: valid credentials (`answer=ok`), incorrect password hash (`answer=fail`), and unsupported protocol version (`answer=expired`).
+- After the successful login, the test records the persisted token and `LastSeenAt`; after both rejected attempts, it checks that neither value changed.
+- The harness still deletes the synthetic account in `finally`, uses only loopback `127.0.0.1:8082`, restricts the database name to `pepperspray_dev`, and never prints the returned session token.
+- Windows CI for the latest commit is running; no live owner MariaDB/login execution has been performed. CoreServer/game-client compatibility remains untested.
