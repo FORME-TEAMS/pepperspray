@@ -6,7 +6,7 @@ It creates one disposable row in the `User` table in the dedicated `pepperspray_
 
 The test uses a random synthetic password-hash value. It does not use or print a real account password, password hash, or session token. It does not create a character and does not connect to CoreServer. The test account is inserted into the permanent `User` table only for the duration of the probe; do not interrupt the process. If cleanup fails, the generated username is printed so the row can be removed manually.
 
-The database name is restricted to `pepperspray_dev`, and the login target is hard-coded to loopback `127.0.0.1:8082`. Do not run this against a production database.
+The database host must be loopback (`localhost`, `127.0.0.1`, or `::1`), the database name is restricted to `pepperspray_dev`, and the login target is hard-coded to loopback `127.0.0.1:8082`. The program refuses a remote database host. Do not run this against a production database.
 
 ## Preconditions
 
