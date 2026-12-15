@@ -561,3 +561,20 @@ Record every build, startup, protocol, database and feature test here. Do not ma
 - **Observed:** no UnityEngine FileNotFoundException appeared during startup. This is the first owner-observed main-server startup after the production resolver was added.
 - **Not yet proven:** the MariaDB service creates its connection string in `Database.Inject()` but opens a connection lazily on the first Read/Write. Startup logs alone therefore do not prove the main process connected to MariaDB. No live login/client packet, room, chat, or two-client compatibility test has been performed in this run.
 - **Next:** while the server remains running, run the loopback smoke test in a second PowerShell window; rerun the DatabaseAdapterTest with the same database configuration; then perform an authorized login/protocol probe to trigger a real main-process database read.
+
+---
+
+### 2026-12-15 — Owner loopback smoke test and MariaDB adapter/service harness PASS
+
+- **Branch/commit:** owner checkout at `C:\3DX`; exact local HEAD not included in the pasted output.
+- **Machine:** owner Windows PowerShell; main Pepperspray Debug server already running with listeners bound to loopback.
+- **Loopback command:** `.\recovery\scripts\Test-PeppersprayLocal.ps1`.
+- **Loopback actual result:** Chat TCP `127.0.0.1:8081` PASS; Login TCP `127.0.0.1:8082` PASS; REST `http://127.0.0.1:8080/health` PASS; all three checks passed.
+- **Expected disconnect diagnostics:** the listener smoke script opens TCP sockets and disposes them without sending protocol payloads. The corresponding LoginServer empty-packet warning and CoreServer client reset (SocketException 10053) are consistent with those short-lived probes and do not indicate a failed listener check or a real game-client login attempt.
+- **Database command:** `dotnet run --project .\tools\Pepperspray.DatabaseAdapterTest\Pepperspray.DatabaseAdapterTest.csproj`; password entered through hidden console input.
+- **Database actual result:** PASS, 47/47 checks: four production Database.Read/Write lifecycle/concurrency probes plus 43 legacy CRUD assertions. User, Character, PhotoSlot, FriendLiaison, Gift, OfflineMessage and BlacklistRecord operations passed; BIGINT .NET-tick mapping and explicit transaction rollback/commit passed.
+- **Isolation:** the adapter CRUD checks used seven connection-local MariaDB TEMPORARY tables. They shadowed the permanent table names only on the test connection; permanent application rows were not modified.
+- **Warning:** non-fatal CS8603 nullable-return warning at `Database.MariaDb.cs(506,20)`.
+- **Result:** **PASS** for 3/3 loopback checks and 47/47 isolated MariaDB adapter/service checks.
+- **Limitations:** the adapter harness runs in its own process. It does not yet prove that the already-running main server handled a login request or wrote to MariaDB. No CoreServer player login, character selection, room/group/chat, proxy, restart-persistence or real client compatibility test was performed.
+- **Follow-up:** a separate `tools/Pepperspray.LoginIntegrationTest` harness has been added. It creates a random disposable account in `pepperspray_dev`, sends the legacy LoginServer `addr` and `login request` events over loopback, checks `answer=ok` and verifies the main server's token/LastSeenAt update, then deletes the test account. Owner execution is pending.
