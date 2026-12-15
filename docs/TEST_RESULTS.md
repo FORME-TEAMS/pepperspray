@@ -549,3 +549,15 @@ Record every build, startup, protocol, database and feature test here. Do not ma
 - Linked the exact production resolver source into `Pepperspray.LegacyAssemblyTest`; its default Parser probe now calls the same `Configure()` method rather than maintaining a test-only resolver implementation.
 - No changes to either legacy DLL, Networking AssemblyRef metadata, parser message names, payload shape, or binary serialization.
 - **Status:** production implementation committed; Windows CI and owner rebuild/runtime verification pending. The 42-byte test frame is a serialization probe, not proof of game-client wire compatibility or successful live player login.
+
+---
+
+### 2026-12-15 — Owner main-server startup after UnityEngine resolver integration
+
+- **Machine/path:** owner Windows PowerShell, checkout `C:\\3DX`; exact local Git HEAD not included in the output.
+- **Build:** `dotnet build .\\pepperspray\\pepperspray.net8.csproj -c Debug` — PASS, 0 errors, 1 warning NETSDK1206 for package RID `alpine-x64` in SQLitePCLRaw.lib.e_sqlite3.
+- **Protocol/resolver harness:** `dotnet run --project .\\tools\\Pepperspray.LegacyAssemblyTest\\Pepperspray.LegacyAssemblyTest.csproj` — PASS; default-context production-linked Parser generated a 42-byte frame and legacy NodeServerEvent serialization/deserialization round-trip passed. Nullable warnings remain in linked legacy sources and resolver's nullable return annotation.
+- **Runtime:** `Start-Pepperspray.ps1 -Configuration Debug` started `pepperspray v1.4_rc2`; ChatManager initialized; CoreServer listening on `127.0.0.1:8081`, REST API on `127.0.0.1:8080`, LoginServer on `127.0.0.1:8082`.
+- **Observed:** no UnityEngine FileNotFoundException appeared during startup. This is the first owner-observed main-server startup after the production resolver was added.
+- **Not yet proven:** the MariaDB service creates its connection string in `Database.Inject()` but opens a connection lazily on the first Read/Write. Startup logs alone therefore do not prove the main process connected to MariaDB. No live login/client packet, room, chat, or two-client compatibility test has been performed in this run.
+- **Next:** while the server remains running, run the loopback smoke test in a second PowerShell window; rerun the DatabaseAdapterTest with the same database configuration; then perform an authorized login/protocol probe to trigger a real main-process database read.
