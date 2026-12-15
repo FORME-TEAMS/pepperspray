@@ -209,3 +209,6 @@ At the end of each work session, update completed tasks and evidence, blockers, 
 - After the successful login, the test records the persisted token and `LastSeenAt`; after both rejected attempts, it checks that neither value changed.
 - The harness still deletes the synthetic account in `finally`, uses only loopback `127.0.0.1:8082`, restricts the database name to `pepperspray_dev`, and never prints the returned session token.
 - Windows CI for the latest commit is running; no live owner MariaDB/login execution has been performed. CoreServer/game-client compatibility remains untested.
+
+
+- Expanded LoginIntegrationTest (valid login, invalid password, unsupported protocol, and post-rejection DB state checks) builds successfully on Windows CI: run [49558516794](https://github.com/FORME-TEAMS/pepperspray/actions/runs/49558516794), commit `167c16a103640df202fc1186b61589287ca80cea`; harness build reported 0 warnings and 0 errors. The workflow's protocol redaction and legacy binary serialization checks also passed. Live MariaDB/LoginServer execution remains pending on the owner's local server.
