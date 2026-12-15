@@ -1,7 +1,7 @@
 # Pepperspray Remastered — Roadmap
 
 **Roadmap version:** 2.0  
-**Status:** Windows .NET 8 build and owner runtime startup/loopback smoke checks PASS; MariaDB permanent-schema and isolated Dapper smoke test PASS; legacy UnityEngine assembly identity mismatch is under isolated compatibility investigation; real game-client login and two-client protocol compatibility remain unverified  
+**Status:** Windows .NET 8 build PASS; owner LegacyAssemblyTest PASS; owner main-server startup PASS with CoreServer/REST/Login listeners on loopback and no UnityEngine load exception. MariaDB main-process connection, real login, and two-client protocol compatibility remain unverified  
 **Legacy baseline:** `master` at `e6afef4a49666d6c45630d3844a96dbb2328d414`  
 **Active development branch:** `feature/chat-runtime-reliability` (PR #3 into `recovery/direct-net8-mariadb`)  
 **Server OS:** Windows only  
@@ -123,6 +123,6 @@ The .NET 8 server project and MariaDB adapter now build on Windows CI. The lates
 10. [ ] Only after listener and DB startup pass, start the unchanged Socket.IO proxy loopback-only and verify its upstream connection.
 11. [ ] Update `docs/TEST_RESULTS.md` with machine, commit, commands, expected/actual results and redacted logs. Mark each gate separately; do not infer client compatibility from `/health`.
 
-**Current exit gate:** resolve the observed UnityEngine assembly identity mismatch before treating CoreServer connection as healthy. The current file is present but reports AssemblyVersion 0.0.0.0 while ThreeDXChat.Networking references 1.0.0.0; the .deps.json records the same mismatch. Verify an authorized original client copy or another provenance before choosing a compatibility fix. MariaDB main-process CRUD and restart persistence remain open. Two-client protocol compatibility remains a separate later gate.
+**Current exit gate:** validate live loopback reachability and a database operation through the production service, then trigger a real login/protocol request. The UnityEngine assembly identity mismatch is handled by the app-local default-context resolver; owner harness and main-server startup passed without the previous FileNotFoundException. MariaDB main-process connection/CRUD and restart persistence remain open. Two-client protocol compatibility remains a separate later gate.
 
 Do not claim a successful build, MariaDB process connection, server startup, login, room/chat behaviour or client compatibility until its corresponding test has actually passed.
