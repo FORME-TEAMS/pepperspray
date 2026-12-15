@@ -174,3 +174,12 @@ At the end of each work session, update completed tasks and evidence, blockers, 
 
 
 **UnityEngine resolver implementation added:** owner proved the app-local AssemblyLoadContext.Default.Resolving fallback lets production-linked Parser.SerializeMessage produce a 42-byte frame; legacy NodeServerEvent round-trip passes. Added a shared production LegacyAssemblyResolver, configured before server startup, and changed the test to call that exact resolver. Awaiting Windows CI, server rebuild, and live TCP verification. No binary/protocol edits.
+
+
+## 2026-12-15 runtime update
+
+- Owner rebuilt `pepperspray.net8.csproj`: PASS, 0 errors, one NETSDK1206 RID warning concerning `alpine-x64` in SQLitePCLRaw.
+- Owner reran `Pepperspray.LegacyAssemblyTest`: PASS. The production-linked Parser path using the production LegacyAssemblyResolver generated a 42-byte frame; legacy NodeServerEvent round-trip passed.
+- Owner started the main .NET 8 server successfully. ChatManager initialized; CoreServer 127.0.0.1:8081, REST 127.0.0.1:8080, LoginServer 127.0.0.1:8082 all reported listening. No UnityEngine FileNotFoundException appeared.
+- MariaDB is **not yet proven connected by the main process**: Database.Inject builds the connection string, while actual connection open is lazy and occurs on Read/Write. Startup alone is not DB connectivity evidence.
+- Next: run Test-PeppersprayLocal while server remains active, rerun DatabaseAdapterTest, then trigger a real protocol/login request to exercise the main process DB service.
