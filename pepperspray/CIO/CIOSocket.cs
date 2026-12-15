@@ -36,8 +36,26 @@ namespace pepperspray.CIO
       }
     }
 
+    private sealed class PendingWrite
+    {
+      internal readonly byte[] Buffer;
+      internal readonly Promise<Nothing> Promise;
+      internal int Offset;
+
+      internal PendingWrite(byte[] buffer, Promise<Nothing> promise)
+      {
+        this.Buffer = buffer;
+        this.Promise = promise;
+        this.Offset = 0;
+      }
+    }
+
     private string name;
     private Socket socket;
+    private readonly object writeSync = new object();
+    private readonly Queue<PendingWrite> writeQueue = new Queue<PendingWrite>();
+    private bool writeInProgress;
+    private bool isShutdown;
 
     public CIOSocket(string name, Socket socket)
     {
@@ -95,31 +113,207 @@ namespace pepperspray.CIO
     public IPromise<Nothing> Write(byte[] bytes)
     {
       var promise = new Promise<Nothing>();
-      try
+
+      if (bytes == null)
       {
-        this.socket.BeginSend(bytes, 0, bytes.Length, 0, new AsyncCallback(res =>
+        promise.Reject(new ArgumentNullException(nameof(bytes)));
+        return promise;
+      }
+
+      if (bytes.Length == 0)
+      {
+        promise.Resolve(new Nothing());
+        return promise;
+      }
+
+      var shouldStartWrite = false;
+      var rejectWrite = false;
+
+      lock (this.writeSync)
+      {
+        if (this.isShutdown)
         {
-          try
+          rejectWrite = true;
+        }
+        else
+        {
+          this.writeQueue.Enqueue(new PendingWrite(bytes, promise));
+          if (!this.writeInProgress)
           {
-            this.socket.EndSend(res);
-            promise.Resolve(new Nothing());
+            this.writeInProgress = true;
+            shouldStartWrite = true;
           }
-          catch (Exception e)
-          {
-            promise.Reject(e);
-          }
-        }), null);
-      } catch (Exception e) {
-        promise.Reject(e);
+        }
+      }
+
+      if (rejectWrite)
+      {
+        promise.Reject(new ObjectDisposedException(nameof(CIOSocket)));
+      }
+      else if (shouldStartWrite)
+      {
+        this.BeginNextWrite();
       }
 
       return promise;
     }
 
+    private void BeginNextWrite()
+    {
+      PendingWrite current = null;
+      List<PendingWrite> rejectedWrites = null;
+
+      lock (this.writeSync)
+      {
+        if (this.isShutdown)
+        {
+          rejectedWrites = this.DrainWriteQueue();
+          this.writeInProgress = false;
+        }
+        else if (this.writeQueue.Count == 0)
+        {
+          this.writeInProgress = false;
+          return;
+        }
+        else
+        {
+          current = this.writeQueue.Peek();
+        }
+      }
+
+      if (rejectedWrites != null)
+      {
+        var exception = new ObjectDisposedException(nameof(CIOSocket));
+        foreach (var pending in rejectedWrites)
+        {
+          pending.Promise.Reject(exception);
+        }
+
+        return;
+      }
+
+      try
+      {
+        // TCP is a byte stream: BeginSend may transmit only part of the buffer.
+        // Keep one write active per socket and continue until this message is
+        // completely sent before starting the next queued message.
+        this.socket.BeginSend(
+          current.Buffer,
+          current.Offset,
+          current.Buffer.Length - current.Offset,
+          SocketFlags.None,
+          new AsyncCallback(result =>
+          {
+            int bytesSent;
+            try
+            {
+              bytesSent = this.socket.EndSend(result);
+            }
+            catch (Exception exception)
+            {
+              this.FailWrites(exception);
+              return;
+            }
+
+            if (bytesSent <= 0)
+            {
+              this.FailWrites(new SocketException((int)SocketError.ConnectionReset));
+              return;
+            }
+
+            var completed = false;
+            lock (this.writeSync)
+            {
+              // There is only one active send operation, so the current item
+              // must still be at the head of the queue.
+              if (this.writeQueue.Count == 0 || !Object.ReferenceEquals(this.writeQueue.Peek(), current))
+              {
+                return;
+              }
+
+              current.Offset += bytesSent;
+              if (current.Offset >= current.Buffer.Length)
+              {
+                this.writeQueue.Dequeue();
+                completed = true;
+              }
+            }
+
+            if (completed)
+            {
+              current.Promise.Resolve(new Nothing());
+            }
+
+            this.BeginNextWrite();
+          }),
+          null
+        );
+      }
+      catch (Exception exception)
+      {
+        this.FailWrites(exception);
+      }
+    }
+
+    private void FailWrites(Exception exception)
+    {
+      List<PendingWrite> failedWrites;
+
+      lock (this.writeSync)
+      {
+        this.isShutdown = true;
+        failedWrites = this.DrainWriteQueue();
+        this.writeInProgress = false;
+      }
+
+      this.CloseSocket();
+      Log.Warning("Socket {server}/{hash} send queue failed: {exception}", this.name, this.ConnectionHash, exception);
+
+      foreach (var pending in failedWrites)
+      {
+        pending.Promise.Reject(exception);
+      }
+    }
+
+    private List<PendingWrite> DrainWriteQueue()
+    {
+      var pendingWrites = new List<PendingWrite>();
+      while (this.writeQueue.Count > 0)
+      {
+        pendingWrites.Add(this.writeQueue.Dequeue());
+      }
+
+      return pendingWrites;
+    }
+
     public void Shutdown()
     {
-      this.socket.Shutdown(SocketShutdown.Both);
-      this.socket.Close();
+      lock (this.writeSync)
+      {
+        if (this.isShutdown)
+        {
+          return;
+        }
+
+        this.isShutdown = true;
+      }
+
+      this.CloseSocket();
+    }
+
+    private void CloseSocket()
+    {
+      try
+      {
+        this.socket.Shutdown(SocketShutdown.Both);
+      }
+      catch (Exception) { }
+
+      try
+      {
+        this.socket.Close();
+      }
+      catch (Exception) { }
     }
 
     private IPromise<byte[]> readPacket()

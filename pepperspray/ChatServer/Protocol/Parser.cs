@@ -5,7 +5,6 @@ using System.Text;
 using System.IO;
 using System.Threading.Tasks;
 
-using pepperspray.CIO;
 using ThreeDXChat.Networking;
 using ThreeDXChat.Networking.NodeNet;
 using ThreeDXChat.Networking.BinarySerialization;

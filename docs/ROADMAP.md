@@ -1,9 +1,9 @@
 # Pepperspray Remastered — Roadmap
 
 **Roadmap version:** 2.0  
-**Status:** Architecture approved; Windows .NET 8 toolchain and local MariaDB verified; adapter/service tests PASS (47 owner assertions); side-by-side `net8.0-windows` x64 server project and adapter harness build on Windows CI and owner machine; main server runtime/startup and protocol compatibility remain unverified  
+**Status:** Windows .NET 8 build PASS; owner LegacyAssemblyTest PASS; owner main-server startup PASS; owner loopback smoke test PASS (3/3); owner MariaDB adapter/service harness PASS (47/47). A disposable main-process LoginServer/MariaDB integration probe has been added; owner execution, CoreServer client login and two-client protocol compatibility remain pending  
 **Legacy baseline:** `master` at `e6afef4a49666d6c45630d3844a96dbb2328d414`  
-**Active development branch:** `recovery/direct-net8-mariadb`  
+**Active development branch:** `feature/chat-runtime-reliability` (PR #3 into `recovery/direct-net8-mariadb`)  
 **Server OS:** Windows only  
 **Project owner/operator:** FORME-TEAMS
 
@@ -107,19 +107,22 @@ A task is complete only when:
 - unresolved issues are linked;
 - no secrets or unlicensed binaries have been added.
 
-## Current next action — Sprint 2
+## Current next action — Sprint 3: first private runtime validation
 
-1. [x] Run the isolated `tools/Pepperspray.DatabaseSmokeTest`; owner confirmed successful MariaDB connection, seven-table discovery, Dapper INSERT/SELECT and BIGINT tick round-trip.
-2. Record remaining local tool versions (Windows edition/build, Build Tools/MSBuild, NuGet, Node/npm).
-3. Audit all source references to `Spike.Runtime`, `ThreeDXChat.Networking` and `UnityEngine`; identify which are truly required.
-4. Create a dependency map for the main server project, including package framework assets and legacy APIs.
-5. [x] Add `pepperspray/pepperspray.net8.csproj`, an SDK-style `net8.0-windows` x64 project alongside the legacy project; preserve the explicit source inventory and exclude the SQLite-backed `SharedServices/Database.cs`.
-6. [x] Windows CI restore/build passed: main server 42 warnings / 0 errors; adapter harness 0 warnings / 0 errors. Owner-local build confirmation remains.
-7. [x] Implement and validate MariaDB persistence operations behind the legacy method contract in an isolated adapter harness; owner confirmed 43 passing assertions across seven temporary tables.
-8. [x] Inspect the legacy `Database` wrapper. Confirmed it owns SQLite-specific pooled connections, reader/writer locking and `Read(Func<DatabaseConnection,...>)` / `Write(Action<DatabaseConnection>)`; the standalone MariaDB adapter is not a drop-in replacement.
-9. [x] Add a separate MariaDB-backed `Database` wrapper preserving the legacy `Read`/`Write` callback shape; each callback gets a scoped adapter connection disposed back to MySqlConnector pooling.
-10. [x] Owner ran the expanded harness: 46 PASS (3 service lifecycle probes + 43 CRUD assertions).
-11. [x] Add side-by-side SDK-style `net8.0-windows` x64 project, root SDK pin, and Windows CI workflow. CI restore/build passes; local owner build remains pending.
-12. [x] Owner ran the updated 47-assertion harness on local MariaDB; all four service lifecycle/concurrency probes and 43 legacy CRUD assertions passed. Next: inspect runtime configuration and start the server in loopback-only mode.
+The .NET 8 server project, MariaDB adapter harness and expanded main-process login integration harness build on Windows CI. Latest code-validation run [49558516794](https://github.com/FORME-TEAMS/pepperspray/actions/runs/49558516794) for commit `167c16a103640df202fc1186b61589287ca80cea` passed all steps: PowerShell syntax and secret-log checks, server build, both DB harness builds, protocol redaction tests, and legacy assembly serialization probe. The expanded LoginIntegrationTest built with 0 warnings and 0 errors. This is build/static-test evidence only; CI does not connect to the owner's MariaDB or run the live login handshake.
 
-Do not claim a successful build, MariaDB connection, or server startup until the corresponding test has actually passed.
+1. [ ] On the owner's Windows machine, confirm the checkout is `feature/chat-runtime-reliability`, working tree is clean, and `git rev-parse HEAD` equals the tested commit (or record the newer commit).
+2. [ ] Run `dotnet --version` from the repository root; confirm SDK `8.0.428`.
+3. [ ] Run `recovery/scripts/Invoke-Preflight.ps1`; record Windows edition/build, MSBuild, NuGet, Node/npm versions and classify missing references. Do not fetch arbitrary DLLs.
+4. [ ] Review/initialize `peppersprayData/configuration.xml`; keep Chat/REST/Login bound to `127.0.0.1`.
+5. [ ] Set MariaDB connection values only in the launching PowerShell process. Enter the password without echoing it; never commit or paste it.
+6. [x] Run `recovery/scripts/Start-Pepperspray.ps1 -Configuration Debug`; owner output confirms Chat, REST and Login bound to loopback. Clean shutdown remains pending.
+7. [x] In a second PowerShell window, run `recovery/scripts/Test-PeppersprayLocal.ps1`; owner output confirms Chat/Login TCP and REST `/health` HTTP 200/body `ok`.
+8. [~] MariaDB adapter/service harness now passes 47/47 checks (4 Database.Read/Write lifecycle/concurrency probes plus 43 legacy CRUD assertions) against seven connection-local temporary tables. Run `tools/Pepperspray.LoginIntegrationTest` against the already-running main server. The harness now checks valid login/token persistence, wrong-password rejection (`answer=fail`), unsupported protocol rejection (`answer=expired`), and that rejected attempts do not change the stored token/LastSeenAt; restart persistence remains open.
+9. [ ] After the main-process login probe passes, add authorized two-client protocol tests: CoreServer login, reconnect, room join/leave, group membership and chat/event delivery. Capture exact legacy request/response payloads and compare without changing message names or serialization.
+10. [ ] Only after listener and DB startup pass, start the unchanged Socket.IO proxy loopback-only and verify its upstream connection.
+11. [ ] Update `docs/TEST_RESULTS.md` with machine, commit, commands, expected/actual results and redacted logs. Mark each gate separately; do not infer client compatibility from `/health`.
+
+**Current exit gate:** run `dotnet run --project .\tools\Pepperspray.LoginIntegrationTest\Pepperspray.LoginIntegrationTest.csproj` while the Debug server is running. This probe creates a random disposable account in `pepperspray_dev`, sends the legacy LoginServer `addr` and `login request` JSON events, verifies `answer=ok` and persisted token rotation/LastSeenAt, then checks `answer=fail` for a wrong password and `answer=expired` for an unsupported protocol. It also confirms rejected attempts do not mutate the valid session state, then deletes the test row. Keep the server loopback-only. The 3/3 listener smoke test and 47/47 adapter/service harness are already PASS. Restart persistence, CoreServer player authentication, and two-client room/chat compatibility remain open.
+
+Do not claim a successful build, MariaDB process connection, server startup, login, room/chat behaviour or client compatibility until its corresponding test has actually passed.

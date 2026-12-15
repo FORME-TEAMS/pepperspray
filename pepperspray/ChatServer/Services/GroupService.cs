@@ -42,17 +42,28 @@ namespace pepperspray.ChatServer.Services
 
     internal IPromise<Nothing> JoinGroup(PlayerHandle player, Group group, bool onLogin = false)
     {
-      List<IPromise<Nothing>> promises = new List<IPromise<Nothing>>();
-      lock(this.server)
+      if (group == null)
       {
-        if (player.CurrentGroup != null)
+        return Nothing.Resolved();
+      }
+
+      List<IPromise<Nothing>> promises = new List<IPromise<Nothing>>();
+      lock (this.server)
+      {
+        // A login first creates a private group and then joins that same
+        // group. Do not leave/re-enter it or send the player a duplicate add.
+        if (player.CurrentGroup != null && !Object.ReferenceEquals(player.CurrentGroup, group))
         {
           promises.Add(this.LeaveGroup(player));
         }
 
-        promises.AddRange(group.Players.Select(a => a.Stream.Write(Responses.GroupAdd(player))));
+        var otherPlayers = group.Players.Where(a => !a.Equals(player)).ToArray();
+        promises.AddRange(otherPlayers.Select(a => a.Stream.Write(Responses.GroupAdd(player))));
         player.CurrentGroup = group;
-        group.AddPlayer(player);
+        if (!group.ContainsPlayer(player))
+        {
+          group.AddPlayer(player);
+        }
       }
 
       promises.Add(player.Stream.Write(Responses.MyGroup(group)));
@@ -66,15 +77,17 @@ namespace pepperspray.ChatServer.Services
     internal IPromise<Nothing> LeaveGroup(PlayerHandle player)
     {
       List<IPromise<Nothing>> promises = new List<IPromise<Nothing>>();
-      var group = player.CurrentGroup;
-
-      this.ResetGroup(player);
-      promises.Add(player.Stream.Write(Responses.MyGroup(player.CurrentGroup)));
-
       lock (this.server)
       {
-        group.RemovePlayer(player);
-        promises.AddRange(group.Players.Select(a => a.Stream.Write(Responses.GroupLeave(player))));
+        var group = player.CurrentGroup;
+        this.ResetGroup(player);
+        promises.Add(player.Stream.Write(Responses.MyGroup(player.CurrentGroup)));
+
+        if (group != null)
+        {
+          group.RemovePlayer(player);
+          promises.AddRange(group.Players.Select(a => a.Stream.Write(Responses.GroupLeave(player))));
+        }
       }
 
       return new CombinedPromise<Nothing>(promises);
@@ -82,15 +95,32 @@ namespace pepperspray.ChatServer.Services
 
     internal void ResetGroup(PlayerHandle sender)
     {
-      var group = new Group(this.NextGroupIdentifier());
-      group.AddPlayer(sender);
+      // Keep identifier allocation and publication of the new group atomic.
+      // Otherwise two simultaneous logins can both observe an unused ID.
+      lock (this.server)
+      {
+        var group = new Group(this.NextGroupIdentifier());
+        group.AddPlayer(sender);
 
-      sender.CurrentGroup = group;
+        sender.CurrentGroup = group;
+      }
     }
 
     internal int NextGroupIdentifier()
     {
-      return random.Next();
+      // Random is not thread-safe, and an identifier collision would merge
+      // otherwise unrelated players when World.FindGroup resolves the ID.
+      lock (this.server)
+      {
+        int identifier;
+        do
+        {
+          identifier = this.random.Next();
+        }
+        while (this.server.World.FindGroup(identifier) != null);
+
+        return identifier;
+      }
     }
   }
 }

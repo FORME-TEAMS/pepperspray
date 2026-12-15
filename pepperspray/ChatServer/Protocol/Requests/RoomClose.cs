@@ -35,17 +35,16 @@ namespace pepperspray.ChatServer.Protocol.Requests
         return false;
       }
 
-      if (!this.identifier.StartsWith(sender.Name))
-      {
-        return false;
-      }
-
       lock (server)
       {
         this.userRoom = server.World.FindUserRoom(this.identifier);
       }
 
-      return this.userRoom != null;
+      // Room identifiers are client-controlled. Authorize by the stored owner
+      // ID rather than a name-prefix comparison (e.g. "Ann" vs "Anna").
+      return this.userRoom != null
+        && (this.userRoom.OwnerId == sender.Id
+          || sender.AdminOptions.HasFlag(AdminFlags.RoomManagement));
     }
 
     internal override IPromise<Nothing> Process(PlayerHandle sender, ChatManager server)

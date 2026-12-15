@@ -48,7 +48,8 @@ namespace pepperspray.RestAPIServer.Controllers
         if (e is FormatException
           || e is ArgumentException
           || e is InvalidOperationException
-          || e is CharacterService.NotAuthorizedException)
+          || e is CharacterService.NotAuthorizedException
+          || e is FriendsService.NotFoundException)
         {
           return req.FailureResponse();
         } else
@@ -74,7 +75,8 @@ namespace pepperspray.RestAPIServer.Controllers
 
         if (e is FormatException
           || e is ArgumentException
-          || e is CharacterService.NotAuthorizedException)
+          || e is CharacterService.NotAuthorizedException
+          || e is FriendsService.NotFoundException)
         {
           return req.FailureResponse();
         }
@@ -98,7 +100,8 @@ namespace pepperspray.RestAPIServer.Controllers
 
         if (e is FormatException
           || e is ArgumentException
-          || e is CharacterService.NotAuthorizedException)
+          || e is CharacterService.NotAuthorizedException
+          || e is FriendsService.NotFoundException)
         {
           return req.FailureResponse();
         }

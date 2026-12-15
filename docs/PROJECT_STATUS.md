@@ -5,7 +5,7 @@
 **Migration plan:** [NET8_MARIADB_MIGRATION.md](NET8_MARIADB_MIGRATION.md)  
 **Architecture decisions:** [ARCHITECTURE_DECISIONS.md](ARCHITECTURE_DECISIONS.md)  
 **Supported server OS:** Windows only  
-**Active work branch:** `recovery/direct-net8-mariadb`  
+**Active work branch:** `feature/chat-runtime-reliability` (draft PR #3; based on `recovery/direct-net8-mariadb`)  
 **Legacy baseline:** `master` at `e6afef4a49666d6c45630d3844a96dbb2328d414`
 
 ## Approved decisions
@@ -38,19 +38,23 @@
 | XAMPP database service (Control Panel label: MySQL) | Verified by owner SQL query | MariaDB Server `10.11.16`, TCP port `3306`; SQL version query succeeded. Dedicated database `pepperspray_dev` was created successfully by `LifeGold`; application-level .NET connection and table privileges still need verification |
 | Node/npm | Not verified in latest output | Record `node --version` and `npm --version` |
 | NuGet restore for legacy solution | Owner-reported partial success | Prior console summary reported 38 packages restored; legacy full-solution restore/build was not yet clean |
-| Legacy main server project | Not yet converted | Old-style csproj, .NET Framework 4.6.1, Debug x86, explicit Compile/Reference entries, packages.config |
+| Legacy main server project | Retained unchanged as fallback | Old-style csproj, .NET Framework 4.6.1, Debug x86, explicit Compile/Reference entries, packages.config; the side-by-side SDK project is the .NET 8 runtime target |
 | Legacy plugin | Isolated / not converted | .NET Framework 4.0; machine-specific game DLL paths |
 | Socket.IO proxy | Keep unchanged initially | Separate Node.js project with Express/Socket.IO/Winston and lockfile |
 | Legacy baseline storage | SQLite retained for comparison | Old `pepperspray.csproj` and `SharedServices/Database.cs` remain untouched; new .NET 8 project excludes the old Database service and compiles the MariaDB implementation |
 | MariaDB schema | Applied and verified by owner | `pepperspray_dev` contains all seven expected legacy tables (`SHOW TABLES`: 7 rows). Column/index details and data CRUD still need separate verification |
 | Missing external assembly audit | Open blocker | Main csproj includes machine-specific paths for Spike.Runtime, ThreeDXChat.Networking and UnityEngine; Spike.Runtime is not in tracked tree |
 | .NET 8 SDK-style project conversion | Side-by-side project created; Windows CI build PASS | Added `pepperspray/pepperspray.net8.csproj` targeting `net8.0-windows` x64. Legacy project file remains untouched. The new project preserves the legacy explicit compile inventory, excludes the old SQLite `SharedServices/Database.cs`, and includes the MariaDB service/adapter. |
-| Main server build on .NET 8 | Windows CI PASS; local owner build pending | GitHub Actions Windows runner: `dotnet restore` succeeded; server `dotnet build` succeeded with 42 warnings and 0 errors. Adapter integration harness also compiled with 0 warnings and 0 errors. This is CI evidence, not yet a build on the owner's PC. |
+| Main server build on .NET 8 | Windows CI PASS; owner-local build PASS | Latest Windows CI run `49366756541` passed PowerShell syntax, static log guards, .NET 8 server restore/build, MariaDB adapter harness build and protocol redaction assertions. Earlier server build reported 42 warnings and 0 errors. |
 | .NET 8 MariaDB smoke test | PASS (owner-run) | Owner output confirms MySqlConnector connected to MariaDB 10.11.16 at 127.0.0.1:3306 using `LifeGold`; all seven tables found; Dapper INSERT/SELECT and BIGINT .NET-tick round-trip passed. This is an isolated smoke test, not yet main-server integration |
 | Legacy MariaDB CRUD adapter | PASS — owner-run 43 CRUD assertions | User, Character, PhotoSlot, FriendLiaison, Gift, OfflineMessage and BlacklistRecord passed against seven connection-local temporary tables, including BIGINT tick round-trips. Permanent application tables were not changed. |
-| Main Database service integration seam | 3 owner-run probes PASS; legacy write serialization preserved in code | `Read`, materialized `IEnumerable`, and `Write` probes passed in the owner-run 46-check suite. Wrapper now also uses `ReaderWriterLockSlim` to preserve the old exclusive-write / concurrent-read boundary. A fourth concurrency assertion was added and compiles in CI; owner execution against MariaDB is pending. |
-| Server startup / client compatibility | Not run | No runtime claim |
-| Security review | In progress | Targeted log redactions exist; weak legacy password/token design and protocol risks remain |
+| Main Database service integration seam | PASS — 4 lifecycle probes and 47 assertions (owner-run) | `Read`, materialized `IEnumerable`, `Write`, and serialized concurrent writes passed against the isolated MariaDB harness. The adapter now wraps each write callback in a MariaDB transaction; latest CI also builds the harness. |
+| REST listener startup path | Implemented; runtime not yet run | Watson 2.1.7 startup waits for `IsListening`; `/health` is registered. Build success does not prove a running process. |\n| Loopback listener smoke test | Added; PowerShell syntax CI PASS | `Test-PeppersprayLocal.ps1` refuses non-loopback config, probes Chat/Login TCP and checks REST `/health`; it does not authenticate or test MariaDB/client protocol. |\n| Gameplay reliability review | Code changes + Windows CI PASS | Atomic lobby slowmode, expulsion-record locking, room-owner authorization/duplicate protection, group ID uniqueness/idempotent login joins, and synchronized world player removal. End-to-end multiplayer tests remain pending. |\n| Login listener lifecycle | Code changes + Windows CI PASS | Session token is associated with its client, disconnected sessions are removed without deleting a replacement connection, and broadcasts await write promises. Client protocol validation remains pending. |\n| Main .NET 8 server startup | PASS (owner-run) | CoreServer, REST and Login listeners started on loopback; UnityEngine resolver exception absent. Clean shutdown/restart still pending. |
+| Loopback listener/health test | PASS (owner-run, 3/3) | Chat/Login TCP and REST `/health` HTTP 200/body `ok`. The probe opens and closes TCP sockets without sending game protocol messages; disconnect diagnostics are expected. |
+| MariaDB adapter/service harness | PASS (owner-run, 47/47) | Four production Database.Read/Write lifecycle/concurrency probes plus 43 legacy CRUD assertions against seven connection-local temporary tables. |
+| Main-process LoginServer/MariaDB integration | Harness added; owner run pending | Disposable synthetic account probe verifies main-process login request, DB read/write, rotated token persistence and cleanup. Does not test CoreServer/game client. |
+| Game-client compatibility | Not tested | CoreServer player authentication, character selection, room/group/chat and two-client compatibility remain open. |
+| Security review | In progress | Login/chat payload log redactions are guarded in CI. Legacy password/token compatibility, dependency advisories and protocol risks still require review |
 
 ## Verified local toolchain report
 
@@ -61,7 +65,7 @@ Source: owner-provided `dotnet --info`, `dotnet --list-sdks` and `dotnet --list-
 - Active MSBuild: `18.6.4+96856fd72`.
 - Installed SDKs: `8.0.428`, `9.0.315`, `10.0.301`.
 - Installed .NET runtimes include `Microsoft.NETCore.App 8.0.34` and `Microsoft.AspNetCore.App 8.0.34`; 8.0.28, 9.0.17 and 10.0.9 are also listed.
-- .NET 8 SDK and runtime are therefore present; this is not yet evidence that the project restores or builds.
+- .NET 8 SDK and runtime are present. The side-by-side server project has since passed Windows CI restore/build and owner-local restore/build.
 - MAUI/iOS/Android/Mac Catalyst workloads are listed, but they are not required for this Windows server project. Do not run `dotnet workload restore` for the server migration.
 - The initial `dotnet --info` reported no `global.json`; this branch now adds one to select SDK `8.0.428` consistently.
 - XAMPP SQL query returned `10.11.16-MariaDB`, `MariaDB Server`, port `3306`; this confirms the local database engine/version and successful CLI query, not yet a connection from the Pepperspray process.
@@ -104,6 +108,7 @@ Source: owner-provided `dotnet --info`, `dotnet --list-sdks` and `dotnet --list-
 - [x] Changed the smoke test to request its password through hidden console input, removing the fragile PowerShell SecureString-to-environment conversion.
 - [x] Upgraded the smoke-test MySqlConnector dependency from 2.4.0 to 2.6.2 to move beyond the affected versions for GHSA-473q-m89c-ghf8.
 - [x] Owner reran the .NET 8 MariaDB smoke test successfully: connection, seven-table discovery, Dapper INSERT/SELECT, and BIGINT .NET-tick round-trip all passed.
+- [x] Owner reran tools/Pepperspray.DatabaseSmokeTest against MariaDB Server 10.11.16 at 127.0.0.1:3306: all seven permanent legacy tables found; isolated Dapper INSERT/SELECT and BIGINT .NET-tick round-trip passed.
 - [x] Added an initial MariaDB implementation of the legacy database operation surface in `Database.MariaDb.cs`.
 - [x] Added an isolated adapter integration harness that shadows all seven real table names with connection-local TEMPORARY TABLEs; it is ready for owner execution.
 - [x] Run adapter harness after explicit BIGINT tick mapping fix; owner output confirms all 43 assertions passed across seven entity groups, including DateTime tick read/update checks.
@@ -125,23 +130,85 @@ Source: owner-provided `dotnet --info`, `dotnet --list-sdks` and `dotnet --list-
 
 ## Current sprint
 
-**Sprint 2 — Direct .NET 8 conversion and MariaDB design**
+**Sprint 3 — Private runtime validation (in progress; UnityEngine identity mismatch is the current blocker)**
+
+Latest verified repository evidence:
+- Active branch: `feature/chat-runtime-reliability`.
+- PR #3 remains open and draft; current PR head: `b1543c6b392552f30f74019674797680e8ebaf65`.
+- Windows CI run [49367638647](https://github.com/FORME-TEAMS/pepperspray/actions/runs/49367638647) tested that exact HEAD and completed successfully. Its single `build-server` job passed PowerShell syntax, targeted auth/chat log guards, .NET 8 restore/build, MariaDB adapter harness build and all 7 protocol redaction assertions.
+- The CI workflow did not start the server, connect the server process to MariaDB, authenticate a client, or test room/group/chat traffic.
 
 Next tasks:
-1. Confirm the checkout is on `recovery/direct-net8-mariadb` and that the working tree is clean.
-2. Confirm SDK selection using `dotnet --version` from the repository root; it should report `8.0.428`.
-3. Record Windows edition/build and Node/npm versions; XAMPP database engine/version/port are verified.
-4. Audit all source usage of the unresolved/game-specific DLL references.
-5. Inventory package dependencies and .NET Framework-only APIs.
-6. [x] Add side-by-side SDK-style `pepperspray/pepperspray.net8.csproj` targeting `net8.0-windows` x64 with PackageReference dependencies; preserve the old csproj unchanged.
-7. [x] Windows CI and owner-local restore/build passed: main server build 42 warnings / 0 errors; adapter harness build 0 warnings / 0 errors.
-8. [x] Run `tools/Pepperspray.DatabaseSmokeTest`: owner confirmed .NET 8 connection, seven tables, Dapper INSERT/SELECT and BIGINT tick round-trip.
-9. Inventory all legacy `DatabaseConnection` methods and preserve their signatures/query semantics in a MariaDB adapter.
-10. [x] Compile and run `tools/Pepperspray.DatabaseAdapterTest`; owner output confirms 43 PASS assertions against seven MariaDB connection-local temporary tables.
-11. [x] Add `Database.MariaDb.Service.cs`, preserving the `Read`/`Write` callback API, using MySqlConnector pooling and a reader/writer lock to retain legacy write serialization.
-12. [x] Owner confirmed 47 PASS locally: 4 service lifecycle/concurrency probes + 43 legacy CRUD assertions across seven connection-local temporary tables.
-13. [x] Windows CI and owner-local restore/build passed for `pepperspray/pepperspray.net8.csproj` and the adapter harness. Main server process startup, DI runtime behaviour, and client compatibility remain unverified; do not switch solution entry point or expose listeners yet.
+1. [ ] Resolve UnityEngine dependency identity mismatch: Networking requests UnityEngine 1.0.0.0, while the copied DLL and .deps.json report 0.0.0.0. Establish DLL provenance and test a compatibility-preserving fix before changing runtime binaries.
+2. [ ] Owner Windows checkout: verify branch, clean worktree, exact HEAD and SDK pin.
+3. [ ] Run the read-only Windows preflight; record OS/MSBuild/NuGet/Node/npm and resolve missing-reference questions through source audit only.
+4. [ ] Confirm the generated runtime XML remains loopback-only; keep credentials in process environment and out of logs/repository.
+5. [x] Start the .NET 8 server in Debug; owner console confirms Chat/REST/Login listener binds. Clean shutdown evidence remains pending.
+6. [x] Run `Test-PeppersprayLocal.ps1`; owner output confirms Chat/Login TCP reachability and REST `/health` HTTP 200/body `ok`.
+7. [~] Database smoke test confirms MariaDB 10.11.16 connectivity, all seven permanent legacy tables and isolated Dapper INSERT/SELECT + BIGINT tick round-trip. Still verify DB operations through the running main server process and persistence after restart.
+8. [ ] Build repeatable two-client protocol coverage for authentication, reconnect, room/group membership and event/chat delivery; preserve legacy wire names, payload formats and sequencing.
+9. [ ] Start the unchanged Node proxy loopback-only only after backend listeners pass; verify proxy-to-chat upstream.
+10. [ ] Record each result in `docs/TEST_RESULTS.md` with exact commit, environment, commands, expected/actual output and redacted logs.
 
+**Not yet verified:** successful CoreServer welcome-message serialization after resolving UnityEngine identity mismatch, server-process MariaDB connection/CRUD and restart persistence, clean shutdown, real game-client login, two-client room/group/chat behaviour and Socket.IO proxy integration.
+
+The next hands-on gate requires the owner's Windows environment. GitHub-hosted CI cannot prove access to that machine's local MariaDB instance or its authorized game client.
+ 
 ## Update protocol
 
 At the end of each work session, update completed tasks and evidence, blockers, changed files/commit SHA, tests and next actions. Never mark build or runtime work complete solely because code was written.
+
+
+**Legacy assembly compatibility investigation (in progress)**
+- Confirmed the repository tracks both legacy binaries from the 2019 history; their original external provenance is unknown.
+- Confirmed UnityEngine binary version 0.0.0.0 vs Networking AssemblyRef 1.0.0.0; source and runtime UnityEngine files are byte-identical.
+- Added a .NET 8 Windows diagnostic harness to test the original serialization path and a temporary-copy-only AssemblyRef alignment experiment. No production binary or wire-protocol code changed. Awaiting Windows execution and output review.
+
+
+**Legacy serializer test update:** owner-run round-trip of the original NodeServerEvent passed in a custom collectible AssemblyLoadContext that explicitly resolves DLLs by simple name. This validates serialization after successful dependency resolution, but does not validate the default .NET 8 application resolver used by the main server. Next: default-context and exact Parser.SerializeMessage reproduction. No production assembly metadata has been changed.
+
+
+**Default resolver probe added:** the diagnostic project now compiles the production Parser.cs/Message.cs and calls Parser.SerializeMessage under the test app's default AssemblyLoadContext. The project references the same two legacy DLLs as dependencies (rather than loose copied content), and the test fails if the default-context probe fails. Awaiting Windows execution/CI; no production binaries changed.
+
+
+**Diagnostic harness compile fix:** owner found CS0234 for `pepperspray.CIO` while compiling linked Parser.cs. Verified the namespace import was unused in Parser.cs and removed only that directive. Runtime behavior and protocol unchanged. Awaiting rerun/CI.
+
+
+**Default .NET 8 resolver finding:** owner confirmed the production-linked Parser fails under default resolution with FileNotFoundException for UnityEngine 1.0.0.0 while the custom AssemblyLoadContext serialization round-trip passes. Added a diagnostic-only default-context Resolving callback for UnityEngine to test explicit path resolution; awaiting owner run. No production code change.
+
+
+**UnityEngine resolver implementation added:** owner proved the app-local AssemblyLoadContext.Default.Resolving fallback lets production-linked Parser.SerializeMessage produce a 42-byte frame; legacy NodeServerEvent round-trip passes. Added a shared production LegacyAssemblyResolver, configured before server startup, and changed the test to call that exact resolver. Awaiting Windows CI, server rebuild, and live TCP verification. No binary/protocol edits.
+
+
+## 2026-12-15 runtime update
+
+- Owner rebuilt `pepperspray.net8.csproj`: PASS, 0 errors, one NETSDK1206 RID warning concerning `alpine-x64` in SQLitePCLRaw.
+- Owner reran `Pepperspray.LegacyAssemblyTest`: PASS. The production-linked Parser path using the production LegacyAssemblyResolver generated a 42-byte frame; legacy NodeServerEvent round-trip passed.
+- Owner started the main .NET 8 server successfully. ChatManager initialized; CoreServer 127.0.0.1:8081, REST 127.0.0.1:8080, LoginServer 127.0.0.1:8082 all reported listening. No UnityEngine FileNotFoundException appeared.
+- MariaDB is **not yet proven connected by the main process**: Database.Inject builds the connection string, while actual connection open is lazy and occurs on Read/Write. Startup alone is not DB connectivity evidence.
+- Next: run Test-PeppersprayLocal while server remains active, rerun DatabaseAdapterTest, then trigger a real protocol/login request to exercise the main process DB service.
+
+
+## 2026-12-15 — Owner loopback and MariaDB adapter test update
+
+- Owner reran `Test-PeppersprayLocal.ps1` with the server running: Chat TCP, Login TCP and REST `/health` all PASS (3/3).
+- The server log showed the smoke test's short-lived TCP probes connecting and immediately closing. LoginServer consequently reported an empty packet; CoreServer reported a client-side reset (SocketException 10053) after sending its initial greeting. This is expected for this listener-only smoke test: the script does not send a login/game protocol payload.
+- Owner ran `Pepperspray.DatabaseAdapterTest`: PASS, 47/47 checks (4 Database.Read/Write lifecycle/concurrency probes plus 43 legacy CRUD assertions). All seven connection-local TEMPORARY tables were used; permanent application rows were not changed.
+- Coverage includes User, Character, PhotoSlot, FriendLiaison, Gift, OfflineMessage and BlacklistRecord CRUD, BIGINT tick mapping, transaction rollback/commit, and serialized writes.
+- Non-fatal warning: CS8603 nullable return warning in `Database.MariaDb.cs`.
+- Added `tools/Pepperspray.LoginIntegrationTest`, a loopback-only test harness that creates a random disposable User row, sends the legacy LoginServer address/login events, verifies the main server's DB read/write and token rotation, and removes the row. The harness has not yet been run by the owner.
+- Next: with the Debug server still running, execute `dotnet run --project tools/Pepperspray.LoginIntegrationTest/Pepperspray.LoginIntegrationTest.csproj`. Then review logs for login response and successful cleanup. This does not yet test CoreServer character login or game-client compatibility.
+
+
+- Windows CI run [49503505816](https://github.com/FORME-TEAMS/pepperspray/actions/runs/49503505816) PASS for commit `ea290a5a40d8219d1eb0bc62ba30cef208875571`. It restored/built the .NET 8 server, built the MariaDB adapter and new LoginIntegrationTest harnesses, ran protocol payload redaction checks, and ran the legacy assembly binding/serialization probe. This CI run does not connect to the owner's local MariaDB or run the live login integration test.
+
+
+## 2026-12-15 — Login integration negative-path coverage added
+
+- Extended `tools/Pepperspray.LoginIntegrationTest` to run three isolated LoginServer sessions against one random disposable account: valid credentials (`answer=ok`), incorrect password hash (`answer=fail`), and unsupported protocol version (`answer=expired`).
+- After the successful login, the test records the persisted token and `LastSeenAt`; after both rejected attempts, it checks that neither value changed.
+- The harness still deletes the synthetic account in `finally`, uses only loopback `127.0.0.1:8082`, restricts the database name to `pepperspray_dev`, and never prints the returned session token.
+- Windows CI for the latest commit is running; no live owner MariaDB/login execution has been performed. CoreServer/game-client compatibility remains untested.
+
+
+- Expanded LoginIntegrationTest (valid login, invalid password, unsupported protocol, and post-rejection DB state checks) builds successfully on Windows CI: run [49558516794](https://github.com/FORME-TEAMS/pepperspray/actions/runs/49558516794), commit `167c16a103640df202fc1186b61589287ca80cea`; harness build reported 0 warnings and 0 errors. The workflow's protocol redaction and legacy binary serialization checks also passed. Live MariaDB/LoginServer execution remains pending on the owner's local server.

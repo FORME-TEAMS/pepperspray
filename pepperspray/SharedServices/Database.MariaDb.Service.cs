@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.Threading;
 using MySqlConnector;
 
@@ -97,7 +98,27 @@ namespace pepperspray.SharedServices
                 var connectionString = this.GetConnectionString();
                 using (var connection = new MariaDbDatabaseConnection(connectionString))
                 {
-                    action(connection);
+                    connection.BeginTransaction();
+                    try
+                    {
+                        action(connection);
+                        connection.CommitTransaction();
+                    }
+                    catch
+                    {
+                        try
+                        {
+                            connection.RollbackTransaction();
+                        }
+                        catch (Exception rollbackException)
+                        {
+                            // Preserve the original write exception while still
+                            // surfacing rollback failures to diagnostic listeners.
+                            Trace.TraceError("MariaDB rollback failed: {0}", rollbackException);
+                        }
+
+                        throw;
+                    }
                 }
             }
             finally

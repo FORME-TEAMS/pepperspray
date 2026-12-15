@@ -63,8 +63,14 @@ namespace pepperspray.SharedServices
     {
       var character = this.characterService.FindAndAuthorize(token, recipientId);
 
-      List<OfflineMessage> messages = this.db.Read((c) => c.OfflineMessageFind(character.Id).ToList());
-      this.db.Write((c) => c.OfflineMessageDelete(character.Id));
+      List<OfflineMessage> messages = new List<OfflineMessage>();
+      this.db.Write((c) =>
+      {
+        // Fetch and remove the queue in one transaction so concurrent polls
+        // cannot both receive the same offline messages.
+        messages = c.OfflineMessageFind(character.Id).ToList();
+        c.OfflineMessageDelete(character.Id);
+      });
 
       return messages;
     }

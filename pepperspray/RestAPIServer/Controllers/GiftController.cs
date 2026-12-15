@@ -71,7 +71,7 @@ namespace pepperspray.RestAPIServer.Controllers
       {
         Request.HandleException(req, e);
 
-        if (e is CharacterService.NotAuthorizedException || e is CharacterService.NotFoundException || e is FormatException)
+        if (e is CharacterService.NotAuthorizedException || e is CharacterService.NotFoundException || e is GiftsService.NotFoundException || e is FormatException)
         {
           return req.FailureResponse();
         }
@@ -97,7 +97,7 @@ namespace pepperspray.RestAPIServer.Controllers
       {
         Request.HandleException(req, e);
 
-        if (e is CharacterService.NotAuthorizedException || e is CharacterService.NotFoundException || e is FormatException)
+        if (e is CharacterService.NotAuthorizedException || e is CharacterService.NotFoundException || e is GiftsService.NotFoundException || e is FormatException)
         {
           return req.FailureResponse();
         }
@@ -122,7 +122,7 @@ namespace pepperspray.RestAPIServer.Controllers
       catch (Exception e)
       {
         Request.HandleException(req, e);
-        if (e is CharacterService.NotAuthorizedException || e is CharacterService.NotFoundException || e is FormatException)
+        if (e is CharacterService.NotAuthorizedException || e is CharacterService.NotFoundException || e is GiftsService.NotFoundException || e is FormatException)
         {
           return req.FailureResponse();
         }

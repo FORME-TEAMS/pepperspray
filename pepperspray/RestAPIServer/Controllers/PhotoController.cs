@@ -31,7 +31,7 @@ namespace pepperspray.RestAPIServer.Controllers
       s.StaticRoutes.Add(HttpMethod.POST, "/upload2.php", this.Upload);
       s.StaticRoutes.Add(HttpMethod.POST, "/setavatar", this.SetAvatar);
       s.StaticRoutes.Add(HttpMethod.POST, "/deletephoto", this.DeletePhoto);
-      s.DynamicRoutes.Add(HttpMethod.GET, new Regex("^/photos/(.*?)\\.jpg$"), this.DownloadPhoto);
+      s.DynamicRoutes.Add(HttpMethod.GET, new Regex("^/photos/([a-fA-F0-9]{32})\\.jpg$"), this.DownloadPhoto);
     }
 
     internal HttpResponse DownloadPhoto(HttpRequest req)
@@ -91,8 +91,24 @@ namespace pepperspray.RestAPIServer.Controllers
         {
           Log.Information("Uploading photo for {uid}, slot {slot} from client {ip}:{port}", uid, slot, req.SourceIp, req.SourcePort);
           var hash = this.storage.Save(file.Data);
-          this.photoService.SetPhoto(token, uid, slot, hash);
-          return req.TextResponse("ok=" + hash);
+          try
+          {
+            var previousHash = this.photoService.SetPhoto(token, uid, slot, hash);
+            if (!String.IsNullOrWhiteSpace(previousHash) && !previousHash.Equals(hash, StringComparison.Ordinal))
+            {
+              this.storage.Delete(previousHash);
+            }
+
+            return req.TextResponse("ok=" + hash);
+          }
+          catch
+          {
+            // The image is not referenced by a character if the database
+            // update fails; remove the newly uploaded files instead of
+            // leaving an orphan on disk.
+            this.storage.Delete(hash);
+            throw;
+          }
         }
       }
       catch (Exception e)
@@ -150,7 +166,7 @@ namespace pepperspray.RestAPIServer.Controllers
         var id = Convert.ToUInt32(req.GetFormParameter("uid"));
         var slot = req.GetFormParameter("slot");
 
-        Log.Debug("Client {endpoint} setting avatar of {id} to {slot}", req.GetEndpoint(), req.GetEndpoint(), id, slot);
+        Log.Debug("Client {endpoint} setting avatar of {id} to {slot}", req.GetEndpoint(), id, slot);
         this.photoService.SetAvatar(token, id, slot);
         return req.TextResponse("ok");
       }

@@ -7,7 +7,6 @@ using System.Threading.Tasks;
 
 using Serilog;
 using RSG;
-using Newtonsoft.Json;
 using pepperspray.CIO;
 using pepperspray.SharedServices;
 using pepperspray.Utils;
@@ -42,7 +41,9 @@ namespace pepperspray.LoginServer
         {
           return client.EventStream().Map(ev =>
           {
-            Log.Debug("LoginServer client {endpoint} processing command {cmd}", client.ConnectionEndpoint, JsonConvert.SerializeObject(ev));
+            var commandName = ev.First().ToString();
+            Log.Debug("LoginServer client {endpoint} processing command {cmd} with {argumentCount} arguments",
+              client.ConnectionEndpoint, commandName, Math.Max(0, ev.Count() - 1));
 
             switch (ev.First().ToString())
             {
@@ -63,15 +64,18 @@ namespace pepperspray.LoginServer
                 }
 
                 var token = ev.ElementAt(1).ToString();
+                client.Token = token;
                 try
                 {
                   var previousClient = this.FindClient(token);
-                  client.Token = token;
                   client.LoggedCharacter = previousClient.LoggedCharacter;
                 }
                 catch (NotFoundException) {}
 
-                this.loggedClients[token] = client;
+                lock (this)
+                {
+                  this.loggedClients[token] = client;
+                }
                 break;
 
               case "login request":
@@ -89,6 +93,7 @@ namespace pepperspray.LoginServer
                   this.loginService.CheckProtocolVersion(protocolVersion);
 
                   var user = this.loginService.Login(client.ConnectionEndpoint, username, passwordHash);
+                  client.Token = user.Token;
                   lock(this)
                   {
                     this.loggedClients[user.Token] = client;
@@ -123,14 +128,12 @@ namespace pepperspray.LoginServer
           })
           .Catch(e =>
           {
-            Log.Warning("Caught exception during LoginServer: {exception}, terminating connection of {endpoint}/{token}", e, client.ConnectionEndpoint, client.Token);
-            if (client.Token != null && this.loggedClients.ContainsKey(client.Token))
-            {
-              this.loggedClients.Remove(client.Token);
-            }
+            Log.Warning("Caught exception during LoginServer: {exception}, terminating connection of {endpoint}",
+              e, client.ConnectionEndpoint);
           })
           .Then(() =>
           {
+            this.RemoveClientIfCurrent(client);
             if (client.IsConnectionAlive)
             {
               client.Terminate();
@@ -139,6 +142,24 @@ namespace pepperspray.LoginServer
         });
 
       return task.Then(a => Nothing.Resolved());
+    }
+
+    private void RemoveClientIfCurrent(Client client)
+    {
+      if (client.Token == null)
+      {
+        return;
+      }
+
+      lock (this)
+      {
+        Client currentClient;
+        if (this.loggedClients.TryGetValue(client.Token, out currentClient)
+          && Object.ReferenceEquals(currentClient, client))
+        {
+          this.loggedClients.Remove(client.Token);
+        }
+      }
     }
 
     internal bool HasClient(string token)
@@ -235,16 +256,22 @@ namespace pepperspray.LoginServer
     internal IPromise<Nothing> Broadcast(params object[] data)
     {
       var promises = new List<IPromise<Nothing>>();
-      lock(this)
+      string[] tokens;
+
+      lock (this)
       {
-        foreach (var token in this.loggedClients.Keys)
+        // Snapshot the keys so a failed client can be removed while the
+        // broadcast is being dispatched without invalidating enumeration.
+        tokens = this.loggedClients.Keys.ToArray();
+      }
+
+      foreach (var token in tokens)
+      {
+        try
         {
-          try
-          {
-            this.Emit(token, data);
-          }
-          catch (NotFoundException) { }
+          promises.Add(this.Emit(token, data));
         }
+        catch (NotFoundException) { }
       }
 
       return Combined.Promise(promises);
