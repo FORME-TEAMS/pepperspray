@@ -1,6 +1,5 @@
 using System.Net.Sockets;
 using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
 using MySqlConnector;
 
@@ -88,78 +87,90 @@ try
     Console.WriteLine("Temporary login account created in pepperspray_dev.");
     Console.WriteLine("Connecting to the main Pepperspray LoginServer at 127.0.0.1:8082.");
 
-    using var client = new TcpClient { NoDelay = true };
-    await client.ConnectAsync(loginHost, loginPort);
-    await using var stream = client.GetStream();
+    var successfulResponse = await SendLoginRequestAsync(
+        testUsername, testPasswordHash, "web");
+    var answerLine = FindResponseLine(successfulResponse, "answer=");
+    var responseTokenLine = FindResponseLine(successfulResponse, "token=");
 
-    // The legacy listener expects an address announcement before login.
-    // Send it as its own TCP receive before sending the login request.
-    var addressEvent = JsonSerializer.SerializeToUtf8Bytes(
-        new object[] { "addr", "::ffff:127.0.0.1" });
-    await stream.WriteAsync(addressEvent);
-    await stream.FlushAsync();
-    await Task.Delay(200);
-
-    var loginEvent = JsonSerializer.SerializeToUtf8Bytes(
-        new object[] { "login request", testUsername, testPasswordHash, "web" });
-    await stream.WriteAsync(loginEvent);
-    await stream.FlushAsync();
-
-    var responseBytes = await ReadJsonResponseAsync(stream, TimeSpan.FromSeconds(8));
-    using var responseDocument = JsonDocument.Parse(responseBytes);
-    var response = responseDocument.RootElement;
-
-    if (response.ValueKind != JsonValueKind.Array ||
-        response.GetArrayLength() < 2 ||
-        response[0].GetString() != "login response")
-    {
-        throw new InvalidOperationException("LoginServer returned an unexpected response envelope.");
-    }
-
-    var responseText = response[1].GetString() ?? string.Empty;
-    var responseLines = responseText.Split(
-        new[] { '\r', '\n' },
-        StringSplitOptions.RemoveEmptyEntries);
-    var answerLine = responseLines.FirstOrDefault(
-        line => line.StartsWith("answer=", StringComparison.Ordinal));
-    var responseTokenLine = responseLines.FirstOrDefault(
-        line => line.StartsWith("token=", StringComparison.Ordinal));
-
-    if (answerLine != "answer=ok" || string.IsNullOrEmpty(responseTokenLine))
+    if (answerLine != "answer=ok" ||
+        string.IsNullOrEmpty(responseTokenLine) ||
+        responseTokenLine.Length == "token=".Length)
     {
         throw new InvalidOperationException(
             "LoginServer did not return answer=ok with a session token. Response payload was: " +
-            string.Join(" | ", responseLines.Where(line => line.StartsWith("answer=", StringComparison.Ordinal))));
+            (answerLine ?? "no answer field"));
     }
 
     var responseToken = responseTokenLine["token=".Length..];
+    string storedToken;
+    long successfulLastSeenTicks;
 
-    await using var verify = new MySqlCommand(
+    await using (var verify = new MySqlCommand(
         "SELECT Token, LastSeenAt FROM `User` WHERE Username=@Username LIMIT 1;",
-        database);
-    verify.Parameters.AddWithValue("@Username", testUsername);
-    await using var reader = await verify.ExecuteReaderAsync();
-
-    if (!await reader.ReadAsync())
+        database))
     {
-        throw new InvalidOperationException("The main server removed the disposable test account unexpectedly.");
-    }
+        verify.Parameters.AddWithValue("@Username", testUsername);
+        await using var reader = await verify.ExecuteReaderAsync();
 
-    var storedToken = reader.GetString(0);
-    var storedLastSeenTicks = reader.GetInt64(1);
+        if (!await reader.ReadAsync())
+        {
+            throw new InvalidOperationException("The main server removed the disposable test account unexpectedly.");
+        }
+
+        storedToken = reader.GetString(0);
+        successfulLastSeenTicks = reader.GetInt64(1);
+    }
 
     if (storedToken == initialToken ||
         storedToken != responseToken ||
-        storedLastSeenTicks <= 0)
+        successfulLastSeenTicks <= 0)
     {
         throw new InvalidOperationException(
             "Login response and persisted session update did not match.");
     }
 
-    Console.WriteLine("PASS: main LoginServer accepted the login request.");
+    Console.WriteLine("PASS: main LoginServer accepted the valid login request.");
     Console.WriteLine("PASS: main server Database.Read found the temporary account.");
     Console.WriteLine("PASS: main server Database.Write persisted a rotated session token and LastSeenAt.");
     Console.WriteLine("PASS: login response token matches the token persisted in MariaDB.");
+
+    var invalidPasswordResponse = await SendLoginRequestAsync(
+        testUsername, "wrong-" + testPasswordHash, "web");
+    if (FindResponseLine(invalidPasswordResponse, "answer=") != "answer=fail")
+    {
+        throw new InvalidOperationException(
+            "LoginServer did not reject the deliberately incorrect password hash.");
+    }
+
+    Console.WriteLine("PASS: invalid password receives answer=fail.");
+
+    var unsupportedProtocolResponse = await SendLoginRequestAsync(
+        testUsername, testPasswordHash, "0");
+    if (FindResponseLine(unsupportedProtocolResponse, "answer=") != "answer=expired")
+    {
+        throw new InvalidOperationException(
+            "LoginServer did not reject the unsupported protocol version.");
+    }
+
+    Console.WriteLine("PASS: unsupported protocol version receives answer=expired.");
+
+    await using (var verifyAfterRejections = new MySqlCommand(
+        "SELECT Token, LastSeenAt FROM `User` WHERE Username=@Username LIMIT 1;",
+        database))
+    {
+        verifyAfterRejections.Parameters.AddWithValue("@Username", testUsername);
+        await using var reader = await verifyAfterRejections.ExecuteReaderAsync();
+
+        if (!await reader.ReadAsync() ||
+            reader.GetString(0) != storedToken ||
+            reader.GetInt64(1) != successfulLastSeenTicks)
+        {
+            throw new InvalidOperationException(
+                "A rejected login attempt unexpectedly changed the stored session token or LastSeenAt.");
+        }
+    }
+
+    Console.WriteLine("PASS: rejected login attempts leave the valid session token and LastSeenAt unchanged.");
     testSucceeded = true;
 }
 catch (Exception exception)
@@ -203,12 +214,62 @@ finally
 
 if (testSucceeded && cleanupSucceeded)
 {
-    Console.WriteLine("RESULT: PASS — the running Pepperspray LoginServer completed a real login handshake and main-process MariaDB read/write round-trip.");
+    Console.WriteLine("RESULT: PASS — valid login, invalid-password rejection, unsupported-protocol rejection, and main-process MariaDB state checks all passed.");
     return 0;
 }
 
 Console.Error.WriteLine("RESULT: FAIL — inspect the error above. Do not treat this as a game-client compatibility test.");
 return 1;
+
+static async Task<string[]> SendLoginRequestAsync(
+    string username,
+    string passwordHash,
+    string protocolVersion)
+{
+    using var client = new TcpClient { NoDelay = true };
+    await client.ConnectAsync(loginHost, loginPort);
+    await using var stream = client.GetStream();
+
+    // The legacy LoginServer expects the address announcement and login request
+    // as separate receive events on the same connection.
+    var addressEvent = JsonSerializer.SerializeToUtf8Bytes(
+        new object[] { "addr", "::ffff:127.0.0.1" });
+    await stream.WriteAsync(addressEvent);
+    await stream.FlushAsync();
+    await Task.Delay(200);
+
+    var loginEvent = JsonSerializer.SerializeToUtf8Bytes(
+        new object[] { "login request", username, passwordHash, protocolVersion });
+    await stream.WriteAsync(loginEvent);
+    await stream.FlushAsync();
+
+    var responseBytes = await ReadJsonResponseAsync(stream, TimeSpan.FromSeconds(8));
+    using var responseDocument = JsonDocument.Parse(responseBytes);
+    var response = responseDocument.RootElement;
+
+    if (response.ValueKind != JsonValueKind.Array ||
+        response.GetArrayLength() < 2 ||
+        response[0].GetString() != "login response" ||
+        response[1].ValueKind != JsonValueKind.String)
+    {
+        throw new InvalidOperationException("LoginServer returned an unexpected response envelope.");
+    }
+
+    return GetResponseLines(response[1].GetString() ?? string.Empty);
+}
+
+static string[] GetResponseLines(string responseText)
+{
+    return responseText.Split(
+        new[] { '\r', '\n' },
+        StringSplitOptions.RemoveEmptyEntries);
+}
+
+static string? FindResponseLine(string[] responseLines, string prefix)
+{
+    return responseLines.FirstOrDefault(
+        line => line.StartsWith(prefix, StringComparison.Ordinal));
+}
 
 static async Task<byte[]> ReadJsonResponseAsync(NetworkStream stream, TimeSpan timeout)
 {
@@ -241,6 +302,10 @@ static async Task<byte[]> ReadJsonResponseAsync(NetworkStream stream, TimeSpan t
         }
 
         received.Write(buffer, 0, count);
+        if (received.Length > 65536)
+        {
+            throw new InvalidDataException("LoginServer response exceeded the 64 KiB test limit.");
+        }
 
         try
         {
