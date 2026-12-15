@@ -588,3 +588,12 @@ Record every build, startup, protocol, database and feature test here. Do not ma
 - **Actual result:** all steps passed, including .NET 8 server restore/build, MariaDB adapter harness build, new `Pepperspray.LoginIntegrationTest` build, protocol payload redaction tests, and legacy assembly binding/serialization compatibility probe.
 - **Result:** **PASS** for Windows CI build/static checks.
 - **Limitations:** CI does not connect to the owner's local MariaDB, start the server, or execute the live login integration harness. Owner execution of `Pepperspray.LoginIntegrationTest` remains pending.
+
+
+### 2026-12-15 — Expanded LoginServer integration harness Windows build PASS
+
+- **Branch/commit:** `feature/chat-runtime-reliability` / `167c16a103640df202fc1186b61589287ca80cea`
+- **Workflow:** [Windows .NET 8 server build — run 49558516794](https://github.com/FORME-TEAMS/pepperspray/actions/runs/49558516794)
+- **Actual result:** workflow completed **success**. The server and MariaDB harness built; the expanded `Pepperspray.LoginIntegrationTest` built with **0 warnings / 0 errors**; seven protocol payload-redaction assertions passed; the legacy resolver/parser/binary-serialization round-trip probe passed.
+- **New integration assertions prepared for owner execution:** valid login returns `answer=ok` and persists the rotated token/LastSeenAt; invalid password returns `answer=fail`; unsupported protocol returns `answer=expired`; both rejected attempts must leave the valid token and LastSeenAt unchanged. The synthetic user is deleted in `finally`.
+- **Limitations:** GitHub CI only builds the integration harness; it does not start Pepperspray or connect to the owner's MariaDB. No live login result or game-client compatibility is claimed.
