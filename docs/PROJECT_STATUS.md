@@ -198,3 +198,6 @@ At the end of each work session, update completed tasks and evidence, blockers, 
 - Non-fatal warning: CS8603 nullable return warning in `Database.MariaDb.cs`.
 - Added `tools/Pepperspray.LoginIntegrationTest`, a loopback-only test harness that creates a random disposable User row, sends the legacy LoginServer address/login events, verifies the main server's DB read/write and token rotation, and removes the row. The harness has not yet been run by the owner.
 - Next: with the Debug server still running, execute `dotnet run --project tools/Pepperspray.LoginIntegrationTest/Pepperspray.LoginIntegrationTest.csproj`. Then review logs for login response and successful cleanup. This does not yet test CoreServer character login or game-client compatibility.
+
+
+- Windows CI run [49503505816](https://github.com/FORME-TEAMS/pepperspray/actions/runs/49503505816) PASS for commit `ea290a5a40d8219d1eb0bc62ba30cef208875571`. It restored/built the .NET 8 server, built the MariaDB adapter and new LoginIntegrationTest harnesses, ran protocol payload redaction checks, and ran the legacy assembly binding/serialization probe. This CI run does not connect to the owner's local MariaDB or run the live login integration test.
