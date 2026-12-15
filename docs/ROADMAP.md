@@ -1,7 +1,7 @@
 # Pepperspray Remastered — Roadmap
 
 **Roadmap version:** 2.0  
-**Status:** Windows .NET 8 build PASS; owner LegacyAssemblyTest PASS; owner main-server startup PASS with CoreServer/REST/Login listeners on loopback and no UnityEngine load exception. MariaDB main-process connection, real login, and two-client protocol compatibility remain unverified  
+**Status:** Windows .NET 8 build PASS; owner LegacyAssemblyTest PASS; owner main-server startup PASS; owner loopback smoke test PASS (3/3); owner MariaDB adapter/service harness PASS (47/47). A disposable main-process LoginServer/MariaDB integration probe has been added; owner execution, CoreServer client login and two-client protocol compatibility remain pending  
 **Legacy baseline:** `master` at `e6afef4a49666d6c45630d3844a96dbb2328d414`  
 **Active development branch:** `feature/chat-runtime-reliability` (PR #3 into `recovery/direct-net8-mariadb`)  
 **Server OS:** Windows only  
@@ -118,11 +118,11 @@ The .NET 8 server project and MariaDB adapter now build on Windows CI. The lates
 5. [ ] Set MariaDB connection values only in the launching PowerShell process. Enter the password without echoing it; never commit or paste it.
 6. [x] Run `recovery/scripts/Start-Pepperspray.ps1 -Configuration Debug`; owner output confirms Chat, REST and Login bound to loopback. Clean shutdown remains pending.
 7. [x] In a second PowerShell window, run `recovery/scripts/Test-PeppersprayLocal.ps1`; owner output confirms Chat/Login TCP and REST `/health` HTTP 200/body `ok`.
-8. [ ] Verify the running server's MariaDB CRUD/read/write and restart persistence using disposable test data. Subcheck complete: Pepperspray.DatabaseSmokeTest connected to MariaDB 10.11.16, found all seven permanent legacy tables and passed an isolated Dapper INSERT/SELECT plus BIGINT .NET-tick round-trip. Main-server-process CRUD and restart persistence remain open.
-9. [ ] Add real protocol tests for two clients: login, reconnect, room join/leave, group membership and chat/event delivery. Capture exact legacy request/response payloads and compare without changing message names or serialization.
+8. [~] MariaDB adapter/service harness now passes 47/47 checks (4 Database.Read/Write lifecycle/concurrency probes plus 43 legacy CRUD assertions) against seven connection-local temporary tables. Run `tools/Pepperspray.LoginIntegrationTest` against the already-running main server to verify its real LoginServer request triggers Database.Read/Write against MariaDB; restart persistence remains open.
+9. [ ] After the main-process login probe passes, add authorized two-client protocol tests: CoreServer login, reconnect, room join/leave, group membership and chat/event delivery. Capture exact legacy request/response payloads and compare without changing message names or serialization.
 10. [ ] Only after listener and DB startup pass, start the unchanged Socket.IO proxy loopback-only and verify its upstream connection.
 11. [ ] Update `docs/TEST_RESULTS.md` with machine, commit, commands, expected/actual results and redacted logs. Mark each gate separately; do not infer client compatibility from `/health`.
 
-**Current exit gate:** validate live loopback reachability and a database operation through the production service, then trigger a real login/protocol request. The UnityEngine assembly identity mismatch is handled by the app-local default-context resolver; owner harness and main-server startup passed without the previous FileNotFoundException. MariaDB main-process connection/CRUD and restart persistence remain open. Two-client protocol compatibility remains a separate later gate.
+**Current exit gate:** run `dotnet run --project .\tools\Pepperspray.LoginIntegrationTest\Pepperspray.LoginIntegrationTest.csproj` while the Debug server is running. This probe creates a random disposable account in `pepperspray_dev`, sends the legacy LoginServer `addr` and `login request` JSON events, verifies `answer=ok` and that the main process persisted the rotated session token/LastSeenAt, then deletes the test row. Keep the server loopback-only. The 3/3 listener smoke test and 47/47 adapter/service harness are already PASS. Restart persistence, CoreServer player authentication, and two-client room/chat compatibility remain open.
 
 Do not claim a successful build, MariaDB process connection, server startup, login, room/chat behaviour or client compatibility until its corresponding test has actually passed.
