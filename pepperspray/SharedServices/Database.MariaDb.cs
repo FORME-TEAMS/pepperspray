@@ -442,6 +442,29 @@ namespace pepperspray.SharedServices
             return (uint)nextBalance;
         }
 
+        internal void UserResetLoginStatusForManagement(uint userId)
+        {
+            var adminFlags = this.ExecuteScalar<int?>(
+                "SELECT AdminFlags FROM `User` WHERE Id=@Id FOR UPDATE;",
+                new { Id = userId });
+
+            if (!adminFlags.HasValue)
+            {
+                throw new Database.NotFoundException();
+            }
+
+            // Match the existing in-game administrative command: accounts with
+            // any admin flags must never be modified through player management.
+            if (adminFlags.Value > 0)
+            {
+                throw new Database.ManagementProtectedAccountException();
+            }
+
+            this.Execute(
+                "UPDATE `User` SET Status=NULL WHERE Id=@Id;",
+                new { Id = userId });
+        }
+
         internal User UserFindForManagement(uint id)
         {
             return this.FindUser(

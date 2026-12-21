@@ -226,6 +226,56 @@ namespace pepperspray.Management
                 return account == null ? Results.NotFound() : Results.Json(account);
             });
 
+            this.application.MapPost("/api/accounts/{accountId}/status/reset",
+                (uint accountId, ManagementAccountStatusResetRequest request) =>
+                {
+                    var reason = (request?.Reason ?? string.Empty).Trim();
+                    if (reason.Length < 3 || reason.Length > 200)
+                    {
+                        return Results.BadRequest(new
+                        {
+                            error = "invalid_reason",
+                            minimumLength = 3,
+                            maximumLength = 200
+                        });
+                    }
+
+                    ManagementAuditLog.Record(
+                        "account.login_status_reset.requested", accountId, reason, "pending");
+
+                    try
+                    {
+                        this.database.ResetManagementLoginStatus(accountId);
+                        ManagementAuditLog.Record(
+                            "account.login_status_reset.completed", accountId, reason, "applied");
+
+                        return Results.Json(new
+                        {
+                            accountId,
+                            loginResponse = "ok",
+                            state = "reset"
+                        });
+                    }
+                    catch (Database.NotFoundException)
+                    {
+                        ManagementAuditLog.Record(
+                            "account.login_status_reset.completed", accountId, reason, "account_not_found");
+                        return Results.NotFound(new { error = "account_not_found", accountId });
+                    }
+                    catch (Database.ManagementProtectedAccountException)
+                    {
+                        ManagementAuditLog.Record(
+                            "account.login_status_reset.completed", accountId, reason, "protected_admin_account");
+                        return Results.Conflict(new { error = "protected_admin_account", accountId });
+                    }
+                    catch
+                    {
+                        ManagementAuditLog.Record(
+                            "account.login_status_reset.completed", accountId, reason, "failed");
+                        throw;
+                    }
+                });
+
             this.application.MapPost("/api/accounts/{accountId}/currency",
                 (uint accountId, ManagementCurrencyAdjustmentRequest request) =>
                 {

@@ -20,6 +20,10 @@ namespace pepperspray.SharedServices
         {
         }
 
+        internal sealed class ManagementProtectedAccountException : Exception
+        {
+        }
+
         private string connectionString = string.Empty;
         private readonly ReaderWriterLockSlim operationLock = new ReaderWriterLockSlim(LockRecursionPolicy.NoRecursion);
 
@@ -269,6 +273,15 @@ namespace pepperspray.SharedServices
                 updatedBalance = connection.UserAdjustCurrencyForManagement(accountId, delta);
             });
             return updatedBalance;
+        }
+
+        /// <summary>
+        /// Clears a custom login response status so the legacy login response
+        /// falls back to its normal "ok" value. Administrator accounts are protected.
+        /// </summary>
+        internal void ResetManagementLoginStatus(uint accountId)
+        {
+            this.Write(connection => connection.UserResetLoginStatusForManagement(accountId));
         }
 
         private string GetConnectionString()

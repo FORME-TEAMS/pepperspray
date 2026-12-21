@@ -285,3 +285,8 @@ Source implementation only; API binding, live room moderation effects and concur
 ### Management host lifecycle — bounded stop and disposal
 
 Integrated `ManagementWebServer.RegisterShutdownHandlers()` into the main process. Ctrl+C and process-exit paths now invoke an idempotent stop routine, await Kestrel shutdown with a five-second bound, log only the exception type on failure, and dispose the host. This closes the management listener cleanly during process termination. The other legacy listeners still lack shared cancellation/disposal contracts; full multi-listener graceful shutdown remains open and is not claimed complete. Source-only change; no build or runtime test executed.
+
+
+### Management account operations — safe login response status reset
+
+Added `POST /api/accounts/{accountId}/status/reset`. The legacy `User.Status` value is not a canonical account-state flag: LoginService writes it directly to the protocol's `answer=` response and defaults empty values to `ok`. The new operation therefore exposes only a narrow reset to NULL (restoring the default response), not arbitrary status strings or a misleading ban switch. MariaDB locks the account row with `FOR UPDATE`, rejects missing accounts, and protects every account with nonzero AdminFlags, matching the existing in-game player-management restriction. The API requires a 3–200 character reason and writes pending/completion audit records. This does not revoke existing sessions or implement server-side account bans; those remain separate work requiring a dedicated authorization gate. Source-only implementation; no build or tests run.

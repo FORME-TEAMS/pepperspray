@@ -35,6 +35,7 @@ If the token is absent or shorter than 32 characters, protected API routes retur
 | GET /api/sessions | Online session age and idle time; no session token or remote endpoint |
 | GET /api/accounts?limit=50 | Account summaries; limit is clamped to 1–100 |
 | GET /api/accounts/{accountId} | One account and safe character summaries |
+| POST /api/accounts/{accountId}/status/reset | Clear a non-admin account's custom login response status; restores the default `ok` response |
 | GET /api/rooms | Active room summaries |
 | GET /api/rooms/{identifier} | One room's safe operational settings |
 | PUT /api/rooms/{identifier}/settings | Update moderation and visibility settings on a non-permanent room; requires a reason |
@@ -52,6 +53,18 @@ Account and character projections intentionally omit password hashes, session to
 ## Audited administrative operations
 
 All mutations require the management token and a successful audit append before the action is attempted. If the initial audit append fails, the operation must not proceed.
+
+### Reset account login response status
+
+POST /api/accounts/{accountId}/status/reset
+
+JSON body:
+
+    {
+      "reason": "Restore normal login response after support review"
+    }
+
+This clears the legacy `User.Status` field for a non-admin account. The login response builder then falls back to `answer=ok`. This is **not** an account ban/unban or a general account activation control: the legacy field is emitted directly in the login protocol response, and changing it does not reliably revoke an issued session or enforce server-side access denial. Accounts with any admin flags are protected and return HTTP 409. A missing account returns 404. The request is audited before the database transaction.
 
 ### Adjust account currency
 
