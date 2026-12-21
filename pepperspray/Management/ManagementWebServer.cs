@@ -1,6 +1,8 @@
 using System;
 using System.Diagnostics;
 using System.Net;
+using System.Security.Cryptography;
+using System.Text;
 using System.Threading.Tasks;
 
 using Microsoft.AspNetCore.Builder;
@@ -27,12 +29,14 @@ namespace pepperspray.Management
         private ChatManager chatManager;
         private Database database;
         private Configuration config;
+        private string managementToken;
 
         public void Inject()
         {
             this.chatManager = DI.Get<ChatManager>();
             this.database = DI.Get<Database>();
             this.config = DI.Get<Configuration>();
+            this.managementToken = Environment.GetEnvironmentVariable("PEPPERSPRAY_MANAGEMENT_TOKEN");
         }
 
         internal IPromise<Nothing> Listen()
@@ -62,6 +66,42 @@ namespace pepperspray.Management
                 {
                     context.Response.StatusCode = StatusCodes.Status403Forbidden;
                     return;
+                }
+
+                // Keep liveness and basic process status available to local probes.
+                // All account/session/world/configuration data requires an explicit
+                // high-entropy management token supplied in a request header.
+                var requestPath = context.Request.Path;
+                var requiresManagementToken =
+                    requestPath.StartsWithSegments("/api") &&
+                    !requestPath.Equals(new PathString("/api/status"));
+
+                if (requiresManagementToken)
+                {
+                    if (string.IsNullOrEmpty(this.managementToken) || this.managementToken.Length < 32)
+                    {
+                        context.Response.StatusCode = StatusCodes.Status503ServiceUnavailable;
+                        await context.Response.WriteAsJsonAsync(new
+                        {
+                            error = "management_auth_not_configured",
+                            message = "Set PEPPERSPRAY_MANAGEMENT_TOKEN to a random value of at least 32 characters."
+                        });
+                        return;
+                    }
+
+                    var suppliedToken = context.Request.Headers["X-Management-Token"].ToString();
+                    var expectedBytes = Encoding.UTF8.GetBytes(this.managementToken);
+                    var suppliedBytes = Encoding.UTF8.GetBytes(suppliedToken);
+                    if (suppliedBytes.Length != expectedBytes.Length ||
+                        !CryptographicOperations.FixedTimeEquals(expectedBytes, suppliedBytes))
+                    {
+                        context.Response.StatusCode = StatusCodes.Status401Unauthorized;
+                        await context.Response.WriteAsJsonAsync(new
+                        {
+                            error = "management_auth_required"
+                        });
+                        return;
+                    }
                 }
 
                 context.Response.Headers["Cache-Control"] = "no-store";

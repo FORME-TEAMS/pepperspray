@@ -177,3 +177,10 @@ Added read-only local management endpoints:
 The MariaDB adapter uses dedicated management projections. The account list/detail queries select empty constants instead of password-hash/token columns; character management projections do not select appearance or private profile JSON. The endpoints are read-only and remain bound to loopback. Account mutation, ban/suspension, password reset and currency changes are intentionally not exposed until management authentication and audit logging are implemented.
 
 **Validation state:** source implementation only. Build, route binding, SQL compatibility, pagination and runtime behaviour are deferred to the consolidated test phase.
+
+
+### Management API authentication boundary
+
+Added token authentication for every management API route except the intentionally minimal `GET /api/status` process probe. `GET /health` remains a local liveness check. Protected endpoints require `X-Management-Token`, compared using a fixed-time byte comparison. The token is read from `PEPPERSPRAY_MANAGEMENT_TOKEN`; it must contain at least 32 characters. If it is absent or too short, protected routes fail closed with HTTP 503 rather than silently exposing account/session data. Invalid or missing tokens receive HTTP 401. The token is never included in responses or logs.
+
+This increment does not yet add browser login/session cookies, CSRF-protected write operations, role separation or admin action audit records. All current management routes remain GET-only. Validation is deferred to the consolidated test phase.
