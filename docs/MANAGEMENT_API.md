@@ -158,3 +158,8 @@ The operation uses the normal player kick/offline lifecycle rather than directly
 ### Management host shutdown
 
 The main process registers a Ctrl+C handler and a process-exit fallback for the management host. On either path, the host is stopped with a bounded five-second timeout and disposed; repeated shutdown signals are idempotent. This is a scoped lifecycle improvement for the management HTTP host. The legacy Core, Login and Watson REST listeners do not yet expose coordinated cancellation/disposal contracts, so this must not be interpreted as full graceful shutdown of every server subsystem.
+
+
+### REST listener shutdown
+
+The main process requests the Watson REST listener to stop on Ctrl+C and process exit, alongside the CoreServer and LoginServer TCP accept loops. This is a bounded lifecycle request only; in-flight REST request draining and disposal semantics still require runtime verification against the pinned Watson 2.1.7 package.

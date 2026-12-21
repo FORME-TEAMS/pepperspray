@@ -300,3 +300,13 @@ Added an explicit stop path to the shared CIO TCP listener. Closing the listener
 **Scope limitation:** this does not yet coordinate shutdown of the Watson REST listener or provide a single awaited drain for active player/login connections. The management Kestrel host still has its own bounded stop handler. Full multi-listener shutdown remains open until the REST library lifecycle and active connection-drain semantics are verified.
 
 **Validation:** source-only change; no build, unit test, server startup or runtime test executed, per the current instruction to defer testing until module implementation is complete.
+
+
+
+### REST listener lifecycle — Watson 2.1.7
+
+The REST listener now retains a synchronized lifecycle state and exposes an idempotent stop method. The method invokes Watson 2.x `Server.Stop()` and reports shutdown failures by exception type only. Startup refuses to create a second server instance or to start after shutdown has been requested. The main process now requests stop for the Watson REST listener alongside CoreServer and LoginServer on Ctrl+C and process exit.
+
+**Scope limitation:** this requests listener shutdown; it does not yet prove that all in-flight HTTP handlers have drained or that Watson has disposed every internal resource. This remains a source-only implementation until the consolidated Windows build and shutdown integration tests are run.
+
+**Validation:** no build, test, server startup or runtime test executed.

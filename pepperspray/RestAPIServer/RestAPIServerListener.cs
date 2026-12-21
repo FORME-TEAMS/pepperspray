@@ -25,6 +25,8 @@ namespace pepperspray.RestAPIServer
     private LoginService loginService;
     private Configuration config;
     private Server server;
+    private readonly object lifecycleLock = new object();
+    private bool stopped;
 
     public void Inject()
     {
@@ -32,13 +34,66 @@ namespace pepperspray.RestAPIServer
       this.loginService = DI.Get<LoginService>();
     }
 
+    internal void Stop()
+    {
+      Server current;
+      lock (this.lifecycleLock)
+      {
+        if (this.stopped)
+        {
+          return;
+        }
+
+        this.stopped = true;
+        current = this.server;
+      }
+
+      if (current == null)
+      {
+        return;
+      }
+
+      try
+      {
+        // Watson 2.x exposes Stop() to terminate its HttpListener accept loop.
+        current.Stop();
+        Log.Information("REST API server stop requested.");
+      }
+      catch (Exception exception)
+      {
+        Log.Warning("REST API server shutdown failed ({exceptionType}).",
+          exception.GetType().Name);
+      }
+    }
+
     internal IPromise<Nothing> Listen()
     {
+      lock (this.lifecycleLock)
+      {
+        if (this.stopped)
+        {
+          throw new ObjectDisposedException("RestAPIServerListener");
+        }
+        if (this.server != null)
+        {
+          throw new InvalidOperationException("REST API server has already been started.");
+        }
+      }
+
       var ip = this.config.RestAPIServerAddress.ToString();
       var port = this.config.RestAPIServerPort;
       Log.Information("Binding {server} server to {ip}:{port}", "RestAPI", ip, port);
 
-      this.server = new Server(ip, port, false, DefaultRoute);
+      var createdServer = new Server(ip, port, false, DefaultRoute);
+      lock (this.lifecycleLock)
+      {
+        if (this.stopped)
+        {
+          createdServer.Stop();
+          throw new ObjectDisposedException("RestAPIServerListener");
+        }
+        this.server = createdServer;
+      }
 
       this.server.StaticRoutes.Add(HttpMethod.GET, "/health", this.Health);
       this.server.StaticRoutes.Add(HttpMethod.GET, "/getmoney", this.GetMoney);
