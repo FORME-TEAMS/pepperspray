@@ -566,3 +566,7 @@ Removed the `File.Exists` pre-check from the shared photo cleanup helper. On Win
 ### Remove authentication token from photo-service logs
 
 The photo persistence service previously included the raw session token in a debug log when setting a character photo. Removed the token from the structured log template and arguments while retaining the character, slot, and asset hash context needed for diagnostics. This prevents credentials from being copied into application logs and downstream log aggregation. Source-only change; build and tests remain deferred.
+
+### Redact credentials and request payloads from REST/service logs
+
+Hardened the shared REST exception logger: it no longer records raw query strings or request bodies, which can contain bearer/session tokens, password hashes, CAPTCHA tokens, and profile data. It records the route without its query string, client endpoint, and exception type. Removed raw session-token values from CharacterService debug and warning messages while retaining non-secret character/operation context. The legacy printData parameter remains for call-site compatibility but no longer enables payload logging. Source-only change; build and tests remain deferred.

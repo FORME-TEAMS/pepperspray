@@ -92,7 +92,7 @@ namespace pepperspray.SharedServices
 
     internal Character CreateCharacter(string name, string sex, string token)
     {
-      Log.Debug("Client {token} creating character {name}/{sex}", token, name, sex);
+      Log.Debug("Client creating character {name}/{sex}", name, sex);
 
       User user = null;
       try
@@ -127,7 +127,7 @@ namespace pepperspray.SharedServices
 
     internal void UpdateCharacter(uint id, string token, string newName, string newSex)
     {
-      Log.Debug("Client {token} updating character {uid} - new {name}/{sex}", token, id, newName, newSex);
+      Log.Debug("Client updating character {uid} - new {name}/{sex}", id, newName, newSex);
 
       var character = this.FindAndAuthorize(token, id);
       if (character.Name.ToLower() != newName.ToLower())
@@ -137,7 +137,7 @@ namespace pepperspray.SharedServices
 
       if (character.Sex != newSex)
       {
-        Log.Debug("Character sex of {uid} has been changed by {token}, reseting appearance to default.", id, token);
+        Log.Debug("Character sex of {uid} has changed; resetting appearance to default.", id);
         character.Appearance = this.GetDefaultAppearance(newSex);
       }
 
@@ -149,7 +149,7 @@ namespace pepperspray.SharedServices
 
     internal void UpdateCharacterAppearance(string token, uint id, string data)
     {
-      Log.Debug("Client {token} updating character appearance of {uid}", token, id);
+      Log.Debug("Client updating character appearance of {uid}", id);
 
       var character = this.FindAndAuthorize(token, id);
       if (!character.Appearance.Equals(data))
@@ -161,7 +161,7 @@ namespace pepperspray.SharedServices
 
     internal void ResetCharacterAppearances(string token)
     {
-      Log.Debug("Client {token} reseting character appearances", token);
+      Log.Debug("Client resetting character appearances");
 
       var user = this.db.Read((c) => c.UserFindByToken(token));
       var characters = this.db.Read((c) => c.CharactersFindByUser(user));
@@ -174,7 +174,7 @@ namespace pepperspray.SharedServices
 
     internal void SetCharacterSpouse(string token, uint id, uint spouseId)
     {
-      Log.Debug("Client {token} updating character {id} spouse to {spouseId}", token, id, spouseId);
+      Log.Debug("Client updating character {id} spouse to {spouseId}", id, spouseId);
 
       if (id == 0 || spouseId == 0 || id == spouseId)
       {
@@ -186,7 +186,7 @@ namespace pepperspray.SharedServices
 
       if (!this.actionsAuthenticator.AuthenticateAndFullfillMarryAgreement(character.Name, spouse.Name))
       {
-        Log.Warning("Client {token} from {id} failed to set character spouse of {spouseId} - not authenticated!", token, id, spouseId);
+        Log.Warning("Client from {id} failed to set character spouse of {spouseId} - not authenticated!", id, spouseId);
         throw new NotAuthorizedException();
       }
 
@@ -233,7 +233,7 @@ namespace pepperspray.SharedServices
         }
         catch (LoginServerListener.NotFoundException)
         {
-          Log.Warning("Failed to notify {token} about failed marry operation - not found on login server!", token);
+          Log.Warning("Failed to notify client about failed marry operation - login server session not found.");
         }
 
         throw;
@@ -247,7 +247,7 @@ namespace pepperspray.SharedServices
 
     internal void UnsetCharacterSpouse(string token, uint id)
     {
-      Log.Debug("Client {token} removing character {id} spouse", token, id);
+      Log.Debug("Client removing character {id} spouse", id);
 
       var character = this.FindAndAuthorize(token, id);
       uint previousSpouseId = 0;
@@ -270,12 +270,12 @@ namespace pepperspray.SharedServices
             }
             else
             {
-              Log.Warning("Client {token} of {id} found an inconsistent spouse link to {spouseId}", token, id, spouse.Id);
+              Log.Warning("Client of {id} found an inconsistent spouse link to {spouseId}", id, spouse.Id);
             }
           }
           catch (Database.NotFoundException)
           {
-            Log.Warning("Client {token} of {id} - spouse {spouseId} not found during divorce", token, id, storedCharacter.SpouseId);
+            Log.Warning("Client of {id} - spouse {spouseId} not found during divorce", id, storedCharacter.SpouseId);
           }
 
           storedCharacter.SpouseId = 0;
@@ -296,7 +296,7 @@ namespace pepperspray.SharedServices
 
     internal void DeleteCharacter(string token, uint id)
     {
-      Log.Debug("Client {token} deleting character {uid}", token, id);
+      Log.Debug("Client deleting character {uid}", id);
 
       var character = this.FindAndAuthorize(token, id);
       uint previousSpouseId = 0;
@@ -388,7 +388,7 @@ namespace pepperspray.SharedServices
 
     internal void UpdateCharacterProfile(string token, uint id, string json)
     {
-      Log.Debug("Client {token} updating character profile of {uid}", token, id);
+      Log.Debug("Client updating character profile of {uid}", id);
 
       var character = this.FindAndAuthorize(token, id);
       character.ProfileJSON = json;

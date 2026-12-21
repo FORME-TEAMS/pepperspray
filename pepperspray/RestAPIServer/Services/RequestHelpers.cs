@@ -14,7 +14,10 @@ namespace pepperspray.RestAPIServer.Services
   {
     internal static void HandleException(HttpRequest req, Exception e, bool printData = true)
     {
-      Log.Warning("Client {endpoint} failed to requests {url} ({params}) - {exception}", req.GetEndpoint(), req.RawUrlWithQuery, printData ? req.GetFormParametersString() : null, e);
+      // Request bodies and query strings may contain bearer tokens, password hashes,
+      // captcha tokens, or other credentials. Log only the route and exception.
+      Log.Warning("Client {endpoint} failed request {url} ({exceptionType}).",
+        req.GetEndpoint(), req.RawUrlWithoutQuery, e.GetType().Name);
     }
 
     internal static HttpResponse FailureResponse(this HttpRequest req)
