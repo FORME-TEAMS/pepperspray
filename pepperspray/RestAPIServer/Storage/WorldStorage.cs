@@ -8,6 +8,9 @@ namespace pepperspray.RestAPIServer.Storage
 {
   internal class WorldStorage
   {
+    internal sealed class OversizeException : Exception { }
+
+    internal const long MaxWorldSizeBytes = 64L * 1024L * 1024L;
     private static string defaultWorldUid = "2";
 
     private readonly uint worldCacheCapacity;
@@ -76,9 +79,23 @@ namespace pepperspray.RestAPIServer.Storage
       byte[] worldData;
       using (var memoryStream = new MemoryStream())
       {
-        // Read the incoming stream once. Multipart streams are not guaranteed
-        // to support seeking, so never rewind the caller's stream.
-        dataStream.CopyTo(memoryStream);
+        // Bound world uploads before allocating the final in-memory copy.
+        // Multipart parsing has already produced the request stream, but this
+        // prevents a second unbounded allocation and oversized disk writes.
+        var buffer = new byte[81920];
+        long totalBytes = 0;
+        int bytesRead;
+        while ((bytesRead = dataStream.Read(buffer, 0, buffer.Length)) > 0)
+        {
+          totalBytes += bytesRead;
+          if (totalBytes > WorldStorage.MaxWorldSizeBytes)
+          {
+            throw new OversizeException();
+          }
+
+          memoryStream.Write(buffer, 0, bytesRead);
+        }
+
         worldData = memoryStream.ToArray();
       }
 

@@ -501,6 +501,11 @@ Added cleanup around `ConnectPlayer` for already-accepted and tracked TCP connec
 Hardened the accept pipeline so a socket is closed if `Client` construction fails after accept, with cleanup errors logged by exception type while the original initialization error is rethrown. If shutdown wins the race after accept, the client is terminated and the pipeline returns a null sentinel; the following stage now skips `EventStream` command processing entirely. This prevents a shutdown-rejected client from processing login or token commands after termination. Source-only change; build and tests remain deferred.
 
 
+### Bounded world asset uploads
+
+Added a 64 MiB maximum for world asset streams. The storage layer now reads the incoming stream in bounded chunks and aborts before allocating the final byte array or writing a temporary file when the limit is exceeded. The REST endpoint returns HTTP 413 for this specific condition and retains existing authorization/error behavior. This limits secondary memory and disk consumption; it does not replace an upstream HTTP request-body limit because Watson has already materialized the multipart request. Source-only change; build and tests remain deferred.
+
+
 ### REST listener rejected-start cleanup
 
 Closed a narrow startup/shutdown race in the Watson REST listener. If shutdown wins after the Watson server object is constructed but before it is published as the active listener, cleanup is now performed outside the lifecycle lock and guarded independently. A Watson Stop failure is logged by exception type and no longer masks the intended ObjectDisposedException. The listener is not published after the shutdown gate has closed. Source-only change; build and tests remain deferred.

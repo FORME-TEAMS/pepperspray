@@ -88,6 +88,13 @@ namespace pepperspray.RestAPIServer.Controllers
       catch (Exception e)
       {
         Request.HandleException(req, e, false);
+        if (e is WorldStorage.OversizeException)
+        {
+          Log.Warning("Client {ip}:{port} attempted to upload a world larger than {maximumBytes} bytes",
+            req.SourceIp, req.SourcePort, WorldStorage.MaxWorldSizeBytes);
+          return new HttpResponse(req, 413, null);
+        }
+
         if (e is CharacterService.NotAuthorizedException || e is CharacterService.NotFoundException)
         {
           return req.FailureResponse();
