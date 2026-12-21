@@ -154,6 +154,31 @@ namespace pepperspray.Management
                 return account == null ? Results.NotFound() : Results.Json(account);
             });
 
+            this.application.MapPost("/api/players/{characterId:uint}/disconnect",
+                (uint characterId, ManagementDisconnectRequest request) =>
+                {
+                    var reason = (request?.Reason ?? string.Empty).Trim();
+                    if (reason.Length > 200)
+                    {
+                        return Results.BadRequest(new { error = "reason_too_long", maximumLength = 200 });
+                    }
+
+                    if (string.IsNullOrWhiteSpace(reason))
+                    {
+                        reason = "Disconnected by local administrator";
+                    }
+
+                    ManagementAuditLog.Record("player.disconnect.requested", characterId, reason, "pending");
+                    var disconnected = this.chatManager.DisconnectPlayerForManagement(characterId, reason);
+                    ManagementAuditLog.Record(
+                        "player.disconnect.completed", characterId, reason,
+                        disconnected ? "accepted" : "player_not_online");
+
+                    return disconnected
+                        ? Results.Accepted($"/api/players/{characterId}", new { characterId, state = "disconnecting" })
+                        : Results.NotFound(new { error = "player_not_online", characterId });
+                });
+
             this.application.MapGet("/api/rooms", () =>
                 Results.Json(this.chatManager.GetManagementRoomsSnapshot()));
 

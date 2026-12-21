@@ -349,5 +349,24 @@ namespace pepperspray.ChatServer
     }
 
 
+
+    internal bool DisconnectPlayerForManagement(uint characterId, string reason)
+    {
+      lock (this)
+      {
+        var player = this.World.FindPlayerById(characterId);
+        if (player == null || !player.IsLoggedIn)
+        {
+          return false;
+        }
+
+        // KickPlayer performs the normal player-offline event path before
+        // terminating the socket, keeping game state and service listeners aligned.
+        this.Sink(this.KickPlayer(player, reason));
+        return true;
+      }
+    }
+
+
   }
 }

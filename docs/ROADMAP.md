@@ -184,3 +184,12 @@ The MariaDB adapter uses dedicated management projections. The account list/deta
 Added token authentication for every management API route except the intentionally minimal `GET /api/status` process probe. `GET /health` remains a local liveness check. Protected endpoints require `X-Management-Token`, compared using a fixed-time byte comparison. The token is read from `PEPPERSPRAY_MANAGEMENT_TOKEN`; it must contain at least 32 characters. If it is absent or too short, protected routes fail closed with HTTP 503 rather than silently exposing account/session data. Invalid or missing tokens receive HTTP 401. The token is never included in responses or logs.
 
 This increment does not yet add browser login/session cookies, CSRF-protected write operations, role separation or admin action audit records. All current management routes remain GET-only. Validation is deferred to the consolidated test phase.
+
+
+### Management web — first audited player operation
+
+Added authenticated `POST /api/players/{characterId}/disconnect`. The endpoint accepts an optional reason (maximum 200 characters), locates the active player under the ChatManager lock, and uses the existing `KickPlayer` lifecycle so normal offline events and socket termination are preserved. It does not modify account credentials or persistent character records.
+
+Every accepted request writes append-only JSONL audit records under `peppersprayData/management/audit.jsonl`, recording UTC time, action, target character ID, reason, outcome and a non-secret actor label. The management token itself is never recorded. Audit writing occurs before the disconnect attempt; if the audit file cannot be written, the request fails before the player operation. The endpoint is protected by the management-token middleware and remains loopback-only.
+
+**Validation state:** source implementation only. Audit file permissions/rotation, request binding, disconnect lifecycle and concurrent duplicate requests remain to be verified in the consolidated test phase.

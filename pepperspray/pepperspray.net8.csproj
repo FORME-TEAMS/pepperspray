@@ -87,6 +87,7 @@
     <Compile Include="SharedServices\Models\Client.cs" />
     <Compile Include="LoginServer\LoginServerListener.cs" />
     <Compile Include="Management\ManagementWebServer.cs" />
+    <Compile Include="Management\ManagementAuditLog.cs" />
     <Compile Include="SharedServices\LoginService.cs" />
     <Compile Include="RestAPIServer\Services\RequestHelpers.cs" />
     <Compile Include="RestAPIServer\Storage\WorldStorage.cs" />
