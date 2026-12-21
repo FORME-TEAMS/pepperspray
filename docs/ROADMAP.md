@@ -484,3 +484,8 @@ Serialized the management Kestrel host startup path with its lifecycle lock. A c
 ### CoreServer accept/shutdown race
 
 Hardened the accepted-connection pipeline against the race where a TCP accept completes just as the CoreServer shutdown gate closes. Connections rejected by the gate are now closed and excluded from PlayerHandle creation, preventing a closed socket from entering the player stream and normal logout path. Cleanup exceptions are logged by type. Accepted connections continue through the existing tracked-connection lifecycle. Source-only change; no build or tests executed.
+
+
+### MariaDB idempotency index validation
+
+Tightened the read-only schema readiness check to verify that `IX_ManagementIdempotency_AccountCreated` is not unique, matching migration 002's ordinary non-unique `KEY` definition. The check already validates the index's ordered `(AccountId, CreatedAtUtc)` columns; it now also validates `NON_UNIQUE = 1` for every index column. No schema mutation is performed. Source-only change; no build or tests executed.
