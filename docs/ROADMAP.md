@@ -439,3 +439,8 @@ Added protected `GET /api/operations/status`, keyed by the original `Idempotency
 ### Management audit completion failure handling
 
 The currency-adjustment and login-status-reset endpoints now distinguish a committed database operation from a failed JSONL completion-audit append. They return an explicit HTTP 503 `operation_completed_audit_write_failed` response containing the known committed/replayed state (and the balance for currency), while logging the audit append exception. The pre-mutation pending audit remains fail-closed so the mutation is not dispatched when its intent record cannot be written.
+
+
+### Management HTTP resource bounds
+
+The loopback management Kestrel host now caps request bodies at 64 KiB, request-header completion at 10 seconds, and keep-alive at 30 seconds. These limits are applied before endpoint execution and are sized for the existing small administrative JSON payloads. Runtime behaviour and boundary cases remain pending the consolidated Windows test stage.

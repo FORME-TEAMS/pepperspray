@@ -122,7 +122,16 @@ namespace pepperspray.Management
             // Bind explicitly to IPv4 loopback. The management surface must not
             // become reachable from a LAN or the public Internet by configuration.
             builder.WebHost.ConfigureKestrel(options =>
-                options.Listen(IPAddress.Loopback, Port));
+            {
+                options.Listen(IPAddress.Loopback, Port);
+
+                // Management endpoints accept only small JSON commands. Bound
+                // request bodies and connection waits to limit resource retention
+                // by oversized or deliberately slow local requests.
+                options.Limits.MaxRequestBodySize = 64 * 1024;
+                options.Limits.RequestHeadersTimeout = TimeSpan.FromSeconds(10);
+                options.Limits.KeepAliveTimeout = TimeSpan.FromSeconds(30);
+            });
 
             this.application = builder.Build();
 

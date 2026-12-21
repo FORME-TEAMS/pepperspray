@@ -285,3 +285,8 @@ The endpoint returns only the digest-matched operation summary, never the raw ke
 ## Completion-audit write failures
 
 For the idempotent account currency and login-status-reset operations, a failure to append the completion event to the JSONL audit file is reported separately as HTTP 503 with `error: "operation_completed_audit_write_failed"`. The response states that the database operation completed (or was replayed), includes the committed currency balance for currency adjustments, and sets `reconciliationRequired: true`. It does not claim that the database mutation failed and does not request an automatic retry. The append failure is also written to the process log. The initial `requested/pending` audit event remains fail-closed: if it cannot be written, the mutation is not dispatched.
+
+
+## HTTP request resource limits
+
+The management Kestrel listener is bound to IPv4 loopback and applies a 64 KiB maximum request body, a 10-second request-header timeout, and a 30-second keep-alive timeout. The current management API accepts only small JSON command bodies; requests exceeding the body limit are rejected by Kestrel before endpoint execution. These limits do not alter the game TCP protocol or REST listener.
