@@ -11,6 +11,7 @@ using Microsoft.Extensions.Hosting;
 using RSG;
 using Serilog;
 using pepperspray.SharedServices;
+using pepperspray.ChatServer;
 
 namespace pepperspray.Management
 {
@@ -23,9 +24,11 @@ namespace pepperspray.Management
         internal const int Port = 8050;
 
         private WebApplication application;
+        private ChatManager chatManager;
 
         public void Inject()
         {
+            this.chatManager = DI.Get<ChatManager>();
         }
 
         internal IPromise<Nothing> Listen()
@@ -88,6 +91,15 @@ namespace pepperspray.Management
 
             this.application.MapGet("/api/status", () =>
                 Results.Json(ManagementRuntimeStatus.Capture()));
+
+            this.application.MapGet("/api/world", () =>
+                Results.Json(this.chatManager.GetManagementWorldSnapshot()));
+
+            this.application.MapGet("/api/players", () =>
+                Results.Json(this.chatManager.GetManagementPlayersSnapshot()));
+
+            this.application.MapGet("/api/rooms", () =>
+                Results.Json(this.chatManager.GetManagementRoomsSnapshot()));
 
             this.application.StartAsync().GetAwaiter().GetResult();
 

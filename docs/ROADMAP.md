@@ -141,3 +141,17 @@ Initial backend surface:
 - No mutating/admin endpoints, player data, credentials, session tokens or database secrets are exposed by this first increment.
 
 **Validation state:** source implementation only. No build, startup, HTTP or security test has been run for this increment, per the current development instruction to finish module implementation before the consolidated test phase. Coordinated graceful shutdown, authenticated administrative actions, live player/room metrics, MariaDB diagnostics and the supplied final UI design remain open work.
+
+
+### Management web — live world read models
+
+The local management backend now also exposes read-only JSON snapshots:
+- `GET /api/world` — online player, active room, lobby and group counts.
+- `GET /api/players` — character ID/name, current lobby and group ID; session tokens and account credentials are never included.
+- `GET /api/rooms` — room identifier/name, owner, access mode, online count and persistence flags.
+
+The snapshots are created under the ChatManager world lock. All routes remain loopback-only and GET-only. These are management read models, not new game-protocol or legacy REST endpoints.
+
+### Authentication log hardening
+
+Removed the session token from the CoreServer character-login exception log. The diagnostic retains the character name and exception while avoiding credential/session material. This is a source change only; the log-redaction regression checks are deferred to the consolidated test phase.

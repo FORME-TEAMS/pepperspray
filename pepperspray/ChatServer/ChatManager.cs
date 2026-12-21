@@ -261,5 +261,66 @@ namespace pepperspray.ChatServer
         return false;
       }
     }
+
+    internal object GetManagementWorldSnapshot()
+    {
+      lock (this)
+      {
+        var players = this.World.Players.Where(player => player.IsLoggedIn).ToArray();
+        var rooms = this.World.UserRooms.ToArray();
+        var groups = players
+          .Where(player => player.CurrentGroup != null)
+          .Select(player => player.CurrentGroup.Identifier)
+          .Distinct()
+          .Count();
+
+        return new
+        {
+          onlinePlayers = players.Length,
+          activeRooms = rooms.Length,
+          activeLobbies = this.World.Lobbies.Count,
+          activeGroups = groups
+        };
+      }
+    }
+
+    internal object GetManagementPlayersSnapshot()
+    {
+      lock (this)
+      {
+        return this.World.Players
+          .Where(player => player.IsLoggedIn)
+          .Select(player => new
+          {
+            characterId = player.Id,
+            characterName = player.Name,
+            lobby = player.CurrentLobbyIdentifier,
+            groupId = player.CurrentGroup != null ? (int?)player.CurrentGroup.Identifier : null
+          })
+          .ToArray();
+      }
+    }
+
+    internal object GetManagementRoomsSnapshot()
+    {
+      lock (this)
+      {
+        return this.World.UserRooms
+          .Select(room => new
+          {
+            identifier = room.Identifier,
+            name = room.Name,
+            ownerId = room.OwnerId,
+            ownerName = room.OwnerName,
+            access = room.Access.ToString(),
+            onlinePlayers = room.NumberOfPlayers,
+            permanent = room.IsPermanent,
+            dangling = room.IsDangling
+          })
+          .ToArray();
+      }
+    }
+
+
   }
 }

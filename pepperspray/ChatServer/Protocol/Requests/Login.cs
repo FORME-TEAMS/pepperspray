@@ -110,7 +110,7 @@ namespace pepperspray.ChatServer.Protocol.Requests
       }
       catch (Exception e)
       {
-        Log.Warning("Failed to login character {name}/{token}: {exception}", this.name, this.token, e);
+        Log.Warning("Failed to login character {name}: {exception}", this.name, e);
         exception = new ErrorException("internal", Strings.INTERNAL_SERVER_ERROR);
       }
 
