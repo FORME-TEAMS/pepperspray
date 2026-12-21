@@ -71,6 +71,12 @@ namespace pepperspray.ChatServer.Game
 
     internal EventStream Stream;
 
+    private const double GameplayEventRatePerSecond = 60.0;
+    private const double GameplayEventBurstCapacity = 120.0;
+    private readonly object eventRateSync = new object();
+    private double availableGameplayEventTokens = GameplayEventBurstCapacity;
+    private long lastGameplayEventTimestamp = Stopwatch.GetTimestamp();
+
     internal string Digest
     {
       get
@@ -98,6 +104,28 @@ namespace pepperspray.ChatServer.Game
     internal PlayerHandle(EventStream stream)
     {
       this.Stream = stream;
+    }
+
+    internal bool TryAcceptGameplayEvent()
+    {
+      lock (this.eventRateSync)
+      {
+        var now = Stopwatch.GetTimestamp();
+        var elapsedSeconds = (now - this.lastGameplayEventTimestamp) / (double)Stopwatch.Frequency;
+        this.lastGameplayEventTimestamp = now;
+
+        this.availableGameplayEventTokens = Math.Min(
+          GameplayEventBurstCapacity,
+          this.availableGameplayEventTokens + Math.Max(0.0, elapsedSeconds) * GameplayEventRatePerSecond);
+
+        if (this.availableGameplayEventTokens < 1.0)
+        {
+          return false;
+        }
+
+        this.availableGameplayEventTokens -= 1.0;
+        return true;
+      }
     }
 
     public bool Equals(PlayerHandle other)

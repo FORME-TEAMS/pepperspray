@@ -25,6 +25,13 @@ namespace pepperspray.ChatServer
 
     internal IPromise<Nothing> Dispatch(PlayerHandle client, Message eventMsg)
     {
+      // PING frames are consumed by EventStream and never reach this dispatcher.
+      // Bound gameplay event processing per connection before parsing or dispatch.
+      if (!client.TryAcceptGameplayEvent())
+      {
+        return Nothing.Resolved();
+      }
+
       ARequest request = ARequest.Parse(client, this.server, eventMsg);
 
       if (request == null)
