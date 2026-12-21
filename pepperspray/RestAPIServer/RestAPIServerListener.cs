@@ -95,37 +95,77 @@ namespace pepperspray.RestAPIServer
         this.server = createdServer;
       }
 
-      this.server.StaticRoutes.Add(HttpMethod.GET, "/health", this.Health);
-      this.server.StaticRoutes.Add(HttpMethod.GET, "/getmoney", this.GetMoney);
-      this.server.StaticRoutes.Add(HttpMethod.POST, "/news.php", this.News);
-      this.server.StaticRoutes.Add(HttpMethod.POST, "/radio.php", this.Radio);
-
-      new Controllers.WorldController(this.server, new Storage.WorldStorage(this.config.Worlds.RamCacheCapacity));
-      new Controllers.CharacterController(this.server);
-      new Controllers.FriendsController(this.server);
-      new Controllers.LoginController(this.server);
-      new Controllers.PhotoController(this.server);
-      new Controllers.GiftController(this.server);
-      new Controllers.OfflineMessageController(this.server);
-      new Controllers.BlacklistController(this.server);
-
-      // Watson 2.1.7 starts its HttpListener asynchronously from the
-      // constructor. Wait for that background startup to finish before
-      // reporting the REST API as ready.
-      var startupDeadline = DateTime.UtcNow.AddSeconds(10);
-      while (!this.server.IsListening && DateTime.UtcNow < startupDeadline)
+      try
       {
-        Thread.Sleep(10);
-      }
+        createdServer.StaticRoutes.Add(HttpMethod.GET, "/health", this.Health);
+        createdServer.StaticRoutes.Add(HttpMethod.GET, "/getmoney", this.GetMoney);
+        createdServer.StaticRoutes.Add(HttpMethod.POST, "/news.php", this.News);
+        createdServer.StaticRoutes.Add(HttpMethod.POST, "/radio.php", this.Radio);
 
-      if (!this.server.IsListening)
+        new Controllers.WorldController(createdServer, new Storage.WorldStorage(this.config.Worlds.RamCacheCapacity));
+        new Controllers.CharacterController(createdServer);
+        new Controllers.FriendsController(createdServer);
+        new Controllers.LoginController(createdServer);
+        new Controllers.PhotoController(createdServer);
+        new Controllers.GiftController(createdServer);
+        new Controllers.OfflineMessageController(createdServer);
+        new Controllers.BlacklistController(createdServer);
+
+        // Watson 2.1.7 starts its HttpListener asynchronously from the
+        // constructor. Wait for that background startup to finish before
+        // reporting the REST API as ready.
+        var startupDeadline = DateTime.UtcNow.AddSeconds(10);
+        while (!createdServer.IsListening && DateTime.UtcNow < startupDeadline)
+        {
+          lock (this.lifecycleLock)
+          {
+            if (this.stopped)
+            {
+              throw new ObjectDisposedException("RestAPIServerListener");
+            }
+          }
+
+          Thread.Sleep(10);
+        }
+
+        lock (this.lifecycleLock)
+        {
+          if (this.stopped)
+          {
+            throw new ObjectDisposedException("RestAPIServerListener");
+          }
+        }
+
+        if (!createdServer.IsListening)
+        {
+          throw new InvalidOperationException("REST API listener did not start within 10 seconds.");
+        }
+
+        Log.Information("REST API server is listening on {ip}:{port}", ip, port);
+        return new Promise<Nothing>();
+      }
+      catch
       {
-        throw new InvalidOperationException("REST API listener did not start within 10 seconds.");
+        try
+        {
+          createdServer.Stop();
+        }
+        catch (Exception cleanupException)
+        {
+          Log.Warning("REST API startup cleanup failed ({exceptionType}).",
+            cleanupException.GetType().Name);
+        }
+
+        lock (this.lifecycleLock)
+        {
+          if (Object.ReferenceEquals(this.server, createdServer))
+          {
+            this.server = null;
+          }
+        }
+
+        throw;
       }
-
-      Log.Information("REST API server is listening on {ip}:{port}", ip, port);
-
-      return new Promise<Nothing>();
     }
 
     internal HttpResponse Health(HttpRequest req)
