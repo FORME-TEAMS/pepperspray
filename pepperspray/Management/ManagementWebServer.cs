@@ -1,0 +1,145 @@
+using System;
+using System.Diagnostics;
+using System.Net;
+using System.Threading.Tasks;
+
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.Http;
+using Microsoft.Extensions.Hosting;
+
+using RSG;
+using Serilog;
+using pepperspray.SharedServices;
+
+namespace pepperspray.Management
+{
+    /// <summary>
+    /// Local-only management HTTP host. This first increment deliberately exposes
+    /// read-only process diagnostics; administrative mutations are not registered.
+    /// </summary>
+    internal sealed class ManagementWebServer : IDIService
+    {
+        internal const int Port = 8050;
+
+        private WebApplication application;
+
+        public void Inject()
+        {
+        }
+
+        internal IPromise<Nothing> Listen()
+        {
+            if (this.application != null)
+            {
+                throw new InvalidOperationException("Management web server has already been started.");
+            }
+
+            var builder = WebApplication.CreateBuilder(new WebApplicationOptions
+            {
+                Args = Array.Empty<string>(),
+                ApplicationName = typeof(ManagementWebServer).Assembly.FullName
+            });
+
+            // Bind explicitly to IPv4 loopback. The management surface must not
+            // become reachable from a LAN or the public Internet by configuration.
+            builder.WebHost.ConfigureKestrel(options =>
+                options.Listen(IPAddress.Loopback, Port));
+
+            this.application = builder.Build();
+
+            this.application.Use(async (context, next) =>
+            {
+                var remoteAddress = context.Connection.RemoteIpAddress;
+                if (remoteAddress == null || !IPAddress.IsLoopback(remoteAddress))
+                {
+                    context.Response.StatusCode = StatusCodes.Status403Forbidden;
+                    return;
+                }
+
+                context.Response.Headers["Cache-Control"] = "no-store";
+                context.Response.Headers["X-Content-Type-Options"] = "nosniff";
+                context.Response.Headers["X-Frame-Options"] = "DENY";
+                context.Response.Headers["Referrer-Policy"] = "no-referrer";
+                context.Response.Headers["Content-Security-Policy"] =
+                    "default-src 'none'; base-uri 'none'; frame-ancestors 'none'";
+
+                await next();
+            });
+
+            this.application.MapGet("/", () =>
+                Results.Content(
+                    "<!doctype html><html lang=\"en\"><head><meta charset=\"utf-8\">" +
+                    "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">" +
+                    "<title>Pepperspray Management</title></head><body>" +
+                    "<main><h1>Pepperspray Management</h1>" +
+                    "<p>Management backend is running on the local machine.</p>" +
+                    "<p>The final interface layout will be added after the owner supplies the design.</p>" +
+                    "<p><a href=\"/api/status\">Read server process status</a></p></main>" +
+                    "</body></html>",
+                    "text/html; charset=utf-8"));
+
+            this.application.MapGet("/health", () => Results.Json(new
+            {
+                status = "ok",
+                service = "management-web",
+                timestampUtc = DateTimeOffset.UtcNow
+            }));
+
+            this.application.MapGet("/api/status", () =>
+                Results.Json(ManagementRuntimeStatus.Capture()));
+
+            this.application.StartAsync().GetAwaiter().GetResult();
+
+            Log.Information(
+                "Management web backend is listening on http://127.0.0.1:{port}",
+                Port);
+
+            // Match the existing long-lived listener contract. The host remains
+            // alive for the lifetime of the main process; coordinated shutdown
+            // is tracked as a separate runtime-lifecycle task.
+            return new Promise<Nothing>();
+        }
+    }
+
+    internal sealed class ManagementRuntimeStatus
+    {
+        public string Service { get; private set; }
+        public string State { get; private set; }
+        public int ProcessId { get; private set; }
+        public string RuntimeVersion { get; private set; }
+        public DateTimeOffset StartedAtUtc { get; private set; }
+        public DateTimeOffset CapturedAtUtc { get; private set; }
+        public double UptimeSeconds { get; private set; }
+        public long WorkingSetBytes { get; private set; }
+        public long ManagedMemoryBytes { get; private set; }
+        public double ProcessCpuSeconds { get; private set; }
+
+        private ManagementRuntimeStatus()
+        {
+        }
+
+        internal static ManagementRuntimeStatus Capture()
+        {
+            using (var process = Process.GetCurrentProcess())
+            {
+                var startedAt = new DateTimeOffset(process.StartTime.ToUniversalTime());
+                var capturedAt = DateTimeOffset.UtcNow;
+
+                return new ManagementRuntimeStatus
+                {
+                    Service = "pepperspray",
+                    State = "running",
+                    ProcessId = Environment.ProcessId,
+                    RuntimeVersion = Environment.Version.ToString(),
+                    StartedAtUtc = startedAt,
+                    CapturedAtUtc = capturedAt,
+                    UptimeSeconds = Math.Max(0, (capturedAt - startedAt).TotalSeconds),
+                    WorkingSetBytes = process.WorkingSet64,
+                    ManagedMemoryBytes = GC.GetTotalMemory(false),
+                    ProcessCpuSeconds = process.TotalProcessorTime.TotalSeconds
+                };
+            }
+        }
+    }
+}

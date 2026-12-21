@@ -16,6 +16,7 @@ using pepperspray.Utils;
 using pepperspray.ChatServer;
 using pepperspray.RestAPIServer;
 using pepperspray.LoginServer;
+using pepperspray.Management;
 using pepperspray.SharedServices;
 using System.Globalization;
 
@@ -60,7 +61,13 @@ namespace pepperspray
       var coreServer = DI.Get<ChatServerListener>();
       var externalServer = DI.Get<RestAPIServerListener>();
       var loginServer = DI.Get<LoginServerListener>();
-      Promise<Nothing>.Race(coreServer.Listen(), externalServer.Listen(), loginServer.Listen()).Join();
+      var managementWebServer = DI.Get<ManagementWebServer>();
+      Promise<Nothing>.Race(
+        coreServer.Listen(),
+        externalServer.Listen(),
+        loginServer.Listen(),
+        managementWebServer.Listen()
+      ).Join();
 
       return 0;
     }

@@ -1,7 +1,7 @@
 # Pepperspray Remastered — Roadmap
 
 **Roadmap version:** 2.0  
-**Status:** Windows .NET 8 build PASS; owner LegacyAssemblyTest PASS; owner main-server startup PASS; owner loopback smoke test PASS (3/3); owner MariaDB adapter/service harness PASS (47/47); Windows CI run #145 PASS at `268eb9a2df1bd9e80b079515b865e8583887f3b1`. The disposable main-process LoginServer/MariaDB integration probe builds successfully but still awaits owner execution; CoreServer client login and two-client protocol compatibility remain pending  
+**Status:** Management web backend implemented in source on `feature/chat-runtime-reliability` (loopback-only, read-only, port 8050; build/runtime validation deliberately deferred); Windows .NET 8 build PASS; owner LegacyAssemblyTest PASS; owner main-server startup PASS; owner loopback smoke test PASS (3/3); owner MariaDB adapter/service harness PASS (47/47); Windows CI run #145 PASS at `268eb9a2df1bd9e80b079515b865e8583887f3b1`. The disposable main-process LoginServer/MariaDB integration probe builds successfully but still awaits owner execution; CoreServer client login and two-client protocol compatibility remain pending  
 **Legacy baseline:** `master` at `e6afef4a49666d6c45630d3844a96dbb2328d414`  
 **Active development branch:** `feature/chat-runtime-reliability` (PR #3 into `recovery/direct-net8-mariadb`)  
 **Server OS:** Windows only  
@@ -126,3 +126,18 @@ The .NET 8 server project, MariaDB adapter harness and expanded main-process log
 **Current exit gate:** run `dotnet run --project .\tools\Pepperspray.LoginIntegrationTest\Pepperspray.LoginIntegrationTest.csproj` while the Debug server is running. This probe creates a random disposable account in `pepperspray_dev`, sends the legacy LoginServer `addr` and `login request` JSON events, verifies `answer=ok` and persisted token rotation/LastSeenAt, then checks `answer=fail` for a wrong password and `answer=expired` for an unsupported protocol. It also confirms rejected attempts do not mutate the valid session state, then deletes the test row. Keep the server loopback-only. The 3/3 listener smoke test and 47/47 adapter/service harness are already PASS. Restart persistence, CoreServer player authentication, and two-client room/chat compatibility remain open.
 
 Do not claim a successful build, MariaDB process connection, server startup, login, room/chat behaviour or client compatibility until its corresponding test has actually passed.
+
+
+## Management web backend — implementation increment
+
+The main process now starts a separate ASP.NET Core management host on `http://127.0.0.1:8050`. It is independent of the legacy REST API port and does not change game-protocol messages or existing REST routes.
+
+Initial backend surface:
+- `GET /` — temporary neutral placeholder page; final visual design is intentionally deferred until the owner supplies it.
+- `GET /health` — management-host liveness response.
+- `GET /api/status` — read-only process diagnostics: process ID, runtime version, start time, uptime, working set, managed memory and CPU time.
+- Kestrel binds explicitly to IPv4 loopback; a request-level loopback check rejects non-local clients.
+- Responses include no-store and baseline browser security headers.
+- No mutating/admin endpoints, player data, credentials, session tokens or database secrets are exposed by this first increment.
+
+**Validation state:** source implementation only. No build, startup, HTTP or security test has been run for this increment, per the current development instruction to finish module implementation before the consolidated test phase. Coordinated graceful shutdown, authenticated administrative actions, live player/room metrics, MariaDB diagnostics and the supplied final UI design remain open work.

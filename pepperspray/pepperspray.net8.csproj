@@ -86,6 +86,7 @@
     <Compile Include="SharedServices\FriendsService.cs" />
     <Compile Include="SharedServices\Models\Client.cs" />
     <Compile Include="LoginServer\LoginServerListener.cs" />
+    <Compile Include="Management\ManagementWebServer.cs" />
     <Compile Include="SharedServices\LoginService.cs" />
     <Compile Include="RestAPIServer\Services\RequestHelpers.cs" />
     <Compile Include="RestAPIServer\Storage\WorldStorage.cs" />
@@ -134,6 +135,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="BitArmory.ReCaptcha" Version="5.0.0" />
     <PackageReference Include="ChunkDecoder" Version="1.0.3" />
     <PackageReference Include="DotNetCross.Memory.Unsafe" Version="0.3.0" />
