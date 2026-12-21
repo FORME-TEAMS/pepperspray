@@ -153,6 +153,41 @@ namespace pepperspray.SharedServices
       this.LoadConfiguration();
     }
 
+
+    /// <summary>
+    /// Returns only non-secret runtime settings for the local management panel.
+    /// Mail credentials, reCAPTCHA secrets, token salts and passwords are excluded.
+    /// </summary>
+    internal object GetManagementSnapshot()
+    {
+      return new
+      {
+        chatServer = new
+        {
+          address = this.ChatServerAddress.ToString(),
+          port = this.ChatServerPort
+        },
+        restApiServer = new
+        {
+          address = this.RestAPIServerAddress.ToString(),
+          port = this.RestAPIServerPort
+        },
+        loginServer = new
+        {
+          address = this.LoginServerAddress.ToString(),
+          port = this.LoginServerPort
+        },
+        signUpEnabled = this.SignUpEnabled,
+        playerInactivityTimeoutSeconds = this.PlayerInactivityTimeout,
+        defaultPhotoSlots = this.PlayerDefaultPhotoSlots,
+        maximumPhotoSlots = this.PlayerMaxPhotoSlots,
+        photoSizeLimitBytes = this.PhotoSizeLimit,
+        currencyEnabled = this.Currency != null && this.Currency.Enabled,
+        worldChatIntervalSeconds = this.WorldChatIntermessageInterval.TotalSeconds,
+        localChatIntervalSeconds = this.LocalChatIntermessageInterval.TotalSeconds
+      };
+    }
+
     internal void LoadConfiguration()
     {
       var doc = new XmlDocument();

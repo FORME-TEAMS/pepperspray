@@ -26,11 +26,13 @@ namespace pepperspray.Management
         private WebApplication application;
         private ChatManager chatManager;
         private Database database;
+        private Configuration config;
 
         public void Inject()
         {
             this.chatManager = DI.Get<ChatManager>();
             this.database = DI.Get<Database>();
+            this.config = DI.Get<Configuration>();
         }
 
         internal IPromise<Nothing> Listen()
@@ -105,6 +107,9 @@ namespace pepperspray.Management
 
             this.application.MapGet("/api/database", () =>
                 Results.Json(this.database.GetManagementHealthSnapshot()));
+
+            this.application.MapGet("/api/config", () =>
+                Results.Json(this.config.GetManagementSnapshot()));
 
             this.application.StartAsync().GetAwaiter().GetResult();
 

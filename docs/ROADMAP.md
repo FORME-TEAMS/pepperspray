@@ -160,3 +160,8 @@ Removed the session token from the CoreServer character-login exception log. The
 ### Management web — MariaDB diagnostics
 
 Added `GET /api/database` to perform a read-only `SELECT 1` connectivity probe against the configured MariaDB connection. The response reports connected/unavailable state, elapsed milliseconds, timestamp and (on failure) exception type only. It never returns connection strings, usernames, passwords or raw exception messages. The route remains local-only. This is source implementation only; connectivity and timeout behaviour are deferred to the consolidated test phase.
+
+
+### Management web — safe configuration view
+
+Added `GET /api/config` for non-secret operational settings: listener bind addresses/ports, sign-up switch, inactivity timeout, photo limits/slots, currency enabled state and chat intervals. Mail credentials, reCAPTCHA secrets, token salts and passwords are explicitly excluded. This is a read-only local endpoint; no configuration mutation/reload API is exposed yet. Validation is deferred to the consolidated test phase.
