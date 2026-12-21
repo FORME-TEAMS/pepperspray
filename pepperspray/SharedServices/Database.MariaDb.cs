@@ -830,11 +830,14 @@ namespace pepperspray.SharedServices
                 .ToArray();
             var primaryKeyReady = primaryKeyColumns.Length == 1 &&
                 string.Equals(primaryKeyColumns[0], "RequestKeyHash", StringComparison.OrdinalIgnoreCase);
-            var accountCreatedIndexReady = indexes
+            var accountCreatedIndex = indexes
                 .Where(index => string.Equals(index.IndexName, "IX_ManagementIdempotency_AccountCreated", StringComparison.OrdinalIgnoreCase))
                 .OrderBy(index => index.SequenceInIndex)
-                .Select(index => index.ColumnName)
-                .SequenceEqual(new[] { "AccountId", "CreatedAtUtc" }, StringComparer.OrdinalIgnoreCase);
+                .ToArray();
+            var accountCreatedIndexReady =
+                accountCreatedIndex.Select(index => index.ColumnName)
+                    .SequenceEqual(new[] { "AccountId", "CreatedAtUtc" }, StringComparer.OrdinalIgnoreCase) &&
+                accountCreatedIndex.All(index => index.NonUnique == 1);
 
             var nonTransactionalTables = tables
                 .Where(table => requiredTables.Contains(table.TableName, StringComparer.OrdinalIgnoreCase) &&
