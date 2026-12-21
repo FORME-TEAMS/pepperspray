@@ -501,6 +501,11 @@ Added cleanup around `ConnectPlayer` for already-accepted and tracked TCP connec
 Hardened the accept pipeline so a socket is closed if `Client` construction fails after accept, with cleanup errors logged by exception type while the original initialization error is rethrown. If shutdown wins the race after accept, the client is terminated and the pipeline returns a null sentinel; the following stage now skips `EventStream` command processing entirely. This prevents a shutdown-rejected client from processing login or token commands after termination. Source-only change; build and tests remain deferred.
 
 
+### Top-level process startup failure boundary
+
+Added a process-level exception boundary around initialization and the main runtime. Configuration parsing and dependency-injection failures that occur before listener shutdown coordination now produce a sanitized fatal log entry and exit code 1 instead of escaping as an unhandled exception. The existing listener `try/finally` remains responsible for coordinated shutdown once services have been resolved. No exception messages, configuration values, or credentials are written by this boundary. Source-only change; build and tests remain deferred.
+
+
 ### REST API startup failure cleanup
 
 Wrapped REST route registration and readiness detection in a cleanup boundary. If controller/route setup fails, Watson does not reach listening state within the startup deadline, or shutdown wins during readiness detection, the listener now attempts to stop the created server, clears the published server reference when it still points to that instance, and rethrows the original startup exception. The readiness wait also observes the shutdown gate rather than waiting out the full timeout after a concurrent stop. This is source-level lifecycle hardening; build and tests have not been run.

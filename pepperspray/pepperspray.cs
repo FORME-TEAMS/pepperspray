@@ -30,6 +30,31 @@ namespace pepperspray
 
     public static int Main(String[] args)
     {
+      try
+      {
+        return Run(args);
+      }
+      catch (Exception exception)
+      {
+        // Keep the process boundary predictable even when configuration or DI
+        // initialization fails before listener shutdown coordination exists.
+        try
+        {
+          Log.Fatal("Pepperspray terminated unexpectedly ({exceptionType}).",
+            exception.GetType().Name);
+        }
+        catch
+        {
+          Console.Error.WriteLine("Pepperspray terminated unexpectedly (" +
+            exception.GetType().Name + ").");
+        }
+
+        return 1;
+      }
+    }
+
+    private static int Run(String[] args)
+    {
       LegacyAssemblyResolver.Configure();
 #if DEBUG
         Utils.Logging.ConfigureLogger(LogEventLevel.Verbose);
