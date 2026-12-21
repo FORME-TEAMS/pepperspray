@@ -154,4 +154,9 @@ namespace pepperspray.Management
     {
         public string Reason { get; set; }
     }
+
+    internal sealed class ManagementGroupMemberRemovalRequest
+    {
+        public string Reason { get; set; }
+    }
 }

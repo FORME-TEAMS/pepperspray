@@ -402,6 +402,47 @@ namespace pepperspray.ChatServer
       }
     }
 
+    internal bool RemoveManagementPlayerFromGroup(int groupId, uint characterId, out string error)
+    {
+      PlayerHandle player;
+      Group targetGroup;
+      IPromise<Nothing> updatePromise;
+
+      lock (this)
+      {
+        targetGroup = this.World.FindGroup(groupId);
+        if (targetGroup == null)
+        {
+          error = "group_not_found";
+          return false;
+        }
+
+        player = this.World.FindPlayerById(characterId);
+        if (player == null || !player.IsLoggedIn)
+        {
+          error = "player_not_online";
+          return false;
+        }
+
+        if (!Object.ReferenceEquals(player.CurrentGroup, targetGroup) || !targetGroup.ContainsPlayer(player))
+        {
+          error = "player_not_in_group";
+          return false;
+        }
+
+        // A removed member is moved into a fresh private group. JoinGroup uses
+        // the normal protocol notifications for both the departing member and
+        // the remaining group, preserving the game's existing wire contract.
+        var groupService = DI.Get<GroupService>();
+        var privateGroup = new Group(groupService.NextGroupIdentifier());
+        updatePromise = groupService.JoinGroup(player, privateGroup);
+      }
+
+      this.Sink(updatePromise);
+      error = null;
+      return true;
+    }
+
     internal object GetManagementGroupSnapshot(int groupId)
     {
       lock (this)

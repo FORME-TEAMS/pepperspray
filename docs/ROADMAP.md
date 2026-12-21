@@ -266,3 +266,10 @@ This is source implementation only. Runtime room occupant notification, concurre
 
 
 Room-close concurrency review: the management-specific close path now performs lookup, permanent-room protection, occupant snapshot and removal atomically under the world lock, then sends notifications after releasing that lock. This avoids holding the world lock while socket writes are initiated and avoids a stale lookup/remove race.
+
+
+### Management web — audited group member removal
+
+Added `POST /api/groups/{groupId}/members/{characterId}/remove`. The operation validates the group/member identifiers and a required 3–200 character reason, records a pending audit entry before mutation, verifies that the target is online and belongs to the exact group instance, then moves that player into a new private group using the existing `GroupService.JoinGroup` notification flow. This preserves existing client protocol messages and informs both the departing player and remaining group members. Group-not-found and offline-player cases return 404; a membership mismatch returns 409. No direct database or account mutation is performed.
+
+Source implementation only; group lifecycle notifications, race handling, route binding and audit outcomes remain pending consolidated tests.

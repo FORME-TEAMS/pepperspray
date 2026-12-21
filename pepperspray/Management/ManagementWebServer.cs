@@ -312,6 +312,49 @@ namespace pepperspray.Management
                 return group == null ? Results.NotFound() : Results.Json(group);
             });
 
+            this.application.MapPost("/api/groups/{groupId:int}/members/{characterId}/remove",
+                (int groupId, uint characterId, ManagementGroupMemberRemovalRequest request) =>
+                {
+                    if (groupId < 0 || characterId == 0)
+                    {
+                        return Results.BadRequest(new { error = "invalid_group_or_character_id" });
+                    }
+
+                    var reason = (request?.Reason ?? string.Empty).Trim();
+                    if (reason.Length < 3 || reason.Length > 200)
+                    {
+                        return Results.BadRequest(new { error = "invalid_reason", minimumLength = 3, maximumLength = 200 });
+                    }
+
+                    var auditReason = "group=" + groupId + "; character=" + characterId + "; " + reason;
+                    ManagementAuditLog.Record("group.member.remove.requested", characterId, auditReason, "pending");
+                    var result = this.chatManager.RemoveManagementPlayerFromGroup(groupId, characterId, out var error);
+                    ManagementAuditLog.Record("group.member.remove.completed", characterId, auditReason, result ? "applied" : error);
+
+                    if (!result && error == "group_not_found")
+                    {
+                        return Results.NotFound(new { error, groupId });
+                    }
+
+                    if (!result && error == "player_not_online")
+                    {
+                        return Results.NotFound(new { error, characterId });
+                    }
+
+                    if (!result)
+                    {
+                        return Results.Conflict(new { error, groupId, characterId });
+                    }
+
+                    return Results.Accepted($"/api/groups/{groupId}", new
+                    {
+                        groupId,
+                        characterId,
+                        state = "removed_from_group",
+                        replacement = "private_group"
+                    });
+                });
+
             this.application.MapGet("/api/database", () =>
                 Results.Json(this.database.GetManagementHealthSnapshot()));
 

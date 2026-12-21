@@ -40,6 +40,7 @@ If the token is absent or shorter than 32 characters, protected API routes retur
 | POST /api/rooms/{identifier}/close | Close a non-permanent room through the existing room lifecycle; requires a reason |
 | GET /api/groups | Active groups and online member summaries |
 | GET /api/groups/{groupId:int} | One active group and its online members |
+| POST /api/groups/{groupId}/members/{characterId}/remove | Remove an online member from a group and move them into a new private group; requires a reason |
 | GET /api/database | MariaDB connectivity probe; no connection string or credentials |
 | GET /api/services | TCP readiness probes for Chat, Login and REST listeners (one-second timeout per probe) |
 | GET /api/config | Allow-listed non-secret runtime configuration |
@@ -77,6 +78,18 @@ PowerShell example:
     } | ConvertTo-Json
 
     Invoke-RestMethod "$Base/api/accounts/42/currency" -Method Post -Headers $Headers -ContentType "application/json" -Body $Body
+
+### Remove a member from a group
+
+POST /api/groups/{groupId}/members/{characterId}/remove
+
+JSON body:
+
+    {
+      "reason": "Group moderation action approved"
+    }
+
+The target must be online and currently belong to the specified group. The server moves the player into a new private group and uses the existing GroupService protocol notifications for the departing player and remaining members. The operation is audited before execution. A missing group or offline player returns 404; a membership mismatch returns 409.
 
 ### Close a user room
 
