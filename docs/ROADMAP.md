@@ -363,3 +363,10 @@ The three ChatManager watchdog loops now wait on a shared shutdown signal instea
 All three watchdog loops now use the shared interruptible wait signal, including dangling-room cleanup (the remaining uninterruptible sleep has been removed). ChatManager retains each CIOReactor thread handle and, during shutdown, joins the workers against one shared six-second deadline. A maintenance operation that is blocked beyond the deadline is logged and cannot hold process shutdown indefinitely.
 
 **Validation:** source inspection only. Thread completion and blocking database behavior still require runtime verification.
+
+
+### Coordinated process shutdown
+
+The main process now owns one idempotent shutdown coordinator. It closes the local management HTTP surface first, then stops CoreServer (including watchdog completion and authenticated-player drain), LoginServer, and the REST API. Each step is isolated so an exception in one service does not suppress shutdown requests to later services. The same coordinator runs on Ctrl+C, ProcessExit, and in a finally block if listener startup or the main promise race exits unexpectedly.
+
+**Validation:** source inspection only; no build, test, or runtime shutdown exercise has been run.

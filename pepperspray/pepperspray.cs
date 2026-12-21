@@ -64,22 +64,63 @@ namespace pepperspray
       var managementWebServer = DI.Get<ManagementWebServer>();
       managementWebServer.RegisterShutdownHandlers();
 
-      // Stop all server listeners on normal Ctrl+C and process exit.
+      // One idempotent coordinator owns process shutdown. Stop the management
+      // surface first so no new administrative work is admitted while game,
+      // login, and REST services are draining.
+      var shutdownStarted = 0;
       Action stopListeners = () =>
       {
-        coreServer.Stop();
-        loginServer.Stop();
-        externalServer.Stop();
+        if (Interlocked.Exchange(ref shutdownStarted, 1) != 0)
+        {
+          return;
+        }
+
+        Log.Information("Pepperspray coordinated shutdown started.");
+
+        Action[] stopSteps =
+        {
+          managementWebServer.Stop,
+          coreServer.Stop,
+          loginServer.Stop,
+          externalServer.Stop
+        };
+
+        foreach (var stopStep in stopSteps)
+        {
+          try
+          {
+            stopStep();
+          }
+          catch (Exception exception)
+          {
+            // A failure in one listener must not prevent the remaining
+            // services from receiving their shutdown request.
+            Log.Error("A Pepperspray shutdown step failed ({exceptionType}).",
+              exception.GetType().Name);
+          }
+        }
+
+        Log.Information("Pepperspray coordinated shutdown sequence completed.");
       };
+
       Console.CancelKeyPress += (sender, eventArgs) => stopListeners();
       AppDomain.CurrentDomain.ProcessExit += (sender, eventArgs) => stopListeners();
 
-      Promise<Nothing>.Race(
-        coreServer.Listen(),
-        externalServer.Listen(),
-        loginServer.Listen(),
-        managementWebServer.Listen()
-      ).Join();
+      try
+      {
+        Promise<Nothing>.Race(
+          coreServer.Listen(),
+          externalServer.Listen(),
+          loginServer.Listen(),
+          managementWebServer.Listen()
+        ).Join();
+      }
+      finally
+      {
+        // Also cover listener startup failures and an unexpected completion
+        // of the main promise race, not only OS shutdown notifications.
+        stopListeners();
+      }
 
       return 0;
     }

@@ -192,3 +192,6 @@ CoreServer shutdown signals the three ChatManager maintenance watchdogs (player 
 
 
 ChatManager now retains the three watchdog thread handles, signals them to exit, and waits for them using one shared six-second deadline. If a worker is still blocked at the deadline, shutdown logs the worker name and proceeds.
+
+
+The process shutdown coordinator stops the management web host first, followed by CoreServer, LoginServer, and REST API. The sequence is idempotent and continues to later services if an earlier stop step throws. It also runs when the main listener race exits or fails.
