@@ -501,6 +501,11 @@ Added cleanup around `ConnectPlayer` for already-accepted and tracked TCP connec
 Hardened the accept pipeline so a socket is closed if `Client` construction fails after accept, with cleanup errors logged by exception type while the original initialization error is rethrown. If shutdown wins the race after accept, the client is terminated and the pipeline returns a null sentinel; the following stage now skips `EventStream` command processing entirely. This prevents a shutdown-rejected client from processing login or token commands after termination. Source-only change; build and tests remain deferred.
 
 
+### Photo upload error classification
+
+Corrected the photo-upload exception boundary: only the explicit oversize condition returns the legacy size-limit response. Authorization and malformed-input failures retain their existing client responses, while unexpected image processing, storage, and database failures are rethrown after request logging instead of being mislabeled as a size-limit rejection. This preserves operational visibility and avoids hiding persistence failures behind a misleading success-shaped protocol response. Source-only change; build and tests remain deferred.
+
+
 ### Bounded world asset uploads
 
 Added a 64 MiB maximum for world asset streams. The storage layer now reads the incoming stream in bounded chunks and aborts before allocating the final byte array or writing a temporary file when the limit is exceeded. The REST endpoint returns HTTP 413 for this specific condition and retains existing authorization/error behavior. This limits secondary memory and disk consumption; it does not replace an upstream HTTP request-body limit because Watson has already materialized the multipart request. Source-only change; build and tests remain deferred.

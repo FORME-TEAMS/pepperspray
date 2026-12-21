@@ -123,7 +123,10 @@ namespace pepperspray.RestAPIServer.Controllers
         }
         else
         {
-          return req.TextResponse("limit=1" + this.storage.SizeLimit);
+          // Do not turn storage, database, or image-decoding failures into
+          // a misleading upload-size response. Preserve the original failure
+          // so the server's request error boundary can report it accurately.
+          throw;
         }
       }
     }
