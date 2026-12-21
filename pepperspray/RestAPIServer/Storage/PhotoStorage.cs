@@ -93,13 +93,11 @@ namespace pepperspray.RestAPIServer.Storage
             throw new InvalidImageException();
           }
 
-          using (var fullsizeSource = (Image)originalImage.Clone())
-        using (var thumbnailSource = (Image)originalImage.Clone())
-        using (var fullsizeImage = this.resizeImage(fullsizeSource, PhotoStorage.FullsizeWidth, PhotoStorage.FullsizeHeight))
-        using (var thumbnailImage = this.resizeImage(thumbnailSource, PhotoStorage.ThumbnailWidth, PhotoStorage.ThumbnailHeight))
-        {
-          fullsizeImage.Save(temporaryOriginalPath, ImageFormat.Jpeg);
-          thumbnailImage.Save(temporaryThumbnailPath, ImageFormat.Jpeg);
+          using (var fullsizeImage = this.resizeImage(originalImage, PhotoStorage.FullsizeWidth, PhotoStorage.FullsizeHeight))
+          using (var thumbnailImage = this.resizeImage(originalImage, PhotoStorage.ThumbnailWidth, PhotoStorage.ThumbnailHeight))
+          {
+            fullsizeImage.Save(temporaryOriginalPath, ImageFormat.Jpeg);
+            thumbnailImage.Save(temporaryThumbnailPath, ImageFormat.Jpeg);
           }
         }
 
