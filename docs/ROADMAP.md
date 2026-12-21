@@ -330,3 +330,10 @@ LoginServer now tracks every accepted client socket, including clients that have
 **Scope limitation:** LoginServer clients are closed immediately; there is no protocol-level shutdown notice or graceful response drain. Token lookup is cleared as part of process shutdown, not persisted as session revocation. This does not yet coordinate LoginServer shutdown with every outstanding CoreServer operation.
 
 **Validation:** source-only change. Build, tests and runtime shutdown checks remain deferred.
+
+
+### LoginServer shutdown race hardening
+
+Token registration now goes through a single lock-protected gate that verifies shutdown has not started and the client is still in the active-client registry. Both normal login and token reconnect use this gate. A login/reconnect command that races shutdown closes its socket instead of repopulating the token lookup after the shutdown snapshot. Outbound token-based emits are rejected once shutdown begins.
+
+**Validation:** static source review only; build/tests/runtime remain deferred.

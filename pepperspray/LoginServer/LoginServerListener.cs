@@ -94,6 +94,20 @@ namespace pepperspray.LoginServer
       }
     }
 
+    private bool TryRegisterToken(string token, Client client)
+    {
+      lock (this)
+      {
+        if (this.stopping || !this.activeClients.Contains(client))
+        {
+          return false;
+        }
+
+        this.loggedClients[token] = client;
+        return true;
+      }
+    }
+
     internal IPromise<Nothing> Listen()
     {
       var address = this.config.LoginServerAddress;
@@ -148,9 +162,10 @@ namespace pepperspray.LoginServer
                 }
                 catch (NotFoundException) {}
 
-                lock (this)
+                if (!this.TryRegisterToken(token, client))
                 {
-                  this.loggedClients[token] = client;
+                  client.Terminate();
+                  break;
                 }
                 break;
 
@@ -170,9 +185,10 @@ namespace pepperspray.LoginServer
 
                   var user = this.loginService.Login(client.ConnectionEndpoint, username, passwordHash);
                   client.Token = user.Token;
-                  lock(this)
+                  if (!this.TryRegisterToken(user.Token, client))
                   {
-                    this.loggedClients[user.Token] = client;
+                    client.Terminate();
+                    break;
                   }
 
                   client.Emit("login response", this.loginService.GetLoginResponseText(user));
@@ -309,6 +325,11 @@ namespace pepperspray.LoginServer
     {
       lock (this)
       {
+        if (this.stopping)
+        {
+          throw new NotFoundException();
+        }
+
         Client client = null;
         if (this.loggedClients.TryGetValue(token, out client))
         {

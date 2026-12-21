@@ -173,3 +173,6 @@ On CoreServer shutdown, new accepts are stopped before authenticated online play
 ### LoginServer shutdown
 
 LoginServer tracks accepted sockets independently of authentication state. On shutdown it prevents new client registration, stops new accepts, clears in-memory client/token lookup state, and closes all tracked client sockets. This is immediate socket termination; no new game-protocol message is introduced and no graceful login-response drain is claimed.
+
+
+LoginServer token registration is rejected once shutdown begins or if the client is no longer tracked as active. Token-based outbound emits are also blocked after shutdown starts, preventing late in-memory re-registration/use during teardown.
