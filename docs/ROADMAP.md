@@ -221,3 +221,8 @@ All snapshots are captured while holding the ChatManager world lock. No room or 
 Added authenticated `GET /api/services`. It performs parallel TCP connection probes against the configured Chat, Login and REST listener addresses/ports. Each probe has a one-second timeout and returns only service name, configured endpoint, listening/unavailable/timeout state, elapsed milliseconds and a safe socket error code/type. No exception message or credentials are exposed. These probes confirm TCP accept readiness, not application-level protocol correctness; full protocol checks remain part of the final integration phase.
 
 The management server class summary was also corrected to reflect its current audited administrative operation rather than describing the entire surface as read-only.
+
+
+### Management web — individual online player inspection
+
+Added authenticated `GET /api/players/{characterId}` for a single currently connected character. It returns character/account identity, non-secret account status, connection time and age, lobby and group summary. It returns 404 when the character is not online. Password hashes, session tokens, connection endpoint/IP, private appearance and profile payloads are excluded.

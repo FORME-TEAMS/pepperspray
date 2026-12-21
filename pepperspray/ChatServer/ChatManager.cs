@@ -419,6 +419,41 @@ namespace pepperspray.ChatServer
 
 
 
+
+    internal object GetManagementPlayerSnapshot(uint characterId)
+    {
+      lock (this)
+      {
+        var player = this.World.FindPlayerById(characterId);
+        if (player == null || !player.IsLoggedIn)
+        {
+          return null;
+        }
+
+        return new
+        {
+          characterId = player.Id,
+          characterName = player.Name,
+          sex = player.Sex,
+          account = player.User == null ? null : new
+          {
+            id = player.User.Id,
+            username = player.User.Username,
+            status = player.User.Status
+          },
+          connectedAt = player.LoggedAt,
+          sessionAgeSeconds = Math.Max(0, (DateTime.Now - player.LoggedAt).TotalSeconds),
+          lobby = player.CurrentLobbyIdentifier,
+          lobbyName = player.CurrentLobbyName,
+          group = player.CurrentGroup == null ? null : new
+          {
+            identifier = player.CurrentGroup.Identifier,
+            memberCount = player.CurrentGroup.Players.Count
+          }
+        };
+      }
+    }
+
     internal object GetManagementSessionsSnapshot()
     {
       lock (this)

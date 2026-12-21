@@ -143,6 +143,12 @@ namespace pepperspray.Management
             this.application.MapGet("/api/players", () =>
                 Results.Json(this.chatManager.GetManagementPlayersSnapshot()));
 
+            this.application.MapGet("/api/players/{characterId}", (uint characterId) =>
+            {
+                var player = this.chatManager.GetManagementPlayerSnapshot(characterId);
+                return player == null ? Results.NotFound() : Results.Json(player);
+            });
+
             this.application.MapGet("/api/sessions", () =>
                 Results.Json(this.chatManager.GetManagementSessionsSnapshot()));
 
