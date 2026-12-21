@@ -63,6 +63,20 @@ namespace pepperspray
       var loginServer = DI.Get<LoginServerListener>();
       var managementWebServer = DI.Get<ManagementWebServer>();
       managementWebServer.RegisterShutdownHandlers();
+
+      // Stop the custom TCP accept loops on both normal Ctrl+C and process exit.
+      // The Watson REST listener has a separate lifecycle and is not covered here.
+      Console.CancelKeyPress += (sender, eventArgs) =>
+      {
+        coreServer.Stop();
+        loginServer.Stop();
+      };
+      AppDomain.CurrentDomain.ProcessExit += (sender, eventArgs) =>
+      {
+        coreServer.Stop();
+        loginServer.Stop();
+      };
+
       Promise<Nothing>.Race(
         coreServer.Listen(),
         externalServer.Listen(),

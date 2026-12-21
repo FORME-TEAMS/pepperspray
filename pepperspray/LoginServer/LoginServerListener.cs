@@ -19,6 +19,7 @@ namespace pepperspray.LoginServer
 
     private Configuration config;
     private LoginService loginService;
+    private CIO.CIOListener listener;
 
     private Dictionary<string, Client> loggedClients = new Dictionary<string, Client>();
 
@@ -28,12 +29,18 @@ namespace pepperspray.LoginServer
       this.config = DI.Get<Configuration>();
     }
 
+    internal void Stop()
+    {
+      this.listener?.Stop();
+    }
+
     internal IPromise<Nothing> Listen()
     {
       var address = this.config.LoginServerAddress;
       var port = this.config.LoginServerPort;
 
-      var task = new CIO.CIOListener("LoginServer")
+      this.listener = new CIO.CIOListener("LoginServer");
+      var task = this.listener
         .Bind(address, port)
         .Incoming()
         .Map(connection => new Client(connection))

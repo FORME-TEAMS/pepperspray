@@ -20,6 +20,7 @@ namespace pepperspray.ChatServer
   {
     private Configuration config;
     private ChatManager coreServer;
+    private CIO.CIOListener listener;
 
     public void Inject()
     {
@@ -27,9 +28,15 @@ namespace pepperspray.ChatServer
       this.coreServer = DI.Get<ChatManager>();
     }
 
+    internal void Stop()
+    {
+      this.listener?.Stop();
+    }
+
     internal IPromise<Nothing> Listen()
     {
-      return new CIO.CIOListener("CoreServer")
+      this.listener = new CIO.CIOListener("CoreServer");
+      return this.listener
         .Bind(this.config.ChatServerAddress, this.config.ChatServerPort)
         .Incoming()
         .Map(connection => this.coreServer.ConnectPlayer(connection))

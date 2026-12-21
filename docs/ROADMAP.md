@@ -290,3 +290,13 @@ Integrated `ManagementWebServer.RegisterShutdownHandlers()` into the main proces
 ### Management account operations — safe login response status reset
 
 Added `POST /api/accounts/{accountId}/status/reset`. The legacy `User.Status` value is not a canonical account-state flag: LoginService writes it directly to the protocol's `answer=` response and defaults empty values to `ok`. The new operation therefore exposes only a narrow reset to NULL (restoring the default response), not arbitrary status strings or a misleading ban switch. MariaDB locks the account row with `FOR UPDATE`, rejects missing accounts, and protects every account with nonzero AdminFlags, matching the existing in-game player-management restriction. The API requires a 3–200 character reason and writes pending/completion audit records. This does not revoke existing sessions or implement server-side account bans; those remain separate work requiring a dedicated authorization gate. Source-only implementation; no build or tests run.
+
+
+
+### TCP listener lifecycle — CoreServer and LoginServer
+
+Added an explicit stop path to the shared CIO TCP listener. Closing the listener socket now releases a pending asynchronous accept; expected disposal/socket exceptions during shutdown are suppressed, the accept loop exits, and unexpected transient accept errors are throttled instead of spinning continuously. CoreServer and LoginServer retain their listener instances and expose idempotent stop calls. The main process requests both stops on Ctrl+C and process exit.
+
+**Scope limitation:** this does not yet coordinate shutdown of the Watson REST listener or provide a single awaited drain for active player/login connections. The management Kestrel host still has its own bounded stop handler. Full multi-listener shutdown remains open until the REST library lifecycle and active connection-drain semantics are verified.
+
+**Validation:** source-only change; no build, unit test, server startup or runtime test executed, per the current instruction to defer testing until module implementation is complete.
