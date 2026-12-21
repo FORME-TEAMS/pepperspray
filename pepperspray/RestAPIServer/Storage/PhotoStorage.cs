@@ -149,14 +149,23 @@ namespace pepperspray.RestAPIServer.Storage
     {
       try
       {
-        if (File.Exists(path))
-        {
-          File.Delete(path);
-        }
+        // File.Exists can return false for access and other I/O errors, which
+        // makes a failed cleanup look like a successful missing-file check.
+        // Delete directly and treat only an already-missing file as benign.
+        File.Delete(path);
+      }
+      catch (FileNotFoundException)
+      {
+        // The file was already removed by another cleanup path.
+      }
+      catch (DirectoryNotFoundException)
+      {
+        // The storage directory has not been created or was already removed.
       }
       catch (Exception exception)
       {
-        Log.Warning("Failed to remove photo file {path}: {exception}", path, exception);
+        Log.Warning("Failed to remove photo file {path} ({exceptionType}).",
+          path, exception.GetType().Name);
       }
     }
 

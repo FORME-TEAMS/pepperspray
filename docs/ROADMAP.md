@@ -558,3 +558,7 @@ Added a controller-instance semaphore limiting active photo upload handlers to f
 ### Preserve photo endpoint exception stack traces
 
 Updated the unexpected-error branches in the photo delete and avatar handlers to use a bare rethrow rather than `throw e;`. The request logger still records the failure, but the original exception stack is now preserved for the upstream request error boundary and diagnostics. Client-facing handling for authorization and malformed-input exceptions is unchanged. Source-only change; build and tests remain deferred.
+
+### Make photo-file cleanup distinguish missing files from I/O failures
+
+Removed the `File.Exists` pre-check from the shared photo cleanup helper. On Windows, `File.Exists` can report `false` for access and other I/O errors, which could make a failed cleanup indistinguishable from an already-missing file. Cleanup now calls `File.Delete` directly, treats only `FileNotFoundException` and `DirectoryNotFoundException` as benign races, and logs other failures with the exception type. Cleanup remains best-effort so a post-commit asset cleanup failure does not rewrite the database operation's outcome. Source-only change; build and tests remain deferred.
