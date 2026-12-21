@@ -464,3 +464,8 @@ Extended the read-only schema diagnostic to report the live server version and s
 ### MariaDB ledger structural compatibility
 
 Extended the read-only schema diagnostic to compare ManagementIdempotency column types, unsigned/nullability/length/precision and ASCII binary character definitions against migration 002. It also checks the RequestKeyHash primary key and the AccountId/CreatedAtUtc secondary index. The endpoint remains read-only and reports incompatibilities; it never repairs or migrates production data.
+
+
+### Dependency-injection startup safety
+
+Hardened the shared DI registry so a service is published only after `Inject()` completes successfully. A failed lazy initialization no longer leaves a partially initialized singleton cached; a failed explicit replacement also preserves the previously registered instance. This is a source-level lifecycle hardening change and remains pending Windows build/runtime validation.
