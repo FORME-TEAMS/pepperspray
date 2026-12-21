@@ -62,6 +62,7 @@ namespace pepperspray
       var externalServer = DI.Get<RestAPIServerListener>();
       var loginServer = DI.Get<LoginServerListener>();
       var managementWebServer = DI.Get<ManagementWebServer>();
+      var database = DI.Get<Database>();
       managementWebServer.RegisterShutdownHandlers();
 
       // One idempotent coordinator owns process shutdown. Stop the management
@@ -86,7 +87,8 @@ namespace pepperspray
           managementWebServer.Stop,
           externalServer.Stop,
           loginServer.Stop,
-          coreServer.Stop
+          coreServer.Stop,
+          database.StopAcceptingOperations
         };
 
         foreach (var stopStep in stopSteps)

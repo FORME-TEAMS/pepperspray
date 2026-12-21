@@ -26,6 +26,7 @@ namespace pepperspray.SharedServices
 
         private string connectionString = string.Empty;
         private readonly ReaderWriterLockSlim operationLock = new ReaderWriterLockSlim(LockRecursionPolicy.NoRecursion);
+        private bool stopping;
 
         public Database()
         {
@@ -79,6 +80,7 @@ namespace pepperspray.SharedServices
             this.operationLock.EnterReadLock();
             try
             {
+                this.ThrowIfStopping();
                 var connectionString = this.GetConnectionString();
                 using (var connection = new MariaDbDatabaseConnection(connectionString))
                 {
@@ -103,6 +105,7 @@ namespace pepperspray.SharedServices
             this.operationLock.EnterWriteLock();
             try
             {
+                this.ThrowIfStopping();
                 var connectionString = this.GetConnectionString();
                 using (var connection = new MariaDbDatabaseConnection(connectionString))
                 {
@@ -151,6 +154,7 @@ namespace pepperspray.SharedServices
                 this.operationLock.EnterReadLock();
                 try
                 {
+                    this.ThrowIfStopping();
                     using (var connection = new MySqlConnection(this.GetConnectionString()))
                     {
                         connection.Open();
@@ -282,6 +286,33 @@ namespace pepperspray.SharedServices
         internal void ResetManagementLoginStatus(uint accountId)
         {
             this.Write(connection => connection.UserResetLoginStatusForManagement(accountId));
+        }
+
+        /// <summary>
+        /// Stops admission of new database work and waits for operations that
+        /// already hold the operation lock to leave their connection scopes.
+        /// The lock is intentionally not disposed: late callers must be able
+        /// to enter it and receive a deterministic shutdown rejection.
+        /// </summary>
+        internal void StopAcceptingOperations()
+        {
+            this.operationLock.EnterWriteLock();
+            try
+            {
+                this.stopping = true;
+            }
+            finally
+            {
+                this.operationLock.ExitWriteLock();
+            }
+        }
+
+        private void ThrowIfStopping()
+        {
+            if (this.stopping)
+            {
+                throw new InvalidOperationException("MariaDB operations are unavailable because server shutdown has started.");
+            }
         }
 
         private string GetConnectionString()

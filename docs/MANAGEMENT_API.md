@@ -202,3 +202,12 @@ The process shutdown coordinator stops the management web host first, followed b
 The process shutdown coordinator closes ingress in this order: management web host, REST API, LoginServer, then CoreServer. This stops new administrative, REST and login requests before CoreServer drains authenticated players through the normal logout/persistence path. Each step is isolated, the coordinator is idempotent, and it also runs when the main listener race exits or fails. ChatManager joins its three watchdog threads against a shared six-second deadline and logs any worker that exceeds it.
 
 **Validation:** source inspection only; no build, automated tests or live shutdown exercise has been run.
+
+
+### MariaDB shutdown admission
+
+MariaDB is the final step in the process shutdown coordinator. The service first stops accepting new database work under its existing reader/writer lock. The shutdown call waits for active reads and write transactions to leave their connection scopes; subsequent database operations, including the management health probe, fail closed before opening a connection. The synchronization lock is not disposed, allowing late callbacks to receive a deterministic shutdown exception.
+
+This does not cancel an SQL command already executing. Existing MySqlConnector connection and command timeouts still apply, and in-flight REST handler behaviour must be checked in the consolidated runtime test stage.
+
+**Validation:** source inspection only; no build, automated tests or MariaDB runtime checks have been run.

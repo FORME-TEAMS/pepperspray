@@ -377,3 +377,12 @@ The main process now owns one idempotent shutdown coordinator. It closes the loc
 The process shutdown coordinator now closes the management web host and REST API first, then stops LoginServer before asking CoreServer to drain authenticated players. This prevents new HTTP/login work from being admitted while existing game sessions are being disconnected through the normal logout and persistence path. Shutdown steps remain individually guarded so a failure in one does not suppress later stop requests. The watchdog threads are joined against a shared six-second deadline; workers that exceed it are logged and do not hold shutdown indefinitely.
 
 **Validation:** source inspection only. Build, automated tests and live shutdown checks remain deferred.
+
+
+### MariaDB shutdown admission gate
+
+The MariaDB service now checks a shutdown flag while holding its existing reader/writer operation lock. The process coordinator calls `StopAcceptingOperations` only after management, REST, LoginServer and CoreServer have received their stop requests. Acquiring the write lock waits for currently executing read operations and write transactions to leave their connection scopes; after the flag is set, later reads, writes and management health probes fail closed before opening a new connection. The lock itself is deliberately retained so late callers can receive a controlled exception rather than racing a disposed synchronization primitive.
+
+**Scope:** this is an admission gate and in-process operation drain, not forced cancellation of a running SQL command. Existing connector command/connection timeouts remain in effect. Watson in-flight request behaviour and late callbacks still require runtime verification.
+
+**Validation:** source inspection only; no build, automated tests or MariaDB runtime checks were run.
