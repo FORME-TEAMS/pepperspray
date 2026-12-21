@@ -753,6 +753,7 @@ namespace pepperspray.SharedServices
                     COLUMN_NAME AS ColumnName,
                     DATA_TYPE AS DataType,
                     COLUMN_TYPE AS ColumnType,
+                    CASE WHEN COLUMN_TYPE LIKE '%unsigned%' THEN 1 ELSE 0 END AS IsUnsigned,
                     IS_NULLABLE AS IsNullable,
                     CHARACTER_MAXIMUM_LENGTH AS CharacterMaximumLength,
                     DATETIME_PRECISION AS DatetimePrecision,
@@ -796,14 +797,14 @@ namespace pepperspray.SharedServices
 
             var expectedColumns = new[]
             {
-                new { Name = "RequestKeyHash", DataType = "char", ColumnType = "char(64)", Nullable = "NO", Length = (long?)64, DatePrecision = (long?)null, Charset = "ascii", Collation = "ascii_bin" },
-                new { Name = "PayloadHash", DataType = "char", ColumnType = "char(64)", Nullable = "NO", Length = (long?)64, DatePrecision = (long?)null, Charset = "ascii", Collation = "ascii_bin" },
-                new { Name = "OperationType", DataType = "varchar", ColumnType = "varchar(32)", Nullable = "NO", Length = (long?)32, DatePrecision = (long?)null, Charset = "ascii", Collation = "ascii_bin" },
-                new { Name = "AccountId", DataType = "int", ColumnType = "int unsigned", Nullable = "NO", Length = (long?)null, DatePrecision = (long?)null, Charset = (string?)null, Collation = (string?)null },
-                new { Name = "Delta", DataType = "bigint", ColumnType = "bigint", Nullable = "NO", Length = (long?)null, DatePrecision = (long?)null, Charset = (string?)null, Collation = (string?)null },
-                new { Name = "ResultCurrency", DataType = "int", ColumnType = "int unsigned", Nullable = "YES", Length = (long?)null, DatePrecision = (long?)null, Charset = (string?)null, Collation = (string?)null },
-                new { Name = "ResultState", DataType = "varchar", ColumnType = "varchar(24)", Nullable = "YES", Length = (long?)24, DatePrecision = (long?)null, Charset = "ascii", Collation = "ascii_bin" },
-                new { Name = "CreatedAtUtc", DataType = "datetime", ColumnType = "datetime", Nullable = "NO", Length = (long?)null, DatePrecision = (long?)6, Charset = (string?)null, Collation = (string?)null }
+                new { Name = "RequestKeyHash", DataType = "char", ColumnType = "char(64)", Nullable = "NO", Length = (long?)64, DatePrecision = (long?)null, Charset = "ascii", Collation = "ascii_bin", Unsigned = false },
+                new { Name = "PayloadHash", DataType = "char", ColumnType = "char(64)", Nullable = "NO", Length = (long?)64, DatePrecision = (long?)null, Charset = "ascii", Collation = "ascii_bin", Unsigned = false },
+                new { Name = "OperationType", DataType = "varchar", ColumnType = "varchar(32)", Nullable = "NO", Length = (long?)32, DatePrecision = (long?)null, Charset = "ascii", Collation = "ascii_bin", Unsigned = false },
+                new { Name = "AccountId", DataType = "int", ColumnType = "int unsigned", Nullable = "NO", Length = (long?)null, DatePrecision = (long?)null, Charset = (string?)null, Collation = (string?)null, Unsigned = true },
+                new { Name = "Delta", DataType = "bigint", ColumnType = "bigint", Nullable = "NO", Length = (long?)null, DatePrecision = (long?)null, Charset = (string?)null, Collation = (string?)null, Unsigned = false },
+                new { Name = "ResultCurrency", DataType = "int", ColumnType = "int unsigned", Nullable = "YES", Length = (long?)null, DatePrecision = (long?)null, Charset = (string?)null, Collation = (string?)null, Unsigned = true },
+                new { Name = "ResultState", DataType = "varchar", ColumnType = "varchar(24)", Nullable = "YES", Length = (long?)24, DatePrecision = (long?)null, Charset = "ascii", Collation = "ascii_bin", Unsigned = false },
+                new { Name = "CreatedAtUtc", DataType = "datetime", ColumnType = "datetime", Nullable = "NO", Length = (long?)null, DatePrecision = (long?)6, Charset = (string?)null, Collation = (string?)null, Unsigned = false }
             };
             var incompatibleLedgerColumns = expectedColumns
                 .Where(expected =>
@@ -812,7 +813,7 @@ namespace pepperspray.SharedServices
                         string.Equals(column.ColumnName, expected.Name, StringComparison.OrdinalIgnoreCase));
                     return actual != null &&
                         (!string.Equals(actual.DataType, expected.DataType, StringComparison.OrdinalIgnoreCase) ||
-                         !string.Equals(actual.ColumnType, expected.ColumnType, StringComparison.OrdinalIgnoreCase) ||
+                         (actual.IsUnsigned != 0) != expected.Unsigned ||
                          !string.Equals(actual.IsNullable, expected.Nullable, StringComparison.OrdinalIgnoreCase) ||
                          actual.CharacterMaximumLength != expected.Length ||
                          actual.DatetimePrecision != expected.DatePrecision ||
@@ -874,6 +875,7 @@ namespace pepperspray.SharedServices
             public string ColumnName { get; set; } = null!;
             public string DataType { get; set; } = null!;
             public string ColumnType { get; set; } = null!;
+            public int IsUnsigned { get; set; }
             public string IsNullable { get; set; } = null!;
             public long? CharacterMaximumLength { get; set; }
             public long? DatetimePrecision { get; set; }
