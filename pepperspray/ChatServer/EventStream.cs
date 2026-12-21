@@ -91,9 +91,10 @@ namespace pepperspray.ChatServer
           }
           catch (Parser.ParseException)
           {
-            Log.Warning("EventStream {hash} encountered parsing exception, cleaning up the buffer", this.ConnectionHash);
+            Log.Warning("EventStream {hash} rejected a malformed protocol frame and is terminating the input stream.", this.ConnectionHash);
             this.slidingBuffer = new byte[0];
-            break;
+            promise.Reject(new InvalidDataException("Malformed incoming protocol frame."));
+            return;
           }
 
           if (ev != null && ev.Type == Message.MessageType.Event)

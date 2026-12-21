@@ -107,6 +107,12 @@ A task is complete only when:
 - unresolved issues are linked;
 - no secrets or unlicensed binaries have been added.
 
+## Malformed frame connection handling — 2026-12-21
+
+- [x] A protocol deserialization/framing failure now rejects the EventStream promise with an `InvalidDataException` instead of silently clearing the buffer and continuing on the same connection.
+- [x] The malformed input buffer is cleared before the stream is rejected.
+- [ ] Runtime behaviour and malformed-frame regression tests remain deferred to the dedicated test phase.
+
 ## Protocol parser hardening — 2026-12-21
 
 - [x] `Parser.ParseMessage` rejects invalid input-buffer references before invoking the legacy TCP framing parser.
