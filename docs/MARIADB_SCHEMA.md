@@ -72,3 +72,8 @@ The management ledger distinguishes operations using `OperationType` and stores 
 
 
 Management operation status lookup reads the ledger by the SHA-256 digest of the supplied idempotency key. It returns operation type, account, stored result state, and currency result where applicable; it never returns the original key or request payload.
+
+
+## Read-only runtime schema readiness check
+
+The authenticated management endpoint `GET /api/database/schema` reports the schema selected by the live MariaDB connection, the count of base tables, missing required legacy tables, and missing columns from `ManagementIdempotency`. `ready` is true only when the seven legacy tables and the complete idempotency ledger are present. This endpoint is diagnostic only: it does not apply migrations, alter tables, or expose connection credentials. Use it after applying migrations 001 and 002 and before enabling administrative writes.

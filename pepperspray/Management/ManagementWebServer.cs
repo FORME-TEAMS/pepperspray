@@ -635,6 +635,9 @@ namespace pepperspray.Management
             this.application.MapGet("/api/database", () =>
                 Results.Json(this.database.GetManagementHealthSnapshot()));
 
+            this.application.MapGet("/api/database/schema", () =>
+                Results.Json(this.database.GetManagementSchemaSnapshot()));
+
             this.application.MapGet("/api/services", async () =>
             {
                 var probes = await Task.WhenAll(

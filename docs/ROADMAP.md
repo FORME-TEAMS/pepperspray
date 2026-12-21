@@ -449,3 +449,8 @@ The loopback management Kestrel host now caps request bodies at 64 KiB, request-
 ### MariaDB migration schema selection
 
 Removed the hard-coded `USE pepperspray_dev` statements from migrations 001 and 002. The operator now selects the target schema through the MariaDB client invocation, and the documentation explicitly requires that schema to match `PEPPERSPRAY_DB_NAME` for the running server. The PowerShell instructions apply both migrations in order and stop on a non-zero client exit code. This avoids silently creating or updating the idempotency ledger in a different schema from the runtime database. Existing installations must continue to apply migrations only after reviewing their actual schema and migration history; no automatic migration runner or schema mutation was executed for this source change.
+
+
+### Read-only MariaDB schema readiness diagnostics
+
+Added authenticated `GET /api/database/schema`. It queries `DATABASE()`, `information_schema.TABLES`, and `information_schema.COLUMNS` through the configured runtime connection and reports missing required legacy tables plus missing management-idempotency columns. It performs no DDL and does not attempt automatic repair. Runtime permissions and output are pending the consolidated Windows test stage.

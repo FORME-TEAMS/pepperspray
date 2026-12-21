@@ -390,6 +390,15 @@ namespace pepperspray.SharedServices
         /// Looks up a previously submitted management operation by the digest
         /// of its idempotency key. The raw key is never persisted.
         /// </summary>
+        /// <summary>
+        /// Reports the selected schema and required runtime tables without
+        /// applying DDL or changing database state.
+        /// </summary>
+        internal object GetManagementSchemaSnapshot()
+        {
+            return this.Read(connection => connection.GetManagementSchemaSnapshot());
+        }
+
         internal object GetManagementIdempotencyStatus(string idempotencyKey)
         {
             if (string.IsNullOrWhiteSpace(idempotencyKey) ||

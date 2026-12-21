@@ -735,6 +735,59 @@ namespace pepperspray.SharedServices
             return this.connection.ExecuteScalar<T>(sql, parameters, this.transaction);
         }
 
+        internal object GetManagementSchemaSnapshot()
+        {
+            var schemaName = this.ExecuteScalar<string>("SELECT DATABASE();");
+            var tables = this.Query<string>(
+                """
+                SELECT TABLE_NAME
+                FROM information_schema.TABLES
+                WHERE TABLE_SCHEMA = DATABASE()
+                  AND TABLE_TYPE = 'BASE TABLE'
+                ORDER BY TABLE_NAME;
+                """).ToArray();
+            var columns = this.Query<ManagementSchemaColumn>(
+                """
+                SELECT TABLE_NAME AS TableName, COLUMN_NAME AS ColumnName
+                FROM information_schema.COLUMNS
+                WHERE TABLE_SCHEMA = DATABASE()
+                  AND TABLE_NAME = 'ManagementIdempotency';
+                """).ToArray();
+
+            var requiredTables = new[]
+            {
+                "Character", "User", "PhotoSlot", "FriendLiaison",
+                "Gift", "OfflineMessage", "BlacklistRecord", "ManagementIdempotency"
+            };
+            var requiredLedgerColumns = new[]
+            {
+                "RequestKeyHash", "PayloadHash", "OperationType", "AccountId",
+                "Delta", "ResultCurrency", "ResultState", "CreatedAtUtc"
+            };
+            var existingTableSet = new HashSet<string>(tables, StringComparer.OrdinalIgnoreCase);
+            var existingColumnSet = new HashSet<string>(
+                columns.Select(column => column.ColumnName),
+                StringComparer.OrdinalIgnoreCase);
+            var missingTables = requiredTables.Where(table => !existingTableSet.Contains(table)).ToArray();
+            var missingLedgerColumns = requiredLedgerColumns.Where(column => !existingColumnSet.Contains(column)).ToArray();
+
+            return new
+            {
+                schema = schemaName,
+                tableCount = tables.Length,
+                requiredTables,
+                missingTables,
+                missingLedgerColumns,
+                ready = missingTables.Length == 0 && missingLedgerColumns.Length == 0
+            };
+        }
+
+        private sealed class ManagementSchemaColumn
+        {
+            public string TableName { get; set; } = null!;
+            public string ColumnName { get; set; } = null!;
+        }
+
         internal object? ManagementIdempotencyFindForManagement(string requestKeyHash)
         {
             var row = this.QueryFirstOrDefault<ManagementIdempotencyRow>(
