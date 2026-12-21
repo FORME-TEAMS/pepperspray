@@ -85,14 +85,32 @@ namespace pepperspray.RestAPIServer
       Log.Information("Binding {server} server to {ip}:{port}", "RestAPI", ip, port);
 
       var createdServer = new Server(ip, port, false, DefaultRoute);
+      var startupRejected = false;
       lock (this.lifecycleLock)
       {
         if (this.stopped)
         {
-          createdServer.Stop();
-          throw new ObjectDisposedException("RestAPIServerListener");
+          startupRejected = true;
         }
-        this.server = createdServer;
+        else
+        {
+          this.server = createdServer;
+        }
+      }
+
+      if (startupRejected)
+      {
+        try
+        {
+          createdServer.Stop();
+        }
+        catch (Exception cleanupException)
+        {
+          Log.Warning("REST API rejected-start cleanup failed ({exceptionType}).",
+            cleanupException.GetType().Name);
+        }
+
+        throw new ObjectDisposedException("RestAPIServerListener");
       }
 
       try
