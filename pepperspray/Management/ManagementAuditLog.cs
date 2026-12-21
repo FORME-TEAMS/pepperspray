@@ -47,11 +47,6 @@ namespace pepperspray.Management
             var limit = Math.Max(1, Math.Min(requestedLimit, 200));
             lock (Sync)
             {
-                if (!File.Exists(AuditPath))
-                {
-                    return Array.Empty<JsonElement>();
-                }
-
                 var recent = new Queue<JsonElement>();
 
                 // Rotation stores the newest completed file as .1 and the oldest

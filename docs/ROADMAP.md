@@ -249,3 +249,10 @@ Added docs/MANAGEMENT_API.md as the working contract for the port 8050 backend: 
 ### Management audit viewer — rotation-aware history
 
 Corrected `GET /api/audit` so it no longer reads only the active JSONL file. It now walks the five retained rotated files from oldest to newest, then the active file, and returns the globally newest bounded set of valid records. Malformed/incomplete lines remain ignored. The API reference now documents that the viewer includes retained backups. This change is source-reviewed only; rotation boundary and multi-file ordering tests are pending.
+
+
+### Management audit rotation test harness
+
+Added `tools/Pepperspray.ManagementAuditTest`, a standalone Windows .NET 8 harness linked directly to the production audit implementation. It covers JSONL reading, rotation at the configured size threshold, merging active and rotated history, globally newest limit behaviour, malformed-line tolerance, and backup-only reads. The audit reader was also corrected so it does not return early merely because the active file is absent while retained backups still exist.
+
+The harness has been authored but deliberately not executed; it will be included in the consolidated test stage.
