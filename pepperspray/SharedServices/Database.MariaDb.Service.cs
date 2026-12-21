@@ -183,6 +183,75 @@ namespace pepperspray.SharedServices
             }
         }
 
+
+        /// <summary>
+        /// Returns bounded, non-secret account summaries for the local management UI.
+        /// </summary>
+        internal object GetManagementAccountsSnapshot(int limit)
+        {
+            var boundedLimit = Math.Max(1, Math.Min(limit, 100));
+            return this.Read(connection => connection.UsersFindForManagement(boundedLimit)
+                .Select(user => new
+                {
+                    id = user.Id,
+                    username = user.Username,
+                    status = user.Status,
+                    adminFlags = user.AdminFlags,
+                    currency = user.Currency,
+                    createdAt = user.CreatedAt,
+                    lastSeenAt = user.LastSeenAt,
+                    totalSecondsOnline = user.TotalSecondsOnline
+                })
+                .ToArray());
+        }
+
+        /// <summary>
+        /// Returns one account and its character summaries without loading
+        /// password hashes, session tokens, appearance data or profile JSON.
+        /// </summary>
+        internal object GetManagementAccountSnapshot(uint accountId)
+        {
+            try
+            {
+                return this.Read(connection =>
+                {
+                    var user = connection.UserFindForManagement(accountId);
+                    var characters = connection.CharactersFindByUserIdForManagement(accountId)
+                        .Select(character => new
+                        {
+                            id = character.Id,
+                            name = character.Name,
+                            sex = character.Sex,
+                            spouseId = character.SpouseId,
+                            lastLogin = character.LastLogin,
+                            avatarSlot = character.AvatarSlot,
+                            photoSlots = character.NumberOfSlots
+                        })
+                        .ToArray();
+
+                    return (object)new
+                    {
+                        account = new
+                        {
+                            id = user.Id,
+                            username = user.Username,
+                            status = user.Status,
+                            adminFlags = user.AdminFlags,
+                            currency = user.Currency,
+                            createdAt = user.CreatedAt,
+                            lastSeenAt = user.LastSeenAt,
+                            totalSecondsOnline = user.TotalSecondsOnline
+                        },
+                        characters
+                    };
+                });
+            }
+            catch (NotFoundException)
+            {
+                return null;
+            }
+        }
+
         private string GetConnectionString()
         {
             if (string.IsNullOrEmpty(this.connectionString))

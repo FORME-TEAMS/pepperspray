@@ -393,6 +393,54 @@ namespace pepperspray.SharedServices
                 """, new { Token = token });
         }
 
+
+        /// <summary>
+        /// Management-only account projection. Secret columns are selected as
+        /// empty constants so this read path never fetches password hashes or tokens.
+        /// </summary>
+        internal IEnumerable<User> UsersFindForManagement(int limit)
+        {
+            return this.Query<UserRow>(
+                """
+                SELECT Id, AdminFlags, Currency, Username,
+                       '' AS PasswordHash, '' AS Token, Status,
+                       LastSeenAt AS LastSeenAtTicks, CreatedAt AS CreatedAtTicks,
+                       TotalSecondsOnline, '' AS LastEndpoints
+                FROM `User`
+                ORDER BY Id DESC
+                LIMIT @Limit;
+                """, new { Limit = limit }).Select(row => row.ToModel()).ToList();
+        }
+
+        internal User UserFindForManagement(uint id)
+        {
+            return this.FindUser(
+                """
+                SELECT Id, AdminFlags, Currency, Username,
+                       '' AS PasswordHash, '' AS Token, Status,
+                       LastSeenAt AS LastSeenAtTicks, CreatedAt AS CreatedAtTicks,
+                       TotalSecondsOnline, '' AS LastEndpoints
+                FROM `User` WHERE Id=@Id LIMIT 1;
+                """, new { Id = id });
+        }
+
+        /// <summary>
+        /// Management-only character projection; private profile and appearance
+        /// payloads are not selected.
+        /// </summary>
+        internal IEnumerable<Character> CharactersFindByUserIdForManagement(uint userId)
+        {
+            return this.Query<CharacterRow>(
+                """
+                SELECT Id, UserId, SpouseId, AvatarSlot, NumberOfSlots,
+                       LastLogin AS LastLoginTicks, Name, Sex,
+                       '' AS Appearance, '' AS ProfileJSON
+                FROM `Character`
+                WHERE UserId=@UserId
+                ORDER BY Id;
+                """, new { UserId = userId }).Select(row => row.ToModel()).ToList();
+        }
+
         internal void OfflineMessageInsert(OfflineMessage msg)
         {
             this.Execute(

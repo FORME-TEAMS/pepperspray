@@ -322,5 +322,32 @@ namespace pepperspray.ChatServer
     }
 
 
+
+    internal object GetManagementSessionsSnapshot()
+    {
+      lock (this)
+      {
+        var now = DateTime.Now;
+        return this.World.Players
+          .Where(player => player.IsLoggedIn)
+          .Select(player => new
+          {
+            accountId = player.User != null ? (uint?)player.User.Id : null,
+            username = player.User != null ? player.User.Username : null,
+            characterId = player.Id,
+            characterName = player.Name,
+            connectedAt = player.LoggedAt,
+            sessionAgeSeconds = Math.Max(0, (now - player.LoggedAt).TotalSeconds),
+            idleSeconds = player.Stream != null
+              ? Math.Max(0, (now - player.Stream.LastCommunicationDate).TotalSeconds)
+              : (double?)null,
+            lobby = player.CurrentLobbyIdentifier,
+            groupId = player.CurrentGroup != null ? (int?)player.CurrentGroup.Identifier : null
+          })
+          .ToArray();
+      }
+    }
+
+
   }
 }

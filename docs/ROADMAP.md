@@ -165,3 +165,15 @@ Added `GET /api/database` to perform a read-only `SELECT 1` connectivity probe a
 ### Management web — safe configuration view
 
 Added `GET /api/config` for non-secret operational settings: listener bind addresses/ports, sign-up switch, inactivity timeout, photo limits/slots, currency enabled state and chat intervals. Mail credentials, reCAPTCHA secrets, token salts and passwords are explicitly excluded. This is a read-only local endpoint; no configuration mutation/reload API is exposed yet. Validation is deferred to the consolidated test phase.
+
+
+### Management web — accounts, characters and sessions
+
+Added read-only local management endpoints:
+- `GET /api/sessions` — live sessions with account/character identifiers, connection time, session age, idle duration, current lobby and group. Session tokens, remote IP addresses and socket internals are excluded.
+- `GET /api/accounts?limit=50` — bounded account listing (limit clamped to 1–100) with username, status, admin flags, currency and activity timestamps.
+- `GET /api/accounts/{accountId}` — one account summary plus its character summaries.
+
+The MariaDB adapter uses dedicated management projections. The account list/detail queries select empty constants instead of password-hash/token columns; character management projections do not select appearance or private profile JSON. The endpoints are read-only and remain bound to loopback. Account mutation, ban/suspension, password reset and currency changes are intentionally not exposed until management authentication and audit logging are implemented.
+
+**Validation state:** source implementation only. Build, route binding, SQL compatibility, pagination and runtime behaviour are deferred to the consolidated test phase.
