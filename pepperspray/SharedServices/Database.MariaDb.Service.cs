@@ -24,6 +24,19 @@ namespace pepperspray.SharedServices
         {
         }
 
+        /// <summary>
+        /// Signals that MariaDB did not confirm a transaction commit. The
+        /// caller must not automatically replay the operation because the
+        /// server may already have committed it.
+        /// </summary>
+        internal sealed class CommitOutcomeUnknownException : Exception
+        {
+            internal CommitOutcomeUnknownException(Exception innerException)
+                : base("MariaDB did not confirm the transaction commit; the write outcome is unknown and must not be replayed automatically.", innerException)
+            {
+            }
+        }
+
         private string connectionString = string.Empty;
         private readonly ReaderWriterLockSlim operationLock = new ReaderWriterLockSlim(LockRecursionPolicy.NoRecursion);
         private bool stopping;
@@ -113,7 +126,6 @@ namespace pepperspray.SharedServices
                     try
                     {
                         action(connection);
-                        connection.CommitTransaction();
                     }
                     catch
                     {
@@ -129,6 +141,21 @@ namespace pepperspray.SharedServices
                         }
 
                         throw;
+                    }
+
+                    try
+                    {
+                        connection.CommitTransaction();
+                    }
+                    catch (Exception commitException)
+                    {
+                        // A lost connection during COMMIT cannot tell this process
+                        // whether MariaDB committed before the acknowledgement was
+                        // lost. Never classify this as a safe-to-retry write.
+                        Trace.TraceError(
+                            "MariaDB transaction commit outcome is unknown; automatic replay is unsafe. Exception type: {0}",
+                            commitException.GetType().Name);
+                        throw new CommitOutcomeUnknownException(commitException);
                     }
                 }
             }

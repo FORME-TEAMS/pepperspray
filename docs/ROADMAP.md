@@ -393,3 +393,12 @@ The MariaDB service now checks a shutdown flag while holding its existing reader
 The management database probe now waits at most one second to enter the shared operation lock. If application work currently holds the lock, the endpoint reports `state: busy` instead of queueing behind database traffic. Once admitted, the probe still performs only `SELECT 1`, checks the shutdown gate, and returns no connection details or exception messages. The connector's existing connection and command timeouts remain unchanged.
 
 This bounds lock contention, not total probe duration: connection establishment and SQL execution remain governed by the configured MySqlConnector timeouts. Source-only change; no build or runtime test was run.
+
+
+### MariaDB ambiguous commit outcome
+
+The write boundary now distinguishes failures while executing the transaction body from failures while confirming COMMIT. If COMMIT throws, the service raises `CommitOutcomeUnknownException` with the original exception as its inner exception and emits a diagnostic containing only the exception type. This is intentionally not an automatic retry signal: if the connection was lost while the acknowledgement was in flight, MariaDB may already have committed the transaction. Replaying a currency change, gift, purchase, or other non-idempotent operation could duplicate its effect.
+
+Failures in the transaction body still attempt rollback and preserve the original exception. A rollback failure is logged separately without replacing that original error.
+
+**Operational limitation:** an unknown commit outcome requires reconciliation using the affected business record or an idempotency key; this change does not add a generic replay or automatic reconciliation mechanism. Source-only change; tests and build remain deferred.

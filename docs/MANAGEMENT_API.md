@@ -220,3 +220,10 @@ The authenticated `GET /api/database` probe waits up to one second to acquire th
 The one-second bound applies to lock acquisition only. Connection and command execution continue to use the configured MySqlConnector timeouts. This probe is diagnostic and does not cancel or alter application transactions.
 
 **Validation:** source inspection only; build and MariaDB runtime tests remain deferred.
+
+
+### Ambiguous MariaDB commit outcomes
+
+A write whose `COMMIT` call throws is reported internally as `CommitOutcomeUnknownException`. This does not mean the transaction definitely rolled back: a network failure can occur after MariaDB commits but before the client receives confirmation. Do not automatically replay the request. Reconcile the affected business state before deciding whether a new administrative action is required.
+
+The transaction body still attempts rollback when its operation fails before commit. Rollback errors are logged without replacing the original operation error. No generic retry is performed for writes.
