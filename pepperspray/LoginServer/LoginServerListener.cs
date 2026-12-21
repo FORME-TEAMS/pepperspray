@@ -129,16 +129,47 @@ namespace pepperspray.LoginServer
         .Incoming()
         .Map(connection =>
         {
-          var client = new Client(connection);
+          Client client;
+          try
+          {
+            client = new Client(connection);
+          }
+          catch (Exception exception)
+          {
+            // Accept has completed, but client initialization failed. Release
+            // the socket immediately rather than leaking an untracked client.
+            try
+            {
+              connection.Shutdown();
+            }
+            catch (Exception cleanupException)
+            {
+              Log.Warning("LoginServer failed-connection cleanup also failed ({exceptionType}).",
+                cleanupException.GetType().Name);
+            }
+
+            Log.Warning("LoginServer could not initialize an accepted connection ({exceptionType}).",
+              exception.GetType().Name);
+            throw;
+          }
+
           if (!this.RegisterClient(client))
           {
             client.Terminate();
+            return null;
           }
 
           return client;
         })
         .Map(client =>
         {
+          // A null client means shutdown rejected it after Accept. It must not
+          // enter command processing or attempt token registration.
+          if (client == null)
+          {
+            return Nothing.Resolved();
+          }
+
           return client.EventStream().Map(ev =>
           {
             var commandName = ev.First().ToString();
