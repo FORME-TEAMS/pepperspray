@@ -479,3 +479,8 @@ Configuration loading now rejects out-of-range listener, cross-origin and SMTP p
 ### Management HTTP startup/shutdown race
 
 Serialized the management Kestrel host startup path with its lifecycle lock. A concurrent Stop request can no longer mark the host stopped between Listen's state check and host startup; Listen now rejects startup after shutdown, rejects duplicate starts under the same lock, and clears/disposes the host if StartAsync fails. This is source-level lifecycle hardening only; no build or runtime test has been run.
+
+
+### CoreServer accept/shutdown race
+
+Hardened the accepted-connection pipeline against the race where a TCP accept completes just as the CoreServer shutdown gate closes. Connections rejected by the gate are now closed and excluded from PlayerHandle creation, preventing a closed socket from entering the player stream and normal logout path. Cleanup exceptions are logged by type. Accepted connections continue through the existing tracked-connection lifecycle. Source-only change; no build or tests executed.
