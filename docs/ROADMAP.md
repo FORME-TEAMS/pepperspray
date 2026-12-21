@@ -574,3 +574,7 @@ Hardened the shared REST exception logger: it no longer records raw query string
 ### Reduce sensitive authentication data in LoginService logs
 
 Authentication logging no longer includes account usernames on login, password-recovery, or signup events. Login failures record the exception type rather than the exception object, avoiding accidental disclosure of provider/database details, and use a bare rethrow to preserve the original stack trace. No password, password hash, generated recovery password, or session token is added to logs. Source-only change; build and tests remain deferred.
+
+### Redact exception details from login and game connection logs
+
+LoginServer connection failures and ChatServer player-login/input-stream failures now log exception type rather than exception objects or exception messages. This avoids copying arbitrary exception text (which may include request or protocol data) into operational logs while preserving endpoint/player context and failure classification. The login rejection log records the reason type instead of exception message text. Source-only change; build and tests remain deferred.

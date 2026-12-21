@@ -261,8 +261,8 @@ namespace pepperspray.LoginServer
           })
           .Catch(e =>
           {
-            Log.Warning("Caught exception during LoginServer: {exception}, terminating connection of {endpoint}",
-              e, client.ConnectionEndpoint);
+            Log.Warning("Caught exception during LoginServer ({exceptionType}), terminating connection of {endpoint}.",
+              e.GetType().Name, client.ConnectionEndpoint);
           })
           .Then(() =>
           {

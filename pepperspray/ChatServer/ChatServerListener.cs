@@ -177,11 +177,11 @@ namespace pepperspray.ChatServer
           {
             if (session.Player.Stream.IsConnectionAlive)
             {
-              Log.Warning("Input stream of {player} rejected and is being terminated due to unhandled exception: {exception}", session.Player.Digest, ex);
+              Log.Warning("Input stream of {player} rejected and is being terminated due to unhandled exception ({exceptionType}).", session.Player.Digest, ex.GetType().Name);
             }
             else
             {
-              Log.Debug("Input stream of {player} ended on rejected state ({ex}), already terminated.", session.Player.Digest, ex.Message);
+              Log.Debug("Input stream of {player} ended on rejected state ({exceptionType}); already terminated.", session.Player.Digest, ex.GetType().Name);
             }
           })
           .Then(() =>

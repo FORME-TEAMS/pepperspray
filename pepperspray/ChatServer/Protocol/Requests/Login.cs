@@ -110,18 +110,18 @@ namespace pepperspray.ChatServer.Protocol.Requests
       }
       catch (Exception e)
       {
-        Log.Warning("Failed to login character {name}: {exception}", this.name, e);
+        Log.Warning("Failed to login character {name} ({exceptionType}).", this.name, e.GetType().Name);
         exception = new ErrorException("internal", Strings.INTERNAL_SERVER_ERROR);
       }
 
       if (exception != null)
       {
-        Log.Information("Kicking connection of {name}/{id} from {hash}/{address} - {message}, terminating shortly after",
+        Log.Information("Kicking connection of {name}/{id} from {hash}/{address} ({reasonType}), terminating shortly after",
           this.name,
           this.id,
           sender.Stream.ConnectionHash,
           sender.Stream.ConnectionEndpoint,
-          exception.Message);
+          exception.GetType().Name);
 
         sender.Terminate(exception);
         return false;
