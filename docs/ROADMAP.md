@@ -411,3 +411,12 @@ The account login-status reset and currency adjustment routes now catch `Databas
 The response deliberately does not claim that MariaDB rolled back or committed. The audit trail retains the original pending record followed by the explicit unknown outcome. Reconciliation remains an operator workflow; no automatic replay is introduced.
 
 **Validation:** source inspection only; build and tests remain deferred.
+
+
+### Durable idempotency for management currency adjustments
+
+The local management currency endpoint now requires an `Idempotency-Key` header and stores a SHA-256 digest of that key plus a canonical request-payload digest in MariaDB. The reservation, account balance update, and stored result are committed in one InnoDB transaction. Repeating the same key and payload returns the original balance without applying the delta again; reusing the key for a different account, delta, or reason returns HTTP 409. The raw key is never persisted.
+
+A new migration, `database/migrations/002_management_idempotency.sql`, creates the durable table. It must be applied after migration 001 before the updated currency endpoint can operate. Records currently have no automatic expiry; retention/archival must be designed before adding cleanup, otherwise old retries could become duplicate writes.
+
+This slice covers currency adjustment only. Login-status reset and other management mutations do not yet have idempotency keys. Source changes are committed without running build or tests.

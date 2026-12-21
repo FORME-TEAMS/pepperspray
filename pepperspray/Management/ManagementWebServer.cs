@@ -289,8 +289,21 @@ namespace pepperspray.Management
                 });
 
             this.application.MapPost("/api/accounts/{accountId}/currency",
-                (uint accountId, ManagementCurrencyAdjustmentRequest request) =>
+                (uint accountId, ManagementCurrencyAdjustmentRequest request, HttpRequest httpRequest) =>
                 {
+                    var idempotencyKey = httpRequest.Headers["Idempotency-Key"].ToString();
+                    if (idempotencyKey.Length < 16 || idempotencyKey.Length > 128 ||
+                        idempotencyKey.Any(character => character < 0x21 || character > 0x7e))
+                    {
+                        return Results.BadRequest(new
+                        {
+                            error = "idempotency_key_required",
+                            header = "Idempotency-Key",
+                            minimumLength = 16,
+                            maximumLength = 128,
+                            allowedCharacters = "printable ASCII without spaces"
+                        });
+                    }
                     if (request == null || request.Delta == 0 ||
                         request.Delta < -1000000000L || request.Delta > 1000000000L)
                     {
@@ -320,16 +333,19 @@ namespace pepperspray.Management
 
                     try
                     {
-                        var balance = this.database.AdjustManagementCurrency(accountId, request.Delta);
+                        var balance = this.database.AdjustManagementCurrency(
+                            accountId, request.Delta, idempotencyKey, reason, out var replayed);
+                        var outcome = replayed ? "replayed" : "applied";
                         ManagementAuditLog.Record(
-                            "account.currency.completed", accountId, auditReason, "applied");
+                            "account.currency.completed", accountId, auditReason, outcome);
 
                         return Results.Json(new
                         {
                             accountId,
                             currency = balance,
                             delta = request.Delta,
-                            state = "applied"
+                            state = outcome,
+                            idempotentReplay = replayed
                         });
                     }
                     catch (Database.NotFoundException)
@@ -343,6 +359,16 @@ namespace pepperspray.Management
                         ManagementAuditLog.Record(
                             "account.currency.completed", accountId, auditReason, "balance_out_of_range");
                         return Results.Conflict(new { error = "currency_balance_out_of_range", accountId });
+                    }
+                    catch (Database.ManagementIdempotencyConflictException)
+                    {
+                        ManagementAuditLog.Record(
+                            "account.currency.completed", accountId, auditReason, "idempotency_key_payload_conflict");
+                        return Results.Conflict(new
+                        {
+                            error = "idempotency_key_reused_with_different_request",
+                            accountId
+                        });
                     }
                     catch (Database.CommitOutcomeUnknownException)
                     {

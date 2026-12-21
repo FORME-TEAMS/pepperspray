@@ -1,5 +1,7 @@
 using System;
 using System.Diagnostics;
+using System.Security.Cryptography;
+using System.Text;
 using System.Threading;
 using MySqlConnector;
 
@@ -33,6 +35,14 @@ namespace pepperspray.SharedServices
         {
             internal CommitOutcomeUnknownException(Exception innerException)
                 : base("MariaDB did not confirm the transaction commit; the write outcome is unknown and must not be replayed automatically.", innerException)
+            {
+            }
+        }
+
+        internal sealed class ManagementIdempotencyConflictException : Exception
+        {
+            internal ManagementIdempotencyConflictException()
+                : base("The idempotency key was already used with a different request payload.")
             {
             }
         }
@@ -309,13 +319,36 @@ namespace pepperspray.SharedServices
         /// Applies a bounded currency delta inside the existing serialized MariaDB
         /// write transaction. The adapter locks and reads only the currency column.
         /// </summary>
-        internal uint AdjustManagementCurrency(uint accountId, long delta)
+        internal uint AdjustManagementCurrency(
+            uint accountId,
+            long delta,
+            string idempotencyKey,
+            string reason,
+            out bool replayed)
         {
+            if (string.IsNullOrWhiteSpace(idempotencyKey) || idempotencyKey.Length < 16 || idempotencyKey.Length > 128)
+            {
+                throw new ArgumentException("A valid management idempotency key is required.", nameof(idempotencyKey));
+            }
+
+            var requestPayload = System.Text.Json.JsonSerializer.Serialize(new
+            {
+                accountId,
+                delta,
+                reason = reason ?? string.Empty
+            });
+            var keyHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(idempotencyKey)));
+            var payloadHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(requestPayload)));
             uint updatedBalance = 0;
+            var wasReplayed = false;
+
             this.Write(connection =>
             {
-                updatedBalance = connection.UserAdjustCurrencyForManagement(accountId, delta);
+                updatedBalance = connection.UserAdjustCurrencyForManagementIdempotent(
+                    keyHash, payloadHash, accountId, delta, out wasReplayed);
             });
+
+            replayed = wasReplayed;
             return updatedBalance;
         }
 

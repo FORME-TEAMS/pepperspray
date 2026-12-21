@@ -243,3 +243,17 @@ For `POST /api/accounts/{accountId}/currency` and `POST /api/accounts/{accountId
 The audit log records completion outcome `outcome_unknown`, not `failed`. This is important because MariaDB may have committed the transaction even though the application did not receive confirmation. Do not blindly repeat a currency adjustment. Check the account's current balance and audit history before deciding whether another adjustment is needed. The reset operation is also reported as uncertain rather than falsely described as rolled back.
 
 This response is not a retry token or an idempotency guarantee. Reconciliation is manual until a durable idempotency workflow is implemented.
+
+
+## Currency adjustment idempotency
+
+`POST /api/accounts/{accountId}/currency` requires the `Idempotency-Key` request header. Supply a unique printable-ASCII key between 16 and 128 characters and reuse exactly the same key when retrying the same logical operation.
+
+- Same key + same account, delta and reason: returns the stored original balance; the delta is not applied twice. The response has `idempotentReplay: true` and `state: "replayed"`.
+- Same key + different request payload: HTTP 409 `idempotency_key_reused_with_different_request`.
+- Missing or invalid key: HTTP 400 `idempotency_key_required`.
+- An unconfirmed COMMIT still returns HTTP 503. Retrying with the **same key and unchanged payload** is safe: if the first transaction committed, the stored result is returned; if it rolled back, the operation can be executed.
+
+The raw idempotency key is not stored; only its SHA-256 digest and a payload digest are persisted. Apply `database/migrations/002_management_idempotency.sql` after the initial schema migration before using this updated endpoint. Idempotency records are retained indefinitely for now; do not delete them without an explicit retry-retention policy.
+
+This protection currently applies only to currency adjustment, not to login-status reset or other management actions.

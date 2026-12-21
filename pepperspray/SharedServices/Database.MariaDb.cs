@@ -413,6 +413,75 @@ namespace pepperspray.SharedServices
         }
 
 
+        internal uint UserAdjustCurrencyForManagementIdempotent(
+            string requestKeyHash,
+            string payloadHash,
+            uint userId,
+            long delta,
+            out bool replayed)
+        {
+            replayed = false;
+
+            // Reservation and business mutation share this transaction. A concurrent
+            // duplicate key waits for the first transaction, then observes its result.
+            this.Execute(
+                """
+                INSERT IGNORE INTO `ManagementIdempotency`
+                    (RequestKeyHash, PayloadHash, AccountId, Delta, ResultCurrency, CreatedAtUtc)
+                VALUES
+                    (@RequestKeyHash, @PayloadHash, @AccountId, @Delta, NULL, UTC_TIMESTAMP(6));
+                """,
+                new
+                {
+                    RequestKeyHash = requestKeyHash,
+                    PayloadHash = payloadHash,
+                    AccountId = userId,
+                    Delta = delta
+                });
+
+            var reservation = this.QueryFirstOrDefault<ManagementIdempotencyRow>(
+                """
+                SELECT RequestKeyHash, PayloadHash, AccountId, Delta, ResultCurrency
+                FROM `ManagementIdempotency`
+                WHERE RequestKeyHash=@RequestKeyHash
+                FOR UPDATE;
+                """,
+                new { RequestKeyHash = requestKeyHash });
+
+            if (reservation == null)
+            {
+                throw new InvalidOperationException("MariaDB did not return the idempotency reservation.");
+            }
+
+            if (!string.Equals(reservation.PayloadHash, payloadHash, StringComparison.Ordinal) ||
+                reservation.AccountId != userId || reservation.Delta != delta)
+            {
+                throw new Database.ManagementIdempotencyConflictException();
+            }
+
+            if (reservation.ResultCurrency.HasValue)
+            {
+                replayed = true;
+                return reservation.ResultCurrency.Value;
+            }
+
+            var updatedBalance = this.UserAdjustCurrencyForManagement(userId, delta);
+            var affected = this.Execute(
+                """
+                UPDATE `ManagementIdempotency`
+                SET ResultCurrency=@ResultCurrency
+                WHERE RequestKeyHash=@RequestKeyHash AND ResultCurrency IS NULL;
+                """,
+                new { ResultCurrency = updatedBalance, RequestKeyHash = requestKeyHash });
+
+            if (affected != 1)
+            {
+                throw new InvalidOperationException("MariaDB idempotency result could not be finalized.");
+            }
+
+            return updatedBalance;
+        }
+
         internal uint UserAdjustCurrencyForManagement(uint userId, long delta)
         {
             var currentBalance = this.ExecuteScalar<uint?>(
@@ -605,6 +674,15 @@ namespace pepperspray.SharedServices
         private T ExecuteScalar<T>(string sql, object? parameters = null)
         {
             return this.connection.ExecuteScalar<T>(sql, parameters, this.transaction);
+        }
+
+        private sealed class ManagementIdempotencyRow
+        {
+            public string RequestKeyHash { get; set; } = null!;
+            public string PayloadHash { get; set; } = null!;
+            public uint AccountId { get; set; }
+            public long Delta { get; set; }
+            public uint? ResultCurrency { get; set; }
         }
 
         private sealed class UserRow
