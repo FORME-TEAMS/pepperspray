@@ -474,3 +474,8 @@ Hardened the shared DI registry so a service is published only after `Inject()` 
 ### Configuration endpoint validation
 
 Configuration loading now rejects out-of-range listener, cross-origin and SMTP port values before the process proceeds to dependency initialization. Cross-origin port zero remains allowed because the legacy configuration explicitly uses zero to mean no separately configured port. Errors are attributed to the `validation` configuration stage and do not echo credentials.
+
+
+### Management HTTP startup/shutdown race
+
+Serialized the management Kestrel host startup path with its lifecycle lock. A concurrent Stop request can no longer mark the host stopped between Listen's state check and host startup; Listen now rejects startup after shutdown, rejects duplicate starts under the same lock, and clears/disposes the host if StartAsync fails. This is source-level lifecycle hardening only; no build or runtime test has been run.
