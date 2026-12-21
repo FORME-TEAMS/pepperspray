@@ -738,9 +738,10 @@ namespace pepperspray.SharedServices
         internal object GetManagementSchemaSnapshot()
         {
             var schemaName = this.ExecuteScalar<string>("SELECT DATABASE();");
-            var tables = this.Query<string>(
+            var serverVersion = this.ExecuteScalar<string>("SELECT VERSION();");
+            var tables = this.Query<ManagementSchemaTable>(
                 """
-                SELECT TABLE_NAME
+                SELECT TABLE_NAME AS TableName, ENGINE AS Engine
                 FROM information_schema.TABLES
                 WHERE TABLE_SCHEMA = DATABASE()
                   AND TABLE_TYPE = 'BASE TABLE'
@@ -764,22 +765,39 @@ namespace pepperspray.SharedServices
                 "RequestKeyHash", "PayloadHash", "OperationType", "AccountId",
                 "Delta", "ResultCurrency", "ResultState", "CreatedAtUtc"
             };
-            var existingTableSet = new HashSet<string>(tables, StringComparer.OrdinalIgnoreCase);
+            var existingTableSet = new HashSet<string>(
+                tables.Select(table => table.TableName),
+                StringComparer.OrdinalIgnoreCase);
             var existingColumnSet = new HashSet<string>(
                 columns.Select(column => column.ColumnName),
                 StringComparer.OrdinalIgnoreCase);
             var missingTables = requiredTables.Where(table => !existingTableSet.Contains(table)).ToArray();
             var missingLedgerColumns = requiredLedgerColumns.Where(column => !existingColumnSet.Contains(column)).ToArray();
+            var nonTransactionalTables = tables
+                .Where(table => requiredTables.Contains(table.TableName, StringComparer.OrdinalIgnoreCase) &&
+                    !string.Equals(table.Engine, "InnoDB", StringComparison.OrdinalIgnoreCase))
+                .Select(table => new { table = table.TableName, engine = table.Engine ?? "unknown" })
+                .ToArray();
 
             return new
             {
                 schema = schemaName,
+                serverVersion,
                 tableCount = tables.Length,
                 requiredTables,
                 missingTables,
                 missingLedgerColumns,
-                ready = missingTables.Length == 0 && missingLedgerColumns.Length == 0
+                nonTransactionalTables,
+                ready = missingTables.Length == 0 &&
+                    missingLedgerColumns.Length == 0 &&
+                    nonTransactionalTables.Length == 0
             };
+        }
+
+        private sealed class ManagementSchemaTable
+        {
+            public string TableName { get; set; } = null!;
+            public string? Engine { get; set; }
         }
 
         private sealed class ManagementSchemaColumn

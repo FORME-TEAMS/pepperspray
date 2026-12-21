@@ -454,3 +454,8 @@ Removed the hard-coded `USE pepperspray_dev` statements from migrations 001 and 
 ### Read-only MariaDB schema readiness diagnostics
 
 Added authenticated `GET /api/database/schema`. It queries `DATABASE()`, `information_schema.TABLES`, and `information_schema.COLUMNS` through the configured runtime connection and reports missing required legacy tables plus missing management-idempotency columns. It performs no DDL and does not attempt automatic repair. Runtime permissions and output are pending the consolidated Windows test stage.
+
+
+### MariaDB transactional-engine readiness
+
+Extended the read-only schema diagnostic to report the live server version and storage engine for required tables. `ready` now requires all required tables, all idempotency columns, and InnoDB for every required table. This catches configurations where transaction boundaries would not provide the intended atomicity. No migration or engine conversion is performed automatically.

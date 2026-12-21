@@ -387,12 +387,8 @@ namespace pepperspray.SharedServices
         }
 
         /// <summary>
-        /// Looks up a previously submitted management operation by the digest
-        /// of its idempotency key. The raw key is never persisted.
-        /// </summary>
-        /// <summary>
-        /// Reports the selected schema and required runtime tables without
-        /// applying DDL or changing database state.
+        /// Reports the selected schema, required runtime tables, and
+        /// transactional storage engines without applying DDL.
         /// </summary>
         internal object GetManagementSchemaSnapshot()
         {
