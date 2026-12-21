@@ -337,3 +337,10 @@ LoginServer now tracks every accepted client socket, including clients that have
 Token registration now goes through a single lock-protected gate that verifies shutdown has not started and the client is still in the active-client registry. Both normal login and token reconnect use this gate. A login/reconnect command that races shutdown closes its socket instead of repopulating the token lookup after the shutdown snapshot. Outbound token-based emits are rejected once shutdown begins.
 
 **Validation:** static source review only; build/tests/runtime remain deferred.
+
+
+### CoreServer accepted-connection shutdown
+
+CoreServer now maintains a socket registry independent of the authenticated world-player list. Connections are registered as soon as the accept stream delivers them, and removed when their per-connection stream completes. Shutdown closes the registration gate, stops accepting, runs the existing bounded authenticated-player drain, then closes every remaining tracked socket. This covers unauthenticated and partially initialized connections without changing the game protocol.
+
+**Validation:** source-only review; build/tests/runtime remain deferred.

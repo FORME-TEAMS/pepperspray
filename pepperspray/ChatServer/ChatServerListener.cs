@@ -22,6 +22,7 @@ namespace pepperspray.ChatServer
     private Configuration config;
     private ChatManager coreServer;
     private CIO.CIOListener listener;
+    private readonly HashSet<CIOSocket> activeConnections = new HashSet<CIOSocket>();
     private bool stopped;
 
     public void Inject()
@@ -32,17 +33,68 @@ namespace pepperspray.ChatServer
 
     internal void Stop()
     {
-      if (this.stopped)
+      lock (this)
       {
-        return;
+        if (this.stopped)
+        {
+          return;
+        }
+
+        // Close the registration gate before stopping the accept loop.
+        this.stopped = true;
       }
 
-      this.stopped = true;
       this.listener?.Stop();
 
-      // Stop new accepts first, then allow authenticated players' existing
-      // logout/persistence events and final alert writes to complete.
+      // Preserve the existing logout/persistence path for authenticated players.
       this.coreServer.DrainOnlinePlayers(TimeSpan.FromSeconds(12));
+
+      CIOSocket[] remaining;
+      lock (this)
+      {
+        remaining = this.activeConnections.ToArray();
+        this.activeConnections.Clear();
+      }
+
+      // Includes unauthenticated and partially initialized connections.
+      // Close outside the listener lock so socket callbacks cannot block it.
+      foreach (var connection in remaining)
+      {
+        try
+        {
+          connection.Shutdown();
+        }
+        catch (Exception exception)
+        {
+          Log.Warning("CoreServer connection shutdown failed ({exceptionType}).",
+            exception.GetType().Name);
+        }
+      }
+
+      Log.Information("CoreServer shutdown closed {connectionCount} remaining connection(s).",
+        remaining.Length);
+    }
+
+    private bool RegisterConnection(CIOSocket connection)
+    {
+      lock (this)
+      {
+        if (this.stopped)
+        {
+          return false;
+        }
+
+        this.activeConnections.Add(connection);
+        return true;
+      }
+    }
+
+    private void RemoveConnection(CIOSocket connection)
+    {
+      lock (this)
+      {
+        this.activeConnections.Remove(connection);
+      }
     }
 
     internal IPromise<Nothing> Listen()
@@ -51,33 +103,44 @@ namespace pepperspray.ChatServer
       return this.listener
         .Bind(this.config.ChatServerAddress, this.config.ChatServerPort)
         .Incoming()
-        .Map(connection => this.coreServer.ConnectPlayer(connection))
-        .Map(player => player.Stream.Stream()
-          .Map(ev => this.coreServer.ProcessMessage(player, ev))
+        .Map(connection =>
+        {
+          if (!this.RegisterConnection(connection))
+          {
+            connection.Shutdown();
+          }
+
+          return connection;
+        })
+        .Map(connection => new { Connection = connection, Player = this.coreServer.ConnectPlayer(connection) })
+         .Map(session => session.Player.Stream.Stream()
+          .Map(ev => this.coreServer.ProcessMessage(session.Player, ev))
           .Then(_ =>
           {
-            Log.Information("Input stream of {player} finished", player.Digest);
+            Log.Information("Input stream of {player} finished", session.Player.Digest);
           })
           .Catch(ex =>
           {
-            if (player.Stream.IsConnectionAlive)
+            if (session.Player.Stream.IsConnectionAlive)
             {
-              Log.Warning("Input stream of {player} rejected and is being terminated due to unhandled exception: {exception}", player.Digest, ex);
+              Log.Warning("Input stream of {player} rejected and is being terminated due to unhandled exception: {exception}", session.Player.Digest, ex);
             }
             else
             {
-              Log.Debug("Input stream of {player} ended on rejected state ({ex}), already terminated.", player.Digest, ex.Message);
+              Log.Debug("Input stream of {player} ended on rejected state ({ex}), already terminated.", session.Player.Digest, ex.Message);
             }
           })
           .Then(() =>
           {
-            if (player.Stream.IsConnectionAlive)
+            if (session.Player.Stream.IsConnectionAlive)
             {
-              Log.Debug("Terminating connection of {player}", player.Digest);
+              Log.Debug("Terminating connection of {player}", session.Player.Digest);
 
-              this.coreServer.PlayerLoggedOff(player);
-              player.Stream.Terminate();
+              this.coreServer.PlayerLoggedOff(session.Player);
+              session.Player.Stream.Terminate();
             }
+
+            this.RemoveConnection(session.Connection);
           })
         ).Then(a => Nothing.Resolved());
     }

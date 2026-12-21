@@ -176,3 +176,8 @@ LoginServer tracks accepted sockets independently of authentication state. On sh
 
 
 LoginServer token registration is rejected once shutdown begins or if the client is no longer tracked as active. Token-based outbound emits are also blocked after shutdown starts, preventing late in-memory re-registration/use during teardown.
+
+
+### CoreServer shutdown connection tracking
+
+The CoreServer listener tracks accepted sockets separately from authenticated players. After the accept gate closes and the existing authenticated-player drain completes, all remaining tracked sockets are closed, including unauthenticated connections. This is immediate socket closure and does not add a protocol shutdown message.
