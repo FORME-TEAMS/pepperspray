@@ -29,6 +29,12 @@ namespace pepperspray.ChatServer.Protocol
 
     internal static Message ParseMessage(byte[] bytes, int seekPos, out int seekTo)
     {
+      seekTo = seekPos;
+      if (bytes == null || seekPos < 0 || seekPos > bytes.Length)
+      {
+        throw new ParseException();
+      }
+
       NetMessage tcpMessage;
       try
       {
@@ -59,17 +65,32 @@ namespace pepperspray.ChatServer.Protocol
         throw new ParseException();
       }
 
-      var reader = new BinaryReader(new MemoryStream(networkMessage.data, 0, networkMessage.Size));
+      if (networkMessage == null || networkMessage.data == null ||
+        networkMessage.Size < 0 || networkMessage.Size > networkMessage.data.Length)
+      {
+        throw new ParseException();
+      }
+
       try
       {
-        var parsedObject = reader.ReadObject();
-        if (parsedObject is NodeServerEvent)
+        using (var memoryStream = new MemoryStream(networkMessage.data, 0, networkMessage.Size, false))
+        using (var reader = new BinaryReader(memoryStream))
         {
-          var ev = parsedObject as NodeServerEvent;
-          return new Message(ev.name, ev.data);
+          var parsedObject = reader.ReadObject();
+          if (parsedObject is NodeServerEvent)
+          {
+            var ev = parsedObject as NodeServerEvent;
+            if (ev == null || String.IsNullOrWhiteSpace(ev.name))
+            {
+              return null;
+            }
+
+            return new Message(ev.name, ev.data);
+          }
         }
       }
-      catch (Exception) {
+      catch (Exception)
+      {
         throw new ParseException();
       }
 

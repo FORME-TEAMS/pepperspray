@@ -107,6 +107,14 @@ A task is complete only when:
 - unresolved issues are linked;
 - no secrets or unlicensed binaries have been added.
 
+## Protocol parser hardening — 2026-12-21
+
+- [x] `Parser.ParseMessage` rejects invalid input-buffer references before invoking the legacy TCP framing parser.
+- [x] Deserialized network payload metadata is checked for null data and invalid size bounds before binary object reading.
+- [x] BinaryReader and its MemoryStream are disposed deterministically after each complete frame.
+- [x] Empty or missing event names are treated as non-dispatchable frames; wire message names and serialization remain unchanged.
+- [ ] Build and malformed-frame regression tests remain deferred to the owner's requested test phase.
+
 ## Current next action — Sprint 3: first private runtime validation
 
 The .NET 8 server project, MariaDB adapter harness and expanded main-process login integration harness build on Windows CI. Latest code-validation run [49559076242](https://github.com/FORME-TEAMS/pepperspray/actions/runs/49559076242) for commit `268eb9a2df1bd9e80b079515b865e8583887f3b1` passed every step in the `build-server` job: PowerShell syntax, authentication-log secret checks, .NET 8 restore/build, MariaDB adapter harness build, main-process login harness build, seven protocol redaction assertions, and the legacy assembly binding/binary-serialization probe. This is build/static-test evidence only; CI does not connect to the owner's MariaDB or run the live login handshake.
