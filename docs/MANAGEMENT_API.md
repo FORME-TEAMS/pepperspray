@@ -1,0 +1,98 @@
+# Pepperspray Management API
+
+**Base URL:** http://127.0.0.1:8050  
+**Host policy:** IPv4 loopback only. The management listener is not intended to be exposed on a LAN or the public Internet.  
+**Authentication:** Every /api/* route except GET /api/status requires X-Management-Token. GET /health is an unauthenticated liveness probe.  
+**Cache policy:** Management responses set Cache-Control: no-store.
+
+## Authentication
+
+Set a random management token of at least 32 characters in the environment of the server process as PEPPERSPRAY_MANAGEMENT_TOKEN. Restart the server after changing it. Never commit the token or paste it into issue trackers or chat.
+
+Example PowerShell for a local operator shell (use the same shell to launch the server and make requests):
+
+    $env:PEPPERSPRAY_MANAGEMENT_TOKEN = [Convert]::ToBase64String(
+        [Security.Cryptography.RandomNumberGenerator]::GetBytes(48)
+    )
+    $Headers = @{ "X-Management-Token" = $env:PEPPERSPRAY_MANAGEMENT_TOKEN }
+    $Base = "http://127.0.0.1:8050"
+
+    Invoke-RestMethod "$Base/health"
+    Invoke-RestMethod "$Base/api/status"
+    Invoke-RestMethod "$Base/api/services" -Headers $Headers
+
+If the token is absent or shorter than 32 characters, protected API routes return HTTP 503. A missing or incorrect token returns HTTP 401. Requests not originating from loopback are rejected with HTTP 403.
+
+## Read endpoints
+
+| Method and path | Purpose |
+|---|---|
+| GET /health | Liveness of the management HTTP host; no token |
+| GET /api/status | Process ID, runtime, uptime, memory and CPU counters; no token |
+| GET /api/world | Online player, room, lobby and group counts |
+| GET /api/players | Online character summaries |
+| GET /api/players/{characterId} | One online character, safe account summary, lobby and group |
+| GET /api/sessions | Online session age and idle time; no session token or remote endpoint |
+| GET /api/accounts?limit=50 | Account summaries; limit is clamped to 1–100 |
+| GET /api/accounts/{accountId} | One account and safe character summaries |
+| GET /api/rooms | Active room summaries |
+| GET /api/rooms/{identifier} | One room's safe operational settings |
+| GET /api/groups | Active groups and online member summaries |
+| GET /api/groups/{groupId:int} | One active group and its online members |
+| GET /api/database | MariaDB connectivity probe; no connection string or credentials |
+| GET /api/services | TCP readiness probes for Chat, Login and REST listeners (one-second timeout per probe) |
+| GET /api/config | Allow-listed non-secret runtime configuration |
+| GET /api/audit?limit=100 | Recent audit records; limit is clamped to 1–200 |
+
+Account and character projections intentionally omit password hashes, session tokens, appearance and profile JSON. Room details omit radio URLs, prompts and moderator names.
+
+## Audited administrative operations
+
+All mutations require the management token and a successful audit append before the action is attempted. If the initial audit append fails, the operation must not proceed.
+
+### Adjust account currency
+
+POST /api/accounts/{accountId}/currency
+
+JSON body:
+
+    {
+      "delta": 250,
+      "reason": "Support grant approved in ticket 1234"
+    }
+
+- Positive delta grants currency; negative delta deducts it.
+- Zero is rejected.
+- Each request is limited to ±1,000,000,000.
+- Reason is required and limited to 3–200 characters.
+- MariaDB transaction locks and reads the currency column, validates unsigned 32-bit bounds, and updates only the balance.
+- Success returns the new balance. Missing account returns 404; an underflow/overflow returns 409.
+
+PowerShell example:
+
+    $Body = @{
+        delta = 250
+        reason = "Support grant approved in ticket 1234"
+    } | ConvertTo-Json
+
+    Invoke-RestMethod "$Base/api/accounts/42/currency" -Method Post -Headers $Headers -ContentType "application/json" -Body $Body
+
+### Disconnect online player
+
+POST /api/players/{characterId}/disconnect
+
+JSON body (reason optional, maximum 200 characters):
+
+    {
+      "reason": "Repeated protocol abuse"
+    }
+
+The operation uses the normal player kick/offline lifecycle rather than directly closing the socket.
+
+## Operational notes
+
+- The final web UI design is intentionally deferred until the owner supplies the visual reference.
+- TCP probes confirm that a port accepts a connection; they do not prove successful login, game protocol compatibility, or database-backed gameplay.
+- Audit data is append-only JSONL with bounded rotation. Audit files may contain account/character identifiers and administrative reasons; protect the peppersprayData/management directory with Windows filesystem permissions and backups.
+- Do not expose port 8050 through router forwarding, reverse proxies, or public firewall rules.
+- This document describes implemented source routes; the current branch has not yet completed its consolidated build/runtime test pass.

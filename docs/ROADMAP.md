@@ -239,3 +239,8 @@ Added authenticated `POST /api/accounts/{accountId}/currency`:
 - Does not load password hashes or session tokens for this operation.
 
 This is source implementation only. Build, MariaDB transaction behaviour, concurrent adjustment handling, and HTTP authorization/error paths remain untested pending the consolidated test phase.
+
+
+### Management API reference
+
+Added docs/MANAGEMENT_API.md as the working contract for the port 8050 backend: loopback policy, token handling, current routes, safe data omissions, audited currency adjustment and player disconnect, and copy-ready PowerShell request examples. This is an interim API contract; the owner-provided visual design and final operator manual remain outstanding.
