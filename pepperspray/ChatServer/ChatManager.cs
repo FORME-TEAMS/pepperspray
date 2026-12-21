@@ -337,6 +337,52 @@ namespace pepperspray.ChatServer
       return true;
     }
 
+    internal object UpdateManagementRoomSettings(string identifier, ManagementRoomSettingsRequest request, out string error)
+    {
+      if (request == null)
+      {
+        error = "invalid_request";
+        return null;
+      }
+
+      lock (this)
+      {
+        var room = this.World.FindUserRoom(identifier);
+        if (room == null)
+        {
+          error = "room_not_found";
+          return null;
+        }
+
+        if (room.IsPermanent)
+        {
+          error = "permanent_room_protected";
+          return null;
+        }
+
+        if (request.IsMuted.HasValue) room.IsMuted = request.IsMuted.Value;
+        if (request.IsPrioritized.HasValue) room.IsPrioritized = request.IsPrioritized.Value;
+        if (request.SexAllowed.HasValue) room.IsSexAllowed = request.SexAllowed.Value;
+        if (request.VisibilityRestricted.HasValue) room.IsVisibilityRestricted = request.VisibilityRestricted.Value;
+        if (request.SlowmodeSeconds.HasValue)
+        {
+          room.SlowmodeInterval = TimeSpan.FromSeconds(request.SlowmodeSeconds.Value);
+        }
+
+        error = null;
+        return new
+        {
+          identifier = room.Identifier,
+          name = room.Name,
+          muted = room.IsMuted,
+          prioritized = room.IsPrioritized,
+          sexAllowed = room.IsSexAllowed,
+          visibilityRestricted = room.IsVisibilityRestricted,
+          slowmodeSeconds = room.SlowmodeInterval.TotalSeconds
+        };
+      }
+    }
+
     internal object GetManagementRoomSnapshot(string identifier)
     {
       if (string.IsNullOrWhiteSpace(identifier) || identifier.Length > 128)

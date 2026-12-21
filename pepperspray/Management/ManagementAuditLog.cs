@@ -150,6 +150,16 @@ namespace pepperspray.Management
         public string Reason { get; set; }
     }
 
+    internal sealed class ManagementRoomSettingsRequest
+    {
+        public bool? IsMuted { get; set; }
+        public bool? IsPrioritized { get; set; }
+        public bool? SexAllowed { get; set; }
+        public bool? VisibilityRestricted { get; set; }
+        public double? SlowmodeSeconds { get; set; }
+        public string Reason { get; set; }
+    }
+
     internal sealed class ManagementRoomCloseRequest
     {
         public string Reason { get; set; }

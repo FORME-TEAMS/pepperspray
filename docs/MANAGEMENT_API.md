@@ -37,6 +37,7 @@ If the token is absent or shorter than 32 characters, protected API routes retur
 | GET /api/accounts/{accountId} | One account and safe character summaries |
 | GET /api/rooms | Active room summaries |
 | GET /api/rooms/{identifier} | One room's safe operational settings |
+| PUT /api/rooms/{identifier}/settings | Update moderation and visibility settings on a non-permanent room; requires a reason |
 | POST /api/rooms/{identifier}/close | Close a non-permanent room through the existing room lifecycle; requires a reason |
 | GET /api/groups | Active groups and online member summaries |
 | GET /api/groups/{groupId:int} | One active group and its online members |
@@ -90,6 +91,23 @@ JSON body:
     }
 
 The target must be online and currently belong to the specified group. The server moves the player into a new private group and uses the existing GroupService protocol notifications for the departing player and remaining members. The operation is audited before execution. A missing group or offline player returns 404; a membership mismatch returns 409.
+
+### Update user room settings
+
+PUT /api/rooms/{identifier}/settings
+
+JSON body (all settings are optional, but at least one must be supplied):
+
+    {
+      "isMuted": true,
+      "isPrioritized": false,
+      "sexAllowed": false,
+      "visibilityRestricted": true,
+      "slowmodeSeconds": 5,
+      "reason": "Moderation policy update"
+    }
+
+Slowmode is limited to 0–3600 seconds. The operation changes only the supplied fields, records the requested values and reason in the audit log before mutation, and returns the resulting settings. Permanent configuration-owned rooms are protected and return HTTP 409; a missing room returns 404.
 
 ### Close a user room
 

@@ -260,6 +260,60 @@ namespace pepperspray.Management
             });
 
 
+            this.application.MapPut("/api/rooms/{identifier}/settings",
+                (string identifier, ManagementRoomSettingsRequest request) =>
+                {
+                    if (string.IsNullOrWhiteSpace(identifier) || identifier.Length > 128 || request == null)
+                    {
+                        return Results.BadRequest(new { error = "invalid_room_settings_request" });
+                    }
+
+                    var hasSetting = request.IsMuted.HasValue || request.IsPrioritized.HasValue ||
+                        request.SexAllowed.HasValue || request.VisibilityRestricted.HasValue ||
+                        request.SlowmodeSeconds.HasValue;
+                    if (!hasSetting)
+                    {
+                        return Results.BadRequest(new { error = "no_settings_supplied" });
+                    }
+
+                    if (request.SlowmodeSeconds.HasValue &&
+                        (double.IsNaN(request.SlowmodeSeconds.Value) || double.IsInfinity(request.SlowmodeSeconds.Value) ||
+                         request.SlowmodeSeconds.Value < 0 || request.SlowmodeSeconds.Value > 3600))
+                    {
+                        return Results.BadRequest(new { error = "invalid_slowmode_seconds", minimum = 0, maximum = 3600 });
+                    }
+
+                    var reason = (request.Reason ?? string.Empty).Trim();
+                    if (reason.Length < 3 || reason.Length > 200)
+                    {
+                        return Results.BadRequest(new { error = "invalid_reason", minimumLength = 3, maximumLength = 200 });
+                    }
+
+                    var requested = "muted=" + (request.IsMuted?.ToString() ?? "unchanged") +
+                        "; prioritized=" + (request.IsPrioritized?.ToString() ?? "unchanged") +
+                        "; sexAllowed=" + (request.SexAllowed?.ToString() ?? "unchanged") +
+                        "; visibilityRestricted=" + (request.VisibilityRestricted?.ToString() ?? "unchanged") +
+                        "; slowmodeSeconds=" + (request.SlowmodeSeconds?.ToString(System.Globalization.CultureInfo.InvariantCulture) ?? "unchanged") +
+                        "; " + reason;
+                    ManagementAuditLog.Record("room.settings.requested", 0, "room=" + identifier + "; " + requested, "pending");
+                    var updated = this.chatManager.UpdateManagementRoomSettings(identifier, request, out var error);
+                    ManagementAuditLog.Record("room.settings.completed", 0, "room=" + identifier + "; " + requested, updated == null ? error : "applied");
+
+                    if (updated == null && error == "room_not_found")
+                    {
+                        return Results.NotFound(new { error, identifier });
+                    }
+
+                    if (updated == null && error == "permanent_room_protected")
+                    {
+                        return Results.Conflict(new { error, identifier });
+                    }
+
+                    return updated == null
+                        ? Results.BadRequest(new { error })
+                        : Results.Json(updated);
+                });
+
             this.application.MapPost("/api/rooms/{identifier}/close",
                 (string identifier, ManagementRoomCloseRequest request) =>
                 {

@@ -273,3 +273,10 @@ Room-close concurrency review: the management-specific close path now performs l
 Added `POST /api/groups/{groupId}/members/{characterId}/remove`. The operation validates the group/member identifiers and a required 3–200 character reason, records a pending audit entry before mutation, verifies that the target is online and belongs to the exact group instance, then moves that player into a new private group using the existing `GroupService.JoinGroup` notification flow. This preserves existing client protocol messages and informs both the departing player and remaining group members. Group-not-found and offline-player cases return 404; a membership mismatch returns 409. No direct database or account mutation is performed.
 
 Source implementation only; group lifecycle notifications, race handling, route binding and audit outcomes remain pending consolidated tests.
+
+
+### Management web — audited room moderation settings
+
+Added `PUT /api/rooms/{identifier}/settings` to explicitly set selected moderation/visibility fields on a non-permanent user room: mute, priority, sex permission, visibility restriction and slowmode interval. At least one field and a 3–200 character reason are required; slowmode is constrained to 0–3600 seconds. Omitted values remain unchanged. The request and completion outcomes are audited, and updates are applied while holding the ChatManager world lock. Permanent configuration-owned rooms are protected. The API contract is documented in `docs/MANAGEMENT_API.md`.
+
+Source implementation only; API binding, live room moderation effects and concurrent chat behaviour remain pending consolidated tests.
