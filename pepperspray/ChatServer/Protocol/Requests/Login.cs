@@ -34,32 +34,40 @@ namespace pepperspray.ChatServer.Protocol.Requests
         return null;
       }
 
-      try
-      {
-        var arguments = ev.data as Dictionary<string, object>;
-        string name = CharacterService.StripCharacterName(arguments["name"].ToString());
-        var id = Convert.ToUInt32(arguments["id"].ToString());
-        string sex = arguments["sex"].ToString();
-        string token = arguments["token"].ToString();
-
-        if (name != null && sex != null && token != null)
-        {
-          return new Login
-          {
-            name = name,
-            id = id,
-            sex = sex,
-            token = token
-          };
-        } else
-        {
-          return null;
-        }
-      }
-      catch (FormatException)
+      var arguments = ev.data as Dictionary<string, object>;
+      if (!arguments.TryGetValue("name", out var nameValue) || nameValue == null ||
+        !arguments.TryGetValue("id", out var idValue) || idValue == null ||
+        !arguments.TryGetValue("sex", out var sexValue) || sexValue == null ||
+        !arguments.TryGetValue("token", out var tokenValue) || tokenValue == null)
       {
         return null;
       }
+
+      var name = CharacterService.StripCharacterName(nameValue.ToString());
+      if (string.IsNullOrWhiteSpace(name))
+      {
+        return null;
+      }
+
+      if (!uint.TryParse(idValue.ToString(), out var id))
+      {
+        return null;
+      }
+
+      var sex = sexValue.ToString();
+      var token = tokenValue.ToString();
+      if (string.IsNullOrWhiteSpace(sex) || string.IsNullOrWhiteSpace(token))
+      {
+        return null;
+      }
+
+      return new Login
+      {
+        name = name,
+        id = id,
+        sex = sex,
+        token = token
+      };
     }
 
     internal override bool Validate(PlayerHandle sender, ChatManager server)

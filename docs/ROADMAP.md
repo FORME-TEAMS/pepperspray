@@ -582,3 +582,7 @@ LoginServer connection failures and ChatServer player-login/input-stream failure
 ### Keep chat protocol diagnostics free of message contents
 
 Rejected chat-action authentication now records the action name, sender digest and rejection category instead of the raw message. Send-request debug descriptions redact message contents in both Debug and Release builds; this prevents private chat text and user-supplied action arguments from entering debug logs. Source-only change; build and tests remain deferred.
+
+### Reject malformed numeric and login protocol arguments safely
+
+Group-join, friend-request, room-open and character-login parsers now use non-throwing numeric parsing and reject missing/null fields or out-of-range values as malformed requests. This prevents malformed client input from escaping parser methods as FormatException, OverflowException, KeyNotFoundException or null dereferences in the covered paths. Existing valid protocol field names and wire format are unchanged. Source-only change; build and tests remain deferred.
