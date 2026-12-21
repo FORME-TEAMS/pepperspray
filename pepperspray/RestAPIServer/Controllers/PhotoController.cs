@@ -118,7 +118,7 @@ namespace pepperspray.RestAPIServer.Controllers
         if (e is PhotoStorage.OversizeException)
         {
           return req.TextResponse("limit=" + this.storage.SizeLimit);
-        } else if (e is CharacterService.NotAuthorizedException || e is CharacterService.NotFoundException || e is FormatException)
+        } else if (e is PhotoStorage.InvalidImageException || e is CharacterService.NotAuthorizedException || e is CharacterService.NotFoundException || e is FormatException)
         {
           return req.FailureResponse();
         }

@@ -12,6 +12,10 @@ namespace pepperspray.RestAPIServer.Storage
   internal class PhotoStorage: IDIService
   {
     internal class OversizeException : Exception { }
+    internal class InvalidImageException : Exception { }
+
+    internal const int MaxImageDimension = 16384;
+    internal const long MaxImagePixels = 40000000L;
 
     internal static int FullsizeWidth = 1024, FullsizeHeight = 1024;
     internal static int ThumbnailWidth = 200, ThumbnailHeight = 200;
@@ -78,13 +82,25 @@ namespace pepperspray.RestAPIServer.Storage
       {
         using (var sourceStream = new MemoryStream(uploadBytes))
         using (var originalImage = Image.FromStream(sourceStream, true, true))
-        using (var fullsizeSource = (Image)originalImage.Clone())
+        {
+          // Reject pathological dimensions before cloning or allocating resized bitmaps.
+          // The compressed upload limit alone does not bound decoded image memory.
+          if (originalImage.Width <= 0 || originalImage.Height <= 0
+              || originalImage.Width > PhotoStorage.MaxImageDimension
+              || originalImage.Height > PhotoStorage.MaxImageDimension
+              || (long)originalImage.Width * originalImage.Height > PhotoStorage.MaxImagePixels)
+          {
+            throw new InvalidImageException();
+          }
+
+          using (var fullsizeSource = (Image)originalImage.Clone())
         using (var thumbnailSource = (Image)originalImage.Clone())
         using (var fullsizeImage = this.resizeImage(fullsizeSource, PhotoStorage.FullsizeWidth, PhotoStorage.FullsizeHeight))
         using (var thumbnailImage = this.resizeImage(thumbnailSource, PhotoStorage.ThumbnailWidth, PhotoStorage.ThumbnailHeight))
         {
           fullsizeImage.Save(temporaryOriginalPath, ImageFormat.Jpeg);
           thumbnailImage.Save(temporaryThumbnailPath, ImageFormat.Jpeg);
+          }
         }
 
         // Both files are prepared before either becomes visible. The final
