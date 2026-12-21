@@ -135,7 +135,7 @@ Source: owner-provided `dotnet --info`, `dotnet --list-sdks` and `dotnet --list-
 Latest verified repository evidence:
 - Active branch: `feature/chat-runtime-reliability`.
 - PR #3 remains open and draft; current branch HEAD: `268eb9a2df1bd9e80b079515b865e8583887f3b1`.
-- Windows CI run [49559057725](https://github.com/FORME-TEAMS/pepperspray/actions/runs/49559057725) tested that exact HEAD and completed successfully. Its `build-server` job passed PowerShell syntax, authentication-log secret checks, .NET 8 restore/build, MariaDB adapter harness build, main-process LoginIntegrationTest harness build, all 7 protocol redaction assertions, and the legacy assembly binding/binary-serialization probe.
+- Windows CI run [49559076242](https://github.com/FORME-TEAMS/pepperspray/actions/runs/49559076242) tested that exact HEAD and completed successfully. Its `build-server` job passed PowerShell syntax, authentication-log secret checks, .NET 8 restore/build, MariaDB adapter harness build, main-process LoginIntegrationTest harness build, all 7 protocol redaction assertions, and the legacy assembly binding/binary-serialization probe.
 - The CI workflow did not start the server, connect the server process to MariaDB, execute the live login handshake, authenticate a game client, or test room/group/chat traffic.
 
 Next tasks:
@@ -217,6 +217,6 @@ At the end of each work session, update completed tasks and evidence, blockers, 
 ## 2026-12-21 repository verification refresh
 
 - Verified the active branch `feature/chat-runtime-reliability` currently points to `268eb9a2df1bd9e80b079515b865e8583887f3b1` (commit message: `docs: note loopback-only database host guard`).
-- Verified Windows GitHub Actions run [49559057725](https://github.com/FORME-TEAMS/pepperspray/actions/runs/49559057725) for that exact commit: the single `build-server` job and all listed steps completed successfully.
+- Verified Windows GitHub Actions run [49559076242](https://github.com/FORME-TEAMS/pepperspray/actions/runs/49559076242) for that exact commit: the single `build-server` job and all listed steps completed successfully.
 - PR #3 remains open and draft; no merge was performed.
 - The next uncompleted owner-side gate remains `dotnet run --project .\\tools\\Pepperspray.LoginIntegrationTest\\Pepperspray.LoginIntegrationTest.csproj` while the Debug server is running and bound to loopback. This is required to prove the main server process actually reads/writes MariaDB. Do not treat CI harness compilation as a live integration pass.

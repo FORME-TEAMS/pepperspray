@@ -601,10 +601,10 @@ Record every build, startup, protocol, database and feature test here. Do not ma
 
 ---
 
-### 2026-12-15 — Latest branch-head Windows CI verification (run #144)
+### 2026-12-15 — Latest branch-head Windows CI verification (run #145)
 
 - **Branch/commit:** `feature/chat-runtime-reliability` / `268eb9a2df1bd9e80b079515b865e8583887f3b1` (`docs: note loopback-only database host guard`).
-- **Workflow:** [Pepperspray .NET 8 server build — run 49559057725](https://github.com/FORME-TEAMS/pepperspray/actions/runs/49559057725), run number 144.
+- **Workflow:** [Pepperspray .NET 8 server build — run 49559076242](https://github.com/FORME-TEAMS/pepperspray/actions/runs/49559076242), run number 144.
 - **Machine:** GitHub-hosted Windows runner.
 - **Job:** `build-server` — completed successfully.
 - **Passed steps:** PowerShell script syntax; authentication-log secret leakage checks; .NET 8 server restore/build; MariaDB adapter integration harness build; main-process LoginIntegrationTest harness build; protocol payload redaction tests; legacy assembly binding and binary serialization compatibility probe.

@@ -1,7 +1,7 @@
 # Pepperspray Remastered — Roadmap
 
 **Roadmap version:** 2.0  
-**Status:** Windows .NET 8 build PASS; owner LegacyAssemblyTest PASS; owner main-server startup PASS; owner loopback smoke test PASS (3/3); owner MariaDB adapter/service harness PASS (47/47); Windows CI run #144 PASS at `268eb9a2df1bd9e80b079515b865e8583887f3b1`. The disposable main-process LoginServer/MariaDB integration probe builds successfully but still awaits owner execution; CoreServer client login and two-client protocol compatibility remain pending  
+**Status:** Windows .NET 8 build PASS; owner LegacyAssemblyTest PASS; owner main-server startup PASS; owner loopback smoke test PASS (3/3); owner MariaDB adapter/service harness PASS (47/47); Windows CI run #145 PASS at `268eb9a2df1bd9e80b079515b865e8583887f3b1`. The disposable main-process LoginServer/MariaDB integration probe builds successfully but still awaits owner execution; CoreServer client login and two-client protocol compatibility remain pending  
 **Legacy baseline:** `master` at `e6afef4a49666d6c45630d3844a96dbb2328d414`  
 **Active development branch:** `feature/chat-runtime-reliability` (PR #3 into `recovery/direct-net8-mariadb`)  
 **Server OS:** Windows only  
@@ -109,7 +109,7 @@ A task is complete only when:
 
 ## Current next action — Sprint 3: first private runtime validation
 
-The .NET 8 server project, MariaDB adapter harness and expanded main-process login integration harness build on Windows CI. Latest code-validation run [49559057725](https://github.com/FORME-TEAMS/pepperspray/actions/runs/49559057725) for commit `268eb9a2df1bd9e80b079515b865e8583887f3b1` passed every step in the `build-server` job: PowerShell syntax, authentication-log secret checks, .NET 8 restore/build, MariaDB adapter harness build, main-process login harness build, seven protocol redaction assertions, and the legacy assembly binding/binary-serialization probe. This is build/static-test evidence only; CI does not connect to the owner's MariaDB or run the live login handshake.
+The .NET 8 server project, MariaDB adapter harness and expanded main-process login integration harness build on Windows CI. Latest code-validation run [49559076242](https://github.com/FORME-TEAMS/pepperspray/actions/runs/49559076242) for commit `268eb9a2df1bd9e80b079515b865e8583887f3b1` passed every step in the `build-server` job: PowerShell syntax, authentication-log secret checks, .NET 8 restore/build, MariaDB adapter harness build, main-process login harness build, seven protocol redaction assertions, and the legacy assembly binding/binary-serialization probe. This is build/static-test evidence only; CI does not connect to the owner's MariaDB or run the live login handshake.
 
 1. [ ] On the owner's Windows machine, confirm the checkout is `feature/chat-runtime-reliability`, working tree is clean, and `git rev-parse HEAD` equals the tested commit (or record the newer commit).
 2. [ ] Run `dotnet --version` from the repository root; confirm SDK `8.0.428`.
