@@ -204,3 +204,13 @@ Added authenticated `GET /api/audit?limit=100`, returning the most recent 1–20
 
 
 A source review removed nonstandard `uint` route constraints from the minimal-API route templates. The handlers retain strongly typed `uint` parameters, while ASP.NET Core performs normal route-value binding. This avoids depending on a route constraint that is not part of the standard constraint set.
+
+
+### Management web — room and group inspection
+
+Added authenticated read-only detail endpoints:
+- `GET /api/rooms/{identifier}` — room ownership, access mode, online count, persistence flags, moderation settings, slowmode, mute state and limited metadata. Radio URL, room prompt and moderator names are not returned.
+- `GET /api/groups` — active groups and their online character members.
+- `GET /api/groups/{groupId}` — one active group with member IDs, names and current lobby.
+
+All snapshots are captured while holding the ChatManager world lock. No room or group mutation is exposed in this increment. Validation remains pending the consolidated build and runtime test pass.

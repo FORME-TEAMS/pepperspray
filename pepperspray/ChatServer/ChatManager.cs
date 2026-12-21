@@ -324,6 +324,101 @@ namespace pepperspray.ChatServer
 
 
 
+
+    internal object GetManagementRoomSnapshot(string identifier)
+    {
+      if (string.IsNullOrWhiteSpace(identifier) || identifier.Length > 128)
+      {
+        return null;
+      }
+
+      lock (this)
+      {
+        var room = this.World.FindUserRoom(identifier);
+        if (room == null)
+        {
+          return null;
+        }
+
+        return new
+        {
+          identifier = room.Identifier,
+          name = room.Name,
+          type = room.Type,
+          ownerId = room.OwnerId,
+          ownerName = room.OwnerName,
+          ownerLastSeen = room.OwnerLastSeen,
+          access = room.Access.ToString(),
+          onlinePlayers = room.NumberOfPlayers,
+          permanent = room.IsPermanent,
+          semiPersistent = room.IsSemiPersistent,
+          dangling = room.IsDangling,
+          muted = room.IsMuted,
+          slowmodeSeconds = room.SlowmodeInterval.TotalSeconds,
+          sexAllowed = room.IsSexAllowed,
+          prioritized = room.IsPrioritized,
+          visibilityRestricted = room.IsVisibilityRestricted,
+          hasRadio = !string.IsNullOrWhiteSpace(room.RadioURL),
+          moderatorCount = room.ModeratorNames != null ? room.ModeratorNames.Length : 0
+        };
+      }
+    }
+
+    internal object GetManagementGroupsSnapshot()
+    {
+      lock (this)
+      {
+        return this.World.Players
+          .Where(player => player.IsLoggedIn && player.CurrentGroup != null)
+          .Select(player => player.CurrentGroup)
+          .Distinct()
+          .OrderBy(group => group.Identifier)
+          .Select(group => new
+          {
+            identifier = group.Identifier,
+            memberCount = group.Players.Count,
+            members = group.Players
+              .Where(member => member.IsLoggedIn)
+              .Select(member => new
+              {
+                characterId = member.Id,
+                characterName = member.Name
+              })
+              .ToArray()
+          })
+          .ToArray();
+      }
+    }
+
+    internal object GetManagementGroupSnapshot(int groupId)
+    {
+      lock (this)
+      {
+        var group = this.World.FindGroup(groupId);
+        if (group == null)
+        {
+          return null;
+        }
+
+        return new
+        {
+          identifier = group.Identifier,
+          memberCount = group.Players.Count,
+          members = group.Players
+            .Where(member => member.IsLoggedIn)
+            .Select(member => new
+            {
+              characterId = member.Id,
+              characterName = member.Name,
+              lobby = member.CurrentLobbyIdentifier
+            })
+            .ToArray()
+        };
+      }
+    }
+
+
+
     internal object GetManagementSessionsSnapshot()
     {
       lock (this)

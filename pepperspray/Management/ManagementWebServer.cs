@@ -182,6 +182,21 @@ namespace pepperspray.Management
             this.application.MapGet("/api/rooms", () =>
                 Results.Json(this.chatManager.GetManagementRoomsSnapshot()));
 
+            this.application.MapGet("/api/rooms/{identifier}", (string identifier) =>
+            {
+                var room = this.chatManager.GetManagementRoomSnapshot(identifier);
+                return room == null ? Results.NotFound() : Results.Json(room);
+            });
+
+            this.application.MapGet("/api/groups", () =>
+                Results.Json(this.chatManager.GetManagementGroupsSnapshot()));
+
+            this.application.MapGet("/api/groups/{groupId:int}", (int groupId) =>
+            {
+                var group = this.chatManager.GetManagementGroupSnapshot(groupId);
+                return group == null ? Results.NotFound() : Results.Json(group);
+            });
+
             this.application.MapGet("/api/database", () =>
                 Results.Json(this.database.GetManagementHealthSnapshot()));
 
