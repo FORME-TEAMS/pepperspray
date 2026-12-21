@@ -264,3 +264,19 @@ This protection currently applies only to currency adjustment, not to login-stat
 `POST /api/accounts/{accountId}/status/reset` also requires the `Idempotency-Key` header (16–128 printable ASCII characters). Reuse the same key and unchanged account/reason when retrying. An identical replay returns `idempotentReplay: true`; a key reused with a different operation or payload returns HTTP 409 `idempotency_key_reused_with_different_request`. Missing or invalid keys return HTTP 400 `idempotency_key_required`.
 
 The currency and status-reset operations share the durable MariaDB ledger. Migration 002 must include `OperationType` and `ResultState` as currently defined in the repository. If an earlier migration draft was already deployed, stop and prepare a forward schema migration rather than rerunning CREATE TABLE.
+
+
+## Operation outcome lookup
+
+After a timeout or an HTTP 503 `database_commit_outcome_unknown`, an administrator can inspect the durable ledger without repeating the mutation:
+
+`GET /api/operations/status`
+
+Send the original `Idempotency-Key` in the request header. The endpoint is protected by the same management API token as other `/api/*` routes.
+
+- `state: "completed"`: the transaction committed and the stored result is available.
+- `state: "pending"`: a ledger row exists without a completion marker. With the current transaction design, a normal in-flight transaction is not visible to this read; a committed pending row indicates an invariant violation or manual database intervention and must not be replayed automatically.
+- `state: "not_found"`: no committed ledger row exists. This alone is not proof that the original request is no longer executing. Retry only after the original request has terminated, and use the exact same key and payload.
+- Currency results include the original balance and delta. Status-reset results include the account and operation type.
+
+The endpoint returns only the digest-matched operation summary, never the raw key or request payload.

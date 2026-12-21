@@ -621,6 +621,27 @@ namespace pepperspray.Management
             this.application.MapGet("/api/config", () =>
                 Results.Json(this.config.GetManagementSnapshot()));
 
+            this.application.MapGet("/api/operations/status", (HttpRequest request) =>
+            {
+                var idempotencyKey = request.Headers["Idempotency-Key"].ToString();
+                try
+                {
+                    var status = this.database.GetManagementIdempotencyStatus(idempotencyKey);
+                    return Results.Json(status);
+                }
+                catch (ArgumentException)
+                {
+                    return Results.BadRequest(new
+                    {
+                        error = "idempotency_key_required",
+                        header = "Idempotency-Key",
+                        minimumLength = 16,
+                        maximumLength = 128,
+                        allowedCharacters = "printable ASCII without spaces"
+                    });
+                }
+            });
+
             this.application.MapGet("/api/audit", (int? limit) =>
                 Results.Json(ManagementAuditLog.ReadRecent(limit ?? 100)));
 

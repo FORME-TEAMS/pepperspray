@@ -735,6 +735,33 @@ namespace pepperspray.SharedServices
             return this.connection.ExecuteScalar<T>(sql, parameters, this.transaction);
         }
 
+        internal object? ManagementIdempotencyFindForManagement(string requestKeyHash)
+        {
+            var row = this.QueryFirstOrDefault<ManagementIdempotencyRow>(
+                """
+                SELECT OperationType, AccountId, Delta, ResultCurrency, ResultState, CreatedAtUtc
+                FROM `ManagementIdempotency`
+                WHERE RequestKeyHash=@RequestKeyHash
+                LIMIT 1;
+                """,
+                new { RequestKeyHash = requestKeyHash });
+
+            if (row == null)
+            {
+                return null;
+            }
+
+            return new
+            {
+                operationType = row.OperationType,
+                accountId = row.AccountId,
+                delta = row.OperationType == "currency" ? row.Delta : (long?)null,
+                currency = row.ResultCurrency,
+                state = row.ResultState ?? "pending",
+                createdAtUtc = row.CreatedAtUtc
+            };
+        }
+
         private sealed class ManagementIdempotencyRow
         {
             public string RequestKeyHash { get; set; } = null!;
@@ -744,6 +771,7 @@ namespace pepperspray.SharedServices
             public long Delta { get; set; }
             public uint? ResultCurrency { get; set; }
             public string? ResultState { get; set; }
+            public DateTime CreatedAtUtc { get; set; }
         }
 
         private sealed class UserRow

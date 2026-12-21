@@ -63,3 +63,6 @@ Rows are not automatically expired. Deleting a row makes its key reusable and ca
 
 
 The management ledger distinguishes operations using `OperationType` and stores a completion marker in `ResultState`. Both currency adjustments and login-status resets store their idempotency reservation and business mutation in the same InnoDB transaction.
+
+
+Management operation status lookup reads the ledger by the SHA-256 digest of the supplied idempotency key. It returns operation type, account, stored result state, and currency result where applicable; it never returns the original key or request payload.

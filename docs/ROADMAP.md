@@ -429,3 +429,8 @@ The `POST /api/accounts/{accountId}/status/reset` action now uses the same durab
 Migration 002 now includes `OperationType` and `ResultState`. Since this migration has not yet been validated/applied in the deployment environment, apply the updated file to a fresh schema before enabling these routes. If an earlier draft of migration 002 has already been applied anywhere, do not rerun it blindly: prepare a forward ALTER migration first.
 
 Currency adjustment and login-status reset now share durable key storage. Other management mutations remain outside this idempotency boundary.
+
+
+### Management operation outcome lookup
+
+Added protected `GET /api/operations/status`, keyed by the original `Idempotency-Key` header. It returns the committed ledger outcome for currency adjustments and login-status resets, without exposing raw keys or request payloads. A missing row is deliberately not described as proof that an earlier request is no longer in flight; callers must wait for the original request to terminate and then retry with the same key and unchanged payload. A committed pending row is treated as an invariant/reconciliation condition, not an automatic retry signal.

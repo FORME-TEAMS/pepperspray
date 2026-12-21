@@ -387,6 +387,24 @@ namespace pepperspray.SharedServices
         }
 
         /// <summary>
+        /// Looks up a previously submitted management operation by the digest
+        /// of its idempotency key. The raw key is never persisted.
+        /// </summary>
+        internal object GetManagementIdempotencyStatus(string idempotencyKey)
+        {
+            if (string.IsNullOrWhiteSpace(idempotencyKey) ||
+                idempotencyKey.Length < 16 || idempotencyKey.Length > 128 ||
+                idempotencyKey.Any(character => character < 0x21 || character > 0x7e))
+            {
+                throw new ArgumentException("A valid management idempotency key is required.", nameof(idempotencyKey));
+            }
+
+            var keyHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(idempotencyKey)));
+            return this.Read(connection => connection.ManagementIdempotencyFindForManagement(keyHash)
+                ?? (object)new { state = "not_found" });
+        }
+
+        /// <summary>
         /// Stops admission of new database work and waits for operations that
         /// already hold the operation lock to leave their connection scopes.
         /// The lock is intentionally not disposed: late callers must be able
