@@ -616,3 +616,7 @@ CIOSocket.Shutdown now drains the serialized outgoing-write queue while holding 
 ### Keep low-level TCP socket diagnostics free of exception text
 
 CIOSocket now logs exception type names for asynchronous send failures and BeginReceive/EndReceive failures rather than serializing exception objects and their messages. Connection identifiers and failure stage remain available for operations, while arbitrary socket exception text is not copied into logs. Socket failure handling and protocol behavior are unchanged. Source-only change; build and tests remain deferred.
+
+### Bound per-connection outgoing TCP queues
+
+CIOSocket now limits each connection to 256 queued write operations and 1 MiB of unsent payload. Admission checks run under the queue lock and use a subtraction-based byte check to avoid integer overflow. Bytes are accounted down as partial TCP sends complete; draining or shutting down resets the accounting. A write that exceeds the limit is rejected without terminating the connection, while the existing shutdown and send-failure paths still reject all queued writes. This is a per-connection backpressure guard, not a global server bandwidth limit. Source-only change; build and tests remain deferred.

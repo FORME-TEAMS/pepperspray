@@ -52,8 +52,12 @@ namespace pepperspray.CIO
 
     private string name;
     private Socket socket;
+    private const int MaximumQueuedWriteCount = 256;
+    private const long MaximumQueuedWriteBytes = 1024 * 1024;
+
     private readonly object writeSync = new object();
     private readonly Queue<PendingWrite> writeQueue = new Queue<PendingWrite>();
+    private long queuedWriteBytes;
     private bool writeInProgress;
     private bool isShutdown;
 
@@ -127,17 +131,24 @@ namespace pepperspray.CIO
       }
 
       var shouldStartWrite = false;
-      var rejectWrite = false;
+      Exception rejection = null;
 
       lock (this.writeSync)
       {
         if (this.isShutdown)
         {
-          rejectWrite = true;
+          rejection = new ObjectDisposedException(nameof(CIOSocket));
+        }
+        else if (bytes.Length > MaximumQueuedWriteBytes
+          || this.writeQueue.Count >= MaximumQueuedWriteCount
+          || this.queuedWriteBytes > MaximumQueuedWriteBytes - bytes.Length)
+        {
+          rejection = new InvalidOperationException("Outgoing socket write queue limit exceeded.");
         }
         else
         {
           this.writeQueue.Enqueue(new PendingWrite(bytes, promise));
+          this.queuedWriteBytes += bytes.Length;
           if (!this.writeInProgress)
           {
             this.writeInProgress = true;
@@ -146,9 +157,9 @@ namespace pepperspray.CIO
         }
       }
 
-      if (rejectWrite)
+      if (rejection != null)
       {
-        promise.Reject(new ObjectDisposedException(nameof(CIOSocket)));
+        promise.Reject(rejection);
       }
       else if (shouldStartWrite)
       {
@@ -232,6 +243,7 @@ namespace pepperspray.CIO
               }
 
               current.Offset += bytesSent;
+              this.queuedWriteBytes -= bytesSent;
               if (current.Offset >= current.Buffer.Length)
               {
                 this.writeQueue.Dequeue();
@@ -283,6 +295,7 @@ namespace pepperspray.CIO
         pendingWrites.Add(this.writeQueue.Dequeue());
       }
 
+      this.queuedWriteBytes = 0;
       return pendingWrites;
     }
 
