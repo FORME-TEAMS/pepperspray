@@ -62,7 +62,7 @@ namespace pepperspray.SharedServices
 
     internal User Login(string endpoint, string username, string passwordHash)
     {
-      Log.Information("Client {endpoint} attempting login for {username}", endpoint, username);
+      Log.Information("Client {endpoint} attempting login.", endpoint);
       this.checkEndpointIfBanned(endpoint);
 
       try
@@ -88,8 +88,8 @@ namespace pepperspray.SharedServices
       }
       catch (Exception e)
       {
-        Log.Warning("Client {endpoint} failed to login: {exception}", endpoint, e);
-        throw e;
+        Log.Warning("Client {endpoint} failed to login ({exceptionType}).", endpoint, e.GetType().Name);
+        throw;
       }
     }
 
@@ -120,7 +120,7 @@ namespace pepperspray.SharedServices
 
     internal void ForgotPassword(string endpoint, string username)
     {
-      Log.Information("Client {endpoint} asking for password forgot of {username}", endpoint, username);
+      Log.Information("Client {endpoint} requested password recovery.", endpoint);
 
       try
       {
@@ -162,7 +162,7 @@ namespace pepperspray.SharedServices
         CreatedAt = DateTime.Now,
       };
 
-      Log.Debug("Client {endpoint} signing up {username}", endpoint, username);
+      Log.Debug("Client {endpoint} signing up.", endpoint);
 
       this.checkEndpointIfBanned(endpoint);
 

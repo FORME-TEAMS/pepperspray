@@ -570,3 +570,7 @@ The photo persistence service previously included the raw session token in a deb
 ### Redact credentials and request payloads from REST/service logs
 
 Hardened the shared REST exception logger: it no longer records raw query strings or request bodies, which can contain bearer/session tokens, password hashes, CAPTCHA tokens, and profile data. It records the route without its query string, client endpoint, and exception type. Removed raw session-token values from CharacterService debug and warning messages while retaining non-secret character/operation context. The legacy printData parameter remains for call-site compatibility but no longer enables payload logging. Source-only change; build and tests remain deferred.
+
+### Reduce sensitive authentication data in LoginService logs
+
+Authentication logging no longer includes account usernames on login, password-recovery, or signup events. Login failures record the exception type rather than the exception object, avoiding accidental disclosure of provider/database details, and use a bare rethrow to preserve the original stack trace. No password, password hash, generated recovery password, or session token is added to logs. Source-only change; build and tests remain deferred.
