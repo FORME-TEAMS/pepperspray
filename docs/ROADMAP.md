@@ -320,3 +320,13 @@ CoreServer shutdown now stops new TCP accepts first, snapshots authenticated pla
 **Scope limitation:** this drain covers authenticated players present in `World.Players`; unauthenticated sockets and LoginServer clients are not yet included. The 12-second bound is a wait limit, not proof that every database or socket operation always completes. Runtime ordering, event persistence and timeout behaviour require the deferred integration test stage.
 
 **Validation:** source-only implementation; no build, unit tests or runtime tests executed.
+
+
+
+### LoginServer active-client shutdown
+
+LoginServer now tracks every accepted client socket, including clients that have not authenticated and clients that have not yet supplied a token. Shutdown first closes the registration gate, then stops the TCP accept listener, snapshots and clears the active-client and token lookup collections under the listener lock, and terminates each socket outside the lock. The normal per-client completion path removes both the current token mapping and active-client tracking entry. Repeated stop calls are harmless.
+
+**Scope limitation:** LoginServer clients are closed immediately; there is no protocol-level shutdown notice or graceful response drain. Token lookup is cleared as part of process shutdown, not persisted as session revocation. This does not yet coordinate LoginServer shutdown with every outstanding CoreServer operation.
+
+**Validation:** source-only change. Build, tests and runtime shutdown checks remain deferred.

@@ -22,6 +22,8 @@ namespace pepperspray.LoginServer
     private CIO.CIOListener listener;
 
     private Dictionary<string, Client> loggedClients = new Dictionary<string, Client>();
+    private HashSet<Client> activeClients = new HashSet<Client>();
+    private bool stopping;
 
     public void Inject()
     {
@@ -31,7 +33,65 @@ namespace pepperspray.LoginServer
 
     internal void Stop()
     {
+      Client[] clients;
+      lock (this)
+      {
+        if (this.stopping)
+        {
+          return;
+        }
+
+        // Block registration before stopping accepts so an already accepted
+        // socket cannot escape the shutdown snapshot.
+        this.stopping = true;
+      }
+
       this.listener?.Stop();
+
+      lock (this)
+      {
+        clients = this.activeClients.ToArray();
+        this.activeClients.Clear();
+        this.loggedClients.Clear();
+      }
+
+      foreach (var client in clients)
+      {
+        try
+        {
+          client.Terminate();
+        }
+        catch (Exception exception)
+        {
+          Log.Warning("LoginServer client shutdown failed ({exceptionType}).",
+            exception.GetType().Name);
+        }
+      }
+
+      Log.Information("LoginServer shutdown requested for {clientCount} active client(s).",
+        clients.Length);
+    }
+
+    private bool RegisterClient(Client client)
+    {
+      lock (this)
+      {
+        if (this.stopping)
+        {
+          return false;
+        }
+
+        this.activeClients.Add(client);
+        return true;
+      }
+    }
+
+    private void RemoveActiveClient(Client client)
+    {
+      lock (this)
+      {
+        this.activeClients.Remove(client);
+      }
     }
 
     internal IPromise<Nothing> Listen()
@@ -43,7 +103,16 @@ namespace pepperspray.LoginServer
       var task = this.listener
         .Bind(address, port)
         .Incoming()
-        .Map(connection => new Client(connection))
+        .Map(connection =>
+        {
+          var client = new Client(connection);
+          if (!this.RegisterClient(client))
+          {
+            client.Terminate();
+          }
+
+          return client;
+        })
         .Map(client =>
         {
           return client.EventStream().Map(ev =>
@@ -141,6 +210,7 @@ namespace pepperspray.LoginServer
           .Then(() =>
           {
             this.RemoveClientIfCurrent(client);
+            this.RemoveActiveClient(client);
             if (client.IsConnectionAlive)
             {
               client.Terminate();

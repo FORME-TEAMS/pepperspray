@@ -168,3 +168,8 @@ The main process requests the Watson REST listener to stop on Ctrl+C and process
 ### Shutdown behaviour
 
 On CoreServer shutdown, new accepts are stopped before authenticated online players are passed through the normal kick/logout lifecycle. The process waits up to 12 seconds for those termination operations. This is not yet a full drain of unauthenticated TCP sockets or LoginServer clients; shutdown verification remains pending.
+
+
+### LoginServer shutdown
+
+LoginServer tracks accepted sockets independently of authentication state. On shutdown it prevents new client registration, stops new accepts, clears in-memory client/token lookup state, and closes all tracked client sockets. This is immediate socket termination; no new game-protocol message is introduced and no graceful login-response drain is claimed.
