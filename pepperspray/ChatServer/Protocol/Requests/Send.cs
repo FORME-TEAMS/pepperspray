@@ -18,6 +18,8 @@ namespace pepperspray.ChatServer.Protocol.Requests
 {
   internal abstract class Send: ARequest
   {
+    private const int MaximumMessageBytes = 8192;
+
     protected string contents;
 
     protected ShellDispatcher shellDispatcher = DI.Get<ShellDispatcher>();
@@ -50,10 +52,13 @@ namespace pepperspray.ChatServer.Protocol.Requests
       {
         return false;
       }
-      else
+
+      if (this.contents == null || Encoding.UTF8.GetByteCount(this.contents) > MaximumMessageBytes)
       {
-        return true;
+        return false;
       }
+
+      return true;
     }
 
     internal bool WillServicesDispatch()

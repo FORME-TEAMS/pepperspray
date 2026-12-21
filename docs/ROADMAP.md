@@ -620,3 +620,7 @@ CIOSocket now logs exception type names for asynchronous send failures and Begin
 ### Bound per-connection outgoing TCP queues
 
 CIOSocket now limits each connection to 256 queued write operations and 1 MiB of unsent payload. Admission checks run under the queue lock and use a subtraction-based byte check to avoid integer overflow. Bytes are accounted down as partial TCP sends complete; draining or shutting down resets the accounting. A write that exceeds the limit is rejected without terminating the connection, while the existing shutdown and send-failure paths still reject all queued writes. This is a per-connection backpressure guard, not a global server bandwidth limit. Source-only change; build and tests remain deferred.
+
+### Bound incoming chat message payload size
+
+All private, group, local and world chat send requests now reject null text and UTF-8 payloads larger than 8 KiB during request validation, before recipient fan-out, offline-message queuing, chat-action dispatch or currency processing. The limit is measured in encoded bytes rather than UTF-16 characters. Existing protocol event names and payload shapes are unchanged. This limit applies to chat-send requests only; other gameplay event payloads remain governed by the protocol frame limit. Source-only change; build and tests remain deferred.
