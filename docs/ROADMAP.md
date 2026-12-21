@@ -578,3 +578,7 @@ Authentication logging no longer includes account usernames on login, password-r
 ### Redact exception details from login and game connection logs
 
 LoginServer connection failures and ChatServer player-login/input-stream failures now log exception type rather than exception objects or exception messages. This avoids copying arbitrary exception text (which may include request or protocol data) into operational logs while preserving endpoint/player context and failure classification. The login rejection log records the reason type instead of exception message text. Source-only change; build and tests remain deferred.
+
+### Keep chat protocol diagnostics free of message contents
+
+Rejected chat-action authentication now records the action name, sender digest and rejection category instead of the raw message. Send-request debug descriptions redact message contents in both Debug and Release builds; this prevents private chat text and user-supplied action arguments from entering debug logs. Source-only change; build and tests remain deferred.

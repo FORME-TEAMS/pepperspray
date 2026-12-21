@@ -34,13 +34,9 @@ namespace pepperspray.ChatServer.Protocol.Requests
       var command = Send.TextCommand(this.contents);
       if (command != "")
       {
-        return String.Format("msg (data = {0})",
-#if DEBUG
-          this.contents
-#else
-          command + "HIDDEN"
-#endif
-          );
+        // Chat text and action arguments may contain private messages or
+        // user-supplied data. Keep debug descriptions payload-free in every build.
+        return String.Format("msg (data = {0})", command + "HIDDEN");
       }
       else
       {
