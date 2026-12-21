@@ -347,6 +347,11 @@ namespace pepperspray.SharedServices
       return this.connection.Table<PhotoSlot>().Where(c => c.CharacterId == id && c.Identifier == slot).RetrieveFirst();
     }
 
+    internal bool PhotoSlotHashIsReferenced(string hash)
+    {
+      return this.connection.Table<PhotoSlot>().Count(c => c.Hash == hash) > 0;
+    }
+
     internal Gift GiftFindById(uint id)
     {
       return this.connection.Table<Gift>().Where(c => c.Id == id).RetrieveFirst();

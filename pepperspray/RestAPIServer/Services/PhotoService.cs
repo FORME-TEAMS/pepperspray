@@ -48,7 +48,7 @@ namespace pepperspray.SharedServices
       }
     }
 
-    internal void DeletePhoto(Character character, PhotoSlot slot)
+    internal bool DeletePhoto(Character character, PhotoSlot slot)
     {
       if (character.AvatarSlot == slot.Identifier)
       {
@@ -57,6 +57,12 @@ namespace pepperspray.SharedServices
       }
 
       this.db.Write((c) => c.PhotoSlotDelete(slot));
+      return this.db.Read((c) => c.PhotoSlotHashIsReferenced(slot.Hash));
+    }
+
+    internal bool IsPhotoHashReferenced(string hash)
+    {
+      return this.db.Read((c) => c.PhotoSlotHashIsReferenced(hash));
     }
 
     internal PhotoSlot GetPhoto(uint id, string slot)

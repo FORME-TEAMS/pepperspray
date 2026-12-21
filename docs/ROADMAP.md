@@ -524,3 +524,8 @@ Added a process-level exception boundary around initialization and the main runt
 ### REST API startup failure cleanup
 
 Wrapped REST route registration and readiness detection in a cleanup boundary. If controller/route setup fails, Watson does not reach listening state within the startup deadline, or shutdown wins during readiness detection, the listener now attempts to stop the created server, clears the published server reference when it still points to that instance, and rethrows the original startup exception. The readiness wait also observes the shutdown gate rather than waiting out the full timeout after a concurrent stop. This is source-level lifecycle hardening; build and tests have not been run.
+
+
+### Shared photo hash reference safety
+
+Photo cleanup now checks whether a hash is still referenced by any `PhotoSlot` before removing its full-size and thumbnail files. The check is applied both when replacing an uploaded slot and when deleting a slot, so legacy/shared references are not broken by cleanup of another slot. The SQLite and MariaDB persistence implementations expose the same reference query. The database row mutation and reference check are separate operations; this protects existing shared references but is not a general transactional garbage collector for arbitrary concurrent hash reassignment. Source-only change; build and tests remain deferred.

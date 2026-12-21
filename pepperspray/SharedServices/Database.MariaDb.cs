@@ -272,6 +272,13 @@ namespace pepperspray.SharedServices
                 new { CharacterId = id, Identifier = slot });
         }
 
+        internal bool PhotoSlotHashIsReferenced(string hash)
+        {
+            return this.ExecuteScalar<uint>(
+                "SELECT COUNT(*) FROM `PhotoSlot` WHERE Hash=@Hash;",
+                new { Hash = hash }) > 0;
+        }
+
         internal Gift GiftFindById(uint id)
         {
             return this.FindGift(

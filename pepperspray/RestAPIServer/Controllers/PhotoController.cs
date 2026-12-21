@@ -94,7 +94,8 @@ namespace pepperspray.RestAPIServer.Controllers
           try
           {
             var previousHash = this.photoService.SetPhoto(token, uid, slot, hash);
-            if (!String.IsNullOrWhiteSpace(previousHash) && !previousHash.Equals(hash, StringComparison.Ordinal))
+            if (!String.IsNullOrWhiteSpace(previousHash) && !previousHash.Equals(hash, StringComparison.Ordinal)
+                && !this.photoService.IsPhotoHashReferenced(previousHash))
             {
               this.storage.Delete(previousHash);
             }
@@ -143,8 +144,11 @@ namespace pepperspray.RestAPIServer.Controllers
         var slot = this.photoService.GetPhoto(id, slotIdentifier);
 
         Log.Debug("Client {endpoint} deleting photo of {id} at {slot}", req.GetEndpoint(), id, slotIdentifier);
-        this.photoService.DeletePhoto(character, slot);
-        this.storage.Delete(slot.Hash);
+        var hashStillReferenced = this.photoService.DeletePhoto(character, slot);
+        if (!hashStillReferenced)
+        {
+          this.storage.Delete(slot.Hash);
+        }
         return req.TextResponse("ok");
       }
       catch (Exception e)
