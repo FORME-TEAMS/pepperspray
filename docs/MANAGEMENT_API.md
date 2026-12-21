@@ -181,3 +181,6 @@ LoginServer token registration is rejected once shutdown begins or if the client
 ### CoreServer shutdown connection tracking
 
 The CoreServer listener tracks accepted sockets separately from authenticated players. After the accept gate closes and the existing authenticated-player drain completes, all remaining tracked sockets are closed, including unauthenticated connections. This is immediate socket closure and does not add a protocol shutdown message.
+
+
+CoreServer and LoginServer listener creation is now serialized with each component's shutdown gate. This prevents a late Listen call from binding a new TCP listener after Stop has already run.

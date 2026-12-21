@@ -344,3 +344,8 @@ Token registration now goes through a single lock-protected gate that verifies s
 CoreServer now maintains a socket registry independent of the authenticated world-player list. Connections are registered as soon as the accept stream delivers them, and removed when their per-connection stream completes. Shutdown closes the registration gate, stops accepting, runs the existing bounded authenticated-player drain, then closes every remaining tracked socket. This covers unauthenticated and partially initialized connections without changing the game protocol.
 
 **Validation:** source-only review; build/tests/runtime remain deferred.
+
+
+### Listener startup/shutdown ordering
+
+CoreServer and LoginServer now publish their listener instances under the same lock used by their shutdown gates. If shutdown wins the race, a later Listen call returns without binding. If Listen publishes first, Stop can see and stop that exact listener; a bind racing after Stop is rejected by the stopped CIOListener. This prevents a listener from being assigned or started after the shutdown path has already observed a null reference.

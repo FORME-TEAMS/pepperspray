@@ -99,8 +99,18 @@ namespace pepperspray.ChatServer
 
     internal IPromise<Nothing> Listen()
     {
-      this.listener = new CIO.CIOListener("CoreServer");
-      return this.listener
+      var newListener = new CIO.CIOListener("CoreServer");
+      lock (this)
+      {
+        if (this.stopped)
+        {
+          return Nothing.Resolved();
+        }
+
+        this.listener = newListener;
+      }
+
+      return newListener
         .Bind(this.config.ChatServerAddress, this.config.ChatServerPort)
         .Incoming()
         .Map(connection =>

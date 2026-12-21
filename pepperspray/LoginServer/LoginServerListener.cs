@@ -113,8 +113,18 @@ namespace pepperspray.LoginServer
       var address = this.config.LoginServerAddress;
       var port = this.config.LoginServerPort;
 
-      this.listener = new CIO.CIOListener("LoginServer");
-      var task = this.listener
+      var newListener = new CIO.CIOListener("LoginServer");
+      lock (this)
+      {
+        if (this.stopping)
+        {
+          return Nothing.Resolved();
+        }
+
+        this.listener = newListener;
+      }
+
+      var task = newListener
         .Bind(address, port)
         .Incoming()
         .Map(connection =>
