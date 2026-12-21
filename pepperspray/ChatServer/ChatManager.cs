@@ -17,6 +17,7 @@ using pepperspray.ChatServer.Services.Events;
 using pepperspray.Utils;
 using pepperspray.SharedServices;
 using pepperspray.Resources;
+using pepperspray.Management;
 
 namespace pepperspray.ChatServer
 {
