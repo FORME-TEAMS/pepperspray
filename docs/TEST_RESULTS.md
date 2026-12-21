@@ -597,3 +597,17 @@ Record every build, startup, protocol, database and feature test here. Do not ma
 - **Actual result:** workflow completed **success**. The server and MariaDB harness built; the expanded `Pepperspray.LoginIntegrationTest` built with **0 warnings / 0 errors**; seven protocol payload-redaction assertions passed; the legacy resolver/parser/binary-serialization round-trip probe passed.
 - **New integration assertions prepared for owner execution:** valid login returns `answer=ok` and persists the rotated token/LastSeenAt; invalid password returns `answer=fail`; unsupported protocol returns `answer=expired`; both rejected attempts must leave the valid token and LastSeenAt unchanged. The synthetic user is deleted in `finally`.
 - **Limitations:** GitHub CI only builds the integration harness; it does not start Pepperspray or connect to the owner's MariaDB. No live login result or game-client compatibility is claimed.
+
+
+---
+
+### 2026-12-15 — Latest branch-head Windows CI verification (run #144)
+
+- **Branch/commit:** `feature/chat-runtime-reliability` / `268eb9a2df1bd9e80b079515b865e8583887f3b1` (`docs: note loopback-only database host guard`).
+- **Workflow:** [Pepperspray .NET 8 server build — run 49559057725](https://github.com/FORME-TEAMS/pepperspray/actions/runs/49559057725), run number 144.
+- **Machine:** GitHub-hosted Windows runner.
+- **Job:** `build-server` — completed successfully.
+- **Passed steps:** PowerShell script syntax; authentication-log secret leakage checks; .NET 8 server restore/build; MariaDB adapter integration harness build; main-process LoginIntegrationTest harness build; protocol payload redaction tests; legacy assembly binding and binary serialization compatibility probe.
+- **Result:** **PASS** for Windows CI build and static/regression checks at the current branch HEAD.
+- **Limitations:** the workflow does not start the owner's server, connect to the owner's local MariaDB, execute `Pepperspray.LoginIntegrationTest`, or test CoreServer/game-client/two-client/Socket.IO compatibility.
+- **Next gate:** run `dotnet run --project .\\tools\\Pepperspray.LoginIntegrationTest\\Pepperspray.LoginIntegrationTest.csproj` on the owner Windows machine with the Debug server active and loopback-only. Record the full result with secrets redacted.
