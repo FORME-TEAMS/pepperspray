@@ -227,3 +227,19 @@ The one-second bound applies to lock acquisition only. Connection and command ex
 A write whose `COMMIT` call throws is reported internally as `CommitOutcomeUnknownException`. This does not mean the transaction definitely rolled back: a network failure can occur after MariaDB commits but before the client receives confirmation. Do not automatically replay the request. Reconcile the affected business state before deciding whether a new administrative action is required.
 
 The transaction body still attempts rollback when its operation fails before commit. Rollback errors are logged without replacing the original operation error. No generic retry is performed for writes.
+
+
+### Unknown commit result from administrative writes
+
+For `POST /api/accounts/{accountId}/currency` and `POST /api/accounts/{accountId}/status/reset`, a commit acknowledgement failure returns HTTP 503:
+
+    {
+      "error": "database_commit_outcome_unknown",
+      "accountId": 42,
+      "state": "reconciliation_required",
+      "automaticRetry": false
+    }
+
+The audit log records completion outcome `outcome_unknown`, not `failed`. This is important because MariaDB may have committed the transaction even though the application did not receive confirmation. Do not blindly repeat a currency adjustment. Check the account's current balance and audit history before deciding whether another adjustment is needed. The reset operation is also reported as uncertain rather than falsely described as rolled back.
+
+This response is not a retry token or an idempotency guarantee. Reconciliation is manual until a durable idempotency workflow is implemented.

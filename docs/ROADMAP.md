@@ -402,3 +402,12 @@ The write boundary now distinguishes failures while executing the transaction bo
 Failures in the transaction body still attempt rollback and preserve the original exception. A rollback failure is logged separately without replacing that original error.
 
 **Operational limitation:** an unknown commit outcome requires reconciliation using the affected business record or an idempotency key; this change does not add a generic replay or automatic reconciliation mechanism. Source-only change; tests and build remain deferred.
+
+
+### Management handling of ambiguous database commits
+
+The account login-status reset and currency adjustment routes now catch `Database.CommitOutcomeUnknownException` explicitly. They append an audit completion record with outcome `outcome_unknown` and return HTTP 503 with `state: reconciliation_required` and `automaticRetry: false`. This avoids recording an ambiguous commit as a definite failure and tells an operator not to repeat a non-idempotent currency adjustment blindly.
+
+The response deliberately does not claim that MariaDB rolled back or committed. The audit trail retains the original pending record followed by the explicit unknown outcome. Reconciliation remains an operator workflow; no automatic replay is introduced.
+
+**Validation:** source inspection only; build and tests remain deferred.

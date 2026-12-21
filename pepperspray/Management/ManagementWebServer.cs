@@ -268,6 +268,18 @@ namespace pepperspray.Management
                             "account.login_status_reset.completed", accountId, reason, "protected_admin_account");
                         return Results.Conflict(new { error = "protected_admin_account", accountId });
                     }
+                    catch (Database.CommitOutcomeUnknownException)
+                    {
+                        ManagementAuditLog.Record(
+                            "account.login_status_reset.completed", accountId, reason, "outcome_unknown");
+                        return Results.Json(new
+                        {
+                            error = "database_commit_outcome_unknown",
+                            accountId,
+                            state = "reconciliation_required",
+                            automaticRetry = false
+                        }, statusCode: StatusCodes.Status503ServiceUnavailable);
+                    }
                     catch
                     {
                         ManagementAuditLog.Record(
@@ -331,6 +343,18 @@ namespace pepperspray.Management
                         ManagementAuditLog.Record(
                             "account.currency.completed", accountId, auditReason, "balance_out_of_range");
                         return Results.Conflict(new { error = "currency_balance_out_of_range", accountId });
+                    }
+                    catch (Database.CommitOutcomeUnknownException)
+                    {
+                        ManagementAuditLog.Record(
+                            "account.currency.completed", accountId, auditReason, "outcome_unknown");
+                        return Results.Json(new
+                        {
+                            error = "database_commit_outcome_unknown",
+                            accountId,
+                            state = "reconciliation_required",
+                            automaticRetry = false
+                        }, statusCode: StatusCodes.Status503ServiceUnavailable);
                     }
                     catch
                     {
