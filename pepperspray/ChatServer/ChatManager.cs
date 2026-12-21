@@ -33,6 +33,8 @@ namespace pepperspray.ChatServer
     private UserRoomService userRoomService;
     private GiftsService giftService;
     private HashSet<uint> managementDisconnecting = new HashSet<uint>();
+    private readonly ManualResetEvent watchdogStop = new ManualResetEvent(false);
+    private bool watchdogsStopped;
 
     private EventDispatcher dispatcher;
 
@@ -72,7 +74,10 @@ namespace pepperspray.ChatServer
       {
         while (true)
         {
-          Thread.Sleep(TimeSpan.FromSeconds(this.config.PlayerInactivityTimeout));
+          if (this.watchdogStop.WaitOne(TimeSpan.FromSeconds(this.config.PlayerInactivityTimeout)))
+          {
+            break;
+          }
 
           lock (this)
           {
@@ -105,7 +110,10 @@ namespace pepperspray.ChatServer
           var duration = TimeSpan.FromSeconds(30);
 #endif
 
-          Thread.Sleep(duration);
+          if (this.watchdogStop.WaitOne(duration))
+          {
+            break;
+          }
 
           try
           {
@@ -146,6 +154,24 @@ namespace pepperspray.ChatServer
           }
         }
       });
+    }
+
+    internal void StopBackgroundWorkers()
+    {
+      lock (this)
+      {
+        if (this.watchdogsStopped)
+        {
+          return;
+        }
+
+        this.watchdogsStopped = true;
+      }
+
+      // Wake all watchdogs immediately instead of waiting for their normal
+      // sleep intervals (which can be several minutes in production).
+      this.watchdogStop.Set();
+      Log.Information("ChatManager background watchdog shutdown requested.");
     }
 
     internal void Sink<T>(IPromise<T> promise)

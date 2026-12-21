@@ -184,3 +184,8 @@ The CoreServer listener tracks accepted sockets separately from authenticated pl
 
 
 CoreServer and LoginServer listener creation is now serialized with each component's shutdown gate. This prevents a late Listen call from binding a new TCP listener after Stop has already run.
+
+
+### Background maintenance shutdown
+
+CoreServer shutdown signals the three ChatManager maintenance watchdogs (player inactivity, expel-record cleanup, dangling-room cleanup). They use interruptible waits and exit when signalled. The current implementation does not join those worker threads; full process-wide thread completion remains a runtime-verification item.

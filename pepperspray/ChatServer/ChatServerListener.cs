@@ -45,6 +45,7 @@ namespace pepperspray.ChatServer
       }
 
       this.listener?.Stop();
+      this.coreServer.StopBackgroundWorkers();
 
       // Preserve the existing logout/persistence path for authenticated players.
       this.coreServer.DrainOnlinePlayers(TimeSpan.FromSeconds(12));

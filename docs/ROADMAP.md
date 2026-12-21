@@ -349,3 +349,10 @@ CoreServer now maintains a socket registry independent of the authenticated worl
 ### Listener startup/shutdown ordering
 
 CoreServer and LoginServer now publish their listener instances under the same lock used by their shutdown gates. If shutdown wins the race, a later Listen call returns without binding. If Listen publishes first, Stop can see and stop that exact listener; a bind racing after Stop is rejected by the stopped CIOListener. This prevents a listener from being assigned or started after the shutdown path has already observed a null reference.
+
+
+### ChatManager watchdog cancellation
+
+The three ChatManager watchdog loops now wait on a shared shutdown signal instead of uninterruptible Thread.Sleep calls. StopBackgroundWorkers is idempotent and signals the wait handle, allowing player-timeout, expel-record cleanup, and dangling-room cleanup loops to exit promptly rather than waiting up to their normal multi-minute intervals. ChatServerListener requests this stop after closing the accept listener and before draining authenticated players.
+
+**Lifecycle limitation:** the worker threads are signalled but not joined; process-wide thread completion still requires runtime verification and a future coordinated shutdown/join strategy.
