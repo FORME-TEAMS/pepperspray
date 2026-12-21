@@ -21,9 +21,20 @@ namespace pepperspray.ChatServer.Protocol.Requests
 
     internal static LobbyJoin Parse(Message ev)
     {
+      if (ev == null || ev.data == null)
+      {
+        return null;
+      }
+
+      var identifier = ev.data.ToString();
+      if (String.IsNullOrWhiteSpace(identifier))
+      {
+        return null;
+      }
+
       return new LobbyJoin
       {
-        lobbyIdentifier = ev.data.ToString()
+        lobbyIdentifier = identifier
       };
     }
 

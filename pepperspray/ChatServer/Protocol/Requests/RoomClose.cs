@@ -22,9 +22,20 @@ namespace pepperspray.ChatServer.Protocol.Requests
 
     internal static RoomClose Parse(Message ev)
     {
+      if (ev == null || ev.data == null)
+      {
+        return null;
+      }
+
+      var roomIdentifier = ev.data.ToString();
+      if (String.IsNullOrWhiteSpace(roomIdentifier))
+      {
+        return null;
+      }
+
       return new RoomClose
       {
-        identifier = ev.data.ToString()
+        identifier = roomIdentifier
       };
     }
 

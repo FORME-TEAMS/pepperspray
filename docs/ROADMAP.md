@@ -590,3 +590,7 @@ Group-join, friend-request, room-open and character-login parsers now use non-th
 ### Enforce the chat protocol buffer limit before allocation
 
 EventStream now checks the accumulated byte count before resizing its sliding buffer. Oversized/incomplete frames are rejected and the buffer is cleared without first allocating beyond the configured 65,534-byte limit. The communication timestamp now advances only after a complete protocol message (including ping) is parsed, so partial-byte traffic does not indefinitely refresh player activity. Source-only change; build and tests remain deferred.
+
+### Reject null and missing chat request payloads
+
+Hardened the lobby-join, room-close, private-message, group/local/world-send and create-lobby request parsers against null message objects, null payloads and missing/null required list elements. Empty room/lobby identifiers are rejected before reaching world lookup or creation. Valid payload conversion and protocol field shapes remain unchanged. Source-only change; build and tests remain deferred.

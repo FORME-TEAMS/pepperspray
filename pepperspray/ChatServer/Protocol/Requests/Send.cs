@@ -152,12 +152,12 @@ namespace pepperspray.ChatServer.Protocol.Requests
 
     internal static SendPM Parse(Message ev)
     {
-      if (!(ev.data is List<object>))
+      if (ev == null || !(ev.data is List<object>))
       {
         return null;
       }
       var arguments = ev.data as List<object>;
-      if (arguments.Count() < 2)
+      if (arguments.Count < 2 || arguments[0] == null || arguments[1] == null)
       {
         return null;
       }
@@ -218,6 +218,11 @@ namespace pepperspray.ChatServer.Protocol.Requests
   {
     internal static SendGroup Parse(Message ev)
     {
+      if (ev == null || ev.data == null)
+      {
+        return null;
+      }
+
       return new SendGroup
       {
         contents = ev.data.ToString()
@@ -247,6 +252,11 @@ namespace pepperspray.ChatServer.Protocol.Requests
   {
     internal static SendLocal Parse(Message ev)
     {
+      if (ev == null || ev.data == null)
+      {
+        return null;
+      }
+
       return new SendLocal
       {
         contents = ev.data.ToString()
@@ -299,6 +309,11 @@ namespace pepperspray.ChatServer.Protocol.Requests
 
     internal static SendWorld Parse(Message ev)
     {
+      if (ev == null || ev.data == null)
+      {
+        return null;
+      }
+
       return new SendWorld
       {
         contents = ev.data.ToString()
