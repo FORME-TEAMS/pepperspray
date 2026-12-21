@@ -412,6 +412,36 @@ namespace pepperspray.SharedServices
                 """, new { Limit = limit }).Select(row => row.ToModel()).ToList();
         }
 
+
+        internal uint UserAdjustCurrencyForManagement(uint userId, long delta)
+        {
+            var currentBalance = this.ExecuteScalar<uint?>(
+                "SELECT Currency FROM `User` WHERE Id=@Id FOR UPDATE;",
+                new { Id = userId });
+
+            if (!currentBalance.HasValue)
+            {
+                throw new Database.NotFoundException();
+            }
+
+            var nextBalance = (long)currentBalance.Value + delta;
+            if (nextBalance < 0 || nextBalance > uint.MaxValue)
+            {
+                throw new Database.ManagementCurrencyOutOfRangeException();
+            }
+
+            var affected = this.Execute(
+                "UPDATE `User` SET Currency=@Currency WHERE Id=@Id;",
+                new { Currency = (uint)nextBalance, Id = userId });
+
+            if (affected != 1)
+            {
+                throw new Database.NotFoundException();
+            }
+
+            return (uint)nextBalance;
+        }
+
         internal User UserFindForManagement(uint id)
         {
             return this.FindUser(

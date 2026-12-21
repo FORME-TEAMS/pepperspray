@@ -161,6 +161,70 @@ namespace pepperspray.Management
                 return account == null ? Results.NotFound() : Results.Json(account);
             });
 
+            this.application.MapPost("/api/accounts/{accountId}/currency",
+                (uint accountId, ManagementCurrencyAdjustmentRequest request) =>
+                {
+                    if (request == null || request.Delta == 0 ||
+                        request.Delta < -1000000000L || request.Delta > 1000000000L)
+                    {
+                        return Results.BadRequest(new
+                        {
+                            error = "invalid_currency_delta",
+                            minimum = -1000000000L,
+                            maximum = 1000000000L,
+                            zeroAllowed = false
+                        });
+                    }
+
+                    var reason = (request.Reason ?? string.Empty).Trim();
+                    if (reason.Length < 3 || reason.Length > 200)
+                    {
+                        return Results.BadRequest(new
+                        {
+                            error = "invalid_reason",
+                            minimumLength = 3,
+                            maximumLength = 200
+                        });
+                    }
+
+                    var auditReason = "delta=" + request.Delta + "; " + reason;
+                    ManagementAuditLog.Record(
+                        "account.currency.requested", accountId, auditReason, "pending");
+
+                    try
+                    {
+                        var balance = this.database.AdjustManagementCurrency(accountId, request.Delta);
+                        ManagementAuditLog.Record(
+                            "account.currency.completed", accountId, auditReason, "applied");
+
+                        return Results.Json(new
+                        {
+                            accountId,
+                            currency = balance,
+                            delta = request.Delta,
+                            state = "applied"
+                        });
+                    }
+                    catch (Database.NotFoundException)
+                    {
+                        ManagementAuditLog.Record(
+                            "account.currency.completed", accountId, auditReason, "account_not_found");
+                        return Results.NotFound(new { error = "account_not_found", accountId });
+                    }
+                    catch (Database.ManagementCurrencyOutOfRangeException)
+                    {
+                        ManagementAuditLog.Record(
+                            "account.currency.completed", accountId, auditReason, "balance_out_of_range");
+                        return Results.Conflict(new { error = "currency_balance_out_of_range", accountId });
+                    }
+                    catch
+                    {
+                        ManagementAuditLog.Record(
+                            "account.currency.completed", accountId, auditReason, "failed");
+                        throw;
+                    }
+                });
+
             this.application.MapPost("/api/players/{characterId}/disconnect",
                 (uint characterId, ManagementDisconnectRequest request) =>
                 {

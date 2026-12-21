@@ -130,4 +130,10 @@ namespace pepperspray.Management
     {
         public string Reason { get; set; }
     }
+
+    internal sealed class ManagementCurrencyAdjustmentRequest
+    {
+        public long Delta { get; set; }
+        public string Reason { get; set; }
+    }
 }

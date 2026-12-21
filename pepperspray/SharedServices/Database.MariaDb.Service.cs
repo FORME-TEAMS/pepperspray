@@ -16,6 +16,10 @@ namespace pepperspray.SharedServices
         {
         }
 
+        internal sealed class ManagementCurrencyOutOfRangeException : Exception
+        {
+        }
+
         private string connectionString = string.Empty;
         private readonly ReaderWriterLockSlim operationLock = new ReaderWriterLockSlim(LockRecursionPolicy.NoRecursion);
 
@@ -250,6 +254,21 @@ namespace pepperspray.SharedServices
             {
                 return null;
             }
+        }
+
+
+        /// <summary>
+        /// Applies a bounded currency delta inside the existing serialized MariaDB
+        /// write transaction. The adapter locks and reads only the currency column.
+        /// </summary>
+        internal uint AdjustManagementCurrency(uint accountId, long delta)
+        {
+            uint updatedBalance = 0;
+            this.Write(connection =>
+            {
+                updatedBalance = connection.UserAdjustCurrencyForManagement(accountId, delta);
+            });
+            return updatedBalance;
         }
 
         private string GetConnectionString()

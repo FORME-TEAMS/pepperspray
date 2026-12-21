@@ -226,3 +226,16 @@ The management server class summary was also corrected to reflect its current au
 ### Management web — individual online player inspection
 
 Added authenticated `GET /api/players/{characterId}` for a single currently connected character. It returns character/account identity, non-secret account status, connection time and age, lobby and group summary. It returns 404 when the character is not online. Password hashes, session tokens, connection endpoint/IP, private appearance and profile payloads are excluded.
+
+
+### Management web — audited account currency adjustment
+
+Added authenticated `POST /api/accounts/{accountId}/currency`:
+- Accepts a signed `delta` (positive grant, negative deduction) and a required reason.
+- Restricts each operation to at most 1,000,000,000 units in either direction and rejects zero.
+- Writes a pending audit record before touching the database; if the audit write fails, the operation is not attempted.
+- Uses the MariaDB write transaction and `SELECT Currency ... FOR UPDATE`; only the currency column is read, and only that column is updated.
+- Rejects underflow/overflow and missing accounts; returns the new balance on success.
+- Does not load password hashes or session tokens for this operation.
+
+This is source implementation only. Build, MariaDB transaction behaviour, concurrent adjustment handling, and HTTP authorization/error paths remain untested pending the consolidated test phase.
