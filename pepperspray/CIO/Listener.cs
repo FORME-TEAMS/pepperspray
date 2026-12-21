@@ -61,16 +61,9 @@ namespace pepperspray.CIO
       this.listener = null;
       if (socket != null)
       {
-        try
-        {
-          socket.Shutdown(SocketShutdown.Both);
-        }
-        catch (SocketException) { }
-        catch (ObjectDisposedException) { }
-        finally
-        {
-          socket.Dispose();
-        }
+        // Disposing a listening socket cancels its pending BeginAccept without
+        // attempting Shutdown, which is not valid for every listening-socket state.
+        socket.Dispose();
       }
 
       Log.Information("{server} TCP listener stop requested.", this.name);
