@@ -4,6 +4,7 @@ using System.Linq;
 using System.Text;
 using System.Net;
 using System.Threading.Tasks;
+using System.Threading;
 
 using RSG;
 using Serilog;
@@ -21,6 +22,7 @@ namespace pepperspray.ChatServer
     private Configuration config;
     private ChatManager coreServer;
     private CIO.CIOListener listener;
+    private bool stopped;
 
     public void Inject()
     {
@@ -30,7 +32,17 @@ namespace pepperspray.ChatServer
 
     internal void Stop()
     {
+      if (this.stopped)
+      {
+        return;
+      }
+
+      this.stopped = true;
       this.listener?.Stop();
+
+      // Stop new accepts first, then allow authenticated players' existing
+      // logout/persistence events and final alert writes to complete.
+      this.coreServer.DrainOnlinePlayers(TimeSpan.FromSeconds(12));
     }
 
     internal IPromise<Nothing> Listen()

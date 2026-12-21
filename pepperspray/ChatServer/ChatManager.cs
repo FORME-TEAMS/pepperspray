@@ -184,6 +184,56 @@ namespace pepperspray.ChatServer
       return new Nothing();
     }
 
+    internal void DrainOnlinePlayers(TimeSpan timeout)
+    {
+      PlayerHandle[] players;
+      lock (this)
+      {
+        players = this.World.Players.ToArray();
+      }
+
+      if (players.Length == 0)
+      {
+        Log.Information("No authenticated CoreServer players require shutdown draining.");
+        return;
+      }
+
+      // Do not dispose this wait handle on timeout: outstanding promise
+      // callbacks may still signal it after the bounded wait has returned.
+      var remaining = new CountdownEvent(players.Length);
+      foreach (var player in players)
+      {
+        try
+        {
+          this.KickPlayer(player, "Server is shutting down").Done(
+            _ => remaining.Signal(),
+            exception =>
+            {
+              Log.Warning("Player shutdown operation failed for {player}: {exceptionType}",
+                player.Digest, exception.GetType().Name);
+              remaining.Signal();
+            });
+        }
+        catch (Exception exception)
+        {
+          Log.Warning("Player shutdown operation could not start for {player}: {exceptionType}",
+            player.Digest, exception.GetType().Name);
+          remaining.Signal();
+        }
+      }
+
+      if (!remaining.Wait(timeout))
+      {
+        Log.Warning("CoreServer shutdown drain timed out with {remainingCount} player operation(s) still pending.",
+          remaining.CurrentCount);
+      }
+      else
+      {
+        Log.Information("CoreServer shutdown drain completed for {playerCount} authenticated player(s).",
+          players.Length);
+      }
+    }
+
     internal IPromise<Nothing> KickPlayer(PlayerHandle handle, string reason = "")
     {
       Log.Information("Kicking player {player}/{hash}/{endpoint} due to {reason}, terminating shortly after",

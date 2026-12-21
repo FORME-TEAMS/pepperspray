@@ -310,3 +310,13 @@ The REST listener now retains a synchronized lifecycle state and exposes an idem
 **Scope limitation:** this requests listener shutdown; it does not yet prove that all in-flight HTTP handlers have drained or that Watson has disposed every internal resource. This remains a source-only implementation until the consolidated Windows build and shutdown integration tests are run.
 
 **Validation:** no build, test, server startup or runtime test executed.
+
+
+
+### CoreServer authenticated-player shutdown drain
+
+CoreServer shutdown now stops new TCP accepts first, snapshots authenticated players, and routes each through the existing `KickPlayer` / `PlayerLoggedOff` lifecycle. This preserves the established logout event and persistence path instead of removing players directly from the world. The shutdown caller waits up to 12 seconds for those termination promises and logs the remaining operation count if the bound expires. The listener stop is idempotent.
+
+**Scope limitation:** this drain covers authenticated players present in `World.Players`; unauthenticated sockets and LoginServer clients are not yet included. The 12-second bound is a wait limit, not proof that every database or socket operation always completes. Runtime ordering, event persistence and timeout behaviour require the deferred integration test stage.
+
+**Validation:** source-only implementation; no build, unit tests or runtime tests executed.

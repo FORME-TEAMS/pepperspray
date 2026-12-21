@@ -163,3 +163,8 @@ The main process registers a Ctrl+C handler and a process-exit fallback for the 
 ### REST listener shutdown
 
 The main process requests the Watson REST listener to stop on Ctrl+C and process exit, alongside the CoreServer and LoginServer TCP accept loops. This is a bounded lifecycle request only; in-flight REST request draining and disposal semantics still require runtime verification against the pinned Watson 2.1.7 package.
+
+
+### Shutdown behaviour
+
+On CoreServer shutdown, new accepts are stopped before authenticated online players are passed through the normal kick/logout lifecycle. The process waits up to 12 seconds for those termination operations. This is not yet a full drain of unauthenticated TCP sockets or LoginServer clients; shutdown verification remains pending.
