@@ -534,3 +534,8 @@ Photo cleanup now checks whether a hash is still referenced by any `PhotoSlot` b
 ### Photo decoded-image dimension limits
 
 Added a decoded-image safety limit independent of the compressed upload byte limit. Photo storage rejects images with a dimension above 16,384 pixels or more than 40 million total pixels before cloning the decoded source or allocating resized bitmaps. The REST upload route maps this specific invalid-image condition to the existing client failure response. This reduces decompression-bomb-style memory pressure from small but pathologically large image files. Source-only change; build and tests remain deferred.
+
+
+### Photo download deletion race
+
+Photo downloads no longer perform a separate `File.Exists` check before reading. The handler opens the constrained photo path directly and treats a file or directory disappearing before the open as the existing not-found response. This removes the check-then-open race while allowing unexpected I/O failures to remain visible to the normal error boundary. Source-only change; build and tests remain deferred.

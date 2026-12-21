@@ -47,12 +47,25 @@ namespace pepperspray.RestAPIServer.Controllers
         var imageFile = req.RawUrlWithoutQuery.Substring(prefix.Length, req.RawUrlWithoutQuery.Length - prefix.Length - suffix.Length);
         var filePath = Path.Combine("peppersprayData", "photos", imageFile + ".jpg");
 
-        if (!File.Exists(filePath))
+        // Do not rely on File.Exists before opening: the file can be
+        // removed between the check and ReadAllBytes (TOCTOU race).
+        try
+        {
+          using (var photoStream = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.Read))
+          using (var memoryStream = new MemoryStream())
+          {
+            photoStream.CopyTo(memoryStream);
+            return new HttpResponse(req, 200, null, "image/jpg", memoryStream.ToArray());
+          }
+        }
+        catch (FileNotFoundException)
         {
           return req.FailureResponse();
         }
-
-        return new HttpResponse(req, 200, null, "image/jpg", File.ReadAllBytes(filePath));
+        catch (DirectoryNotFoundException)
+        {
+          return req.FailureResponse();
+        }
       }
     }
 
