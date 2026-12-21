@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics;
 using System.Net;
+using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text;
 using System.Threading.Tasks;
@@ -18,8 +19,8 @@ using pepperspray.ChatServer;
 namespace pepperspray.Management
 {
     /// <summary>
-    /// Local-only management HTTP host. This first increment deliberately exposes
-    /// read-only process diagnostics; administrative mutations are not registered.
+    /// Local-only management HTTP host for operational inspection and audited
+    /// administrative actions. Private APIs require the management token.
     /// </summary>
     internal sealed class ManagementWebServer : IDIService
     {
@@ -200,6 +201,20 @@ namespace pepperspray.Management
             this.application.MapGet("/api/database", () =>
                 Results.Json(this.database.GetManagementHealthSnapshot()));
 
+            this.application.MapGet("/api/services", async () =>
+            {
+                var probes = await Task.WhenAll(
+                    ProbeTcpAsync("chat", this.config.ChatServerAddress, this.config.ChatServerPort),
+                    ProbeTcpAsync("login", this.config.LoginServerAddress, this.config.LoginServerPort),
+                    ProbeTcpAsync("rest", this.config.RestAPIServerAddress, this.config.RestAPIServerPort));
+
+                return Results.Json(new
+                {
+                    capturedAtUtc = DateTimeOffset.UtcNow,
+                    services = probes
+                });
+            });
+
             this.application.MapGet("/api/config", () =>
                 Results.Json(this.config.GetManagementSnapshot()));
 
@@ -217,6 +232,69 @@ namespace pepperspray.Management
             // is tracked as a separate runtime-lifecycle task.
             return new Promise<Nothing>();
         }
+
+        private static async Task<object> ProbeTcpAsync(string name, IPAddress address, int port)
+        {
+            var stopwatch = Stopwatch.StartNew();
+            try
+            {
+                using (var client = new TcpClient(address.AddressFamily))
+                {
+                    var connectTask = client.ConnectAsync(address, port);
+                    var completed = await Task.WhenAny(connectTask, Task.Delay(TimeSpan.FromSeconds(1)));
+                    if (!Object.ReferenceEquals(completed, connectTask))
+                    {
+                        stopwatch.Stop();
+                        return new
+                        {
+                            name,
+                            state = "timeout",
+                            address = address.ToString(),
+                            port,
+                            elapsedMilliseconds = stopwatch.ElapsedMilliseconds
+                        };
+                    }
+
+                    await connectTask;
+                    stopwatch.Stop();
+                    return new
+                    {
+                        name,
+                        state = "listening",
+                        address = address.ToString(),
+                        port,
+                        elapsedMilliseconds = stopwatch.ElapsedMilliseconds
+                    };
+                }
+            }
+            catch (SocketException exception)
+            {
+                stopwatch.Stop();
+                return new
+                {
+                    name,
+                    state = "unavailable",
+                    address = address.ToString(),
+                    port,
+                    elapsedMilliseconds = stopwatch.ElapsedMilliseconds,
+                    errorCode = exception.SocketErrorCode.ToString()
+                };
+            }
+            catch (Exception exception)
+            {
+                stopwatch.Stop();
+                return new
+                {
+                    name,
+                    state = "error",
+                    address = address.ToString(),
+                    port,
+                    elapsedMilliseconds = stopwatch.ElapsedMilliseconds,
+                    errorType = exception.GetType().Name
+                };
+            }
+        }
+
     }
 
     internal sealed class ManagementRuntimeStatus

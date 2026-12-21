@@ -214,3 +214,10 @@ Added authenticated read-only detail endpoints:
 - `GET /api/groups/{groupId}` — one active group with member IDs, names and current lobby.
 
 All snapshots are captured while holding the ChatManager world lock. No room or group mutation is exposed in this increment. Validation remains pending the consolidated build and runtime test pass.
+
+
+### Management web — live listener probes
+
+Added authenticated `GET /api/services`. It performs parallel TCP connection probes against the configured Chat, Login and REST listener addresses/ports. Each probe has a one-second timeout and returns only service name, configured endpoint, listening/unavailable/timeout state, elapsed milliseconds and a safe socket error code/type. No exception message or credentials are exposed. These probes confirm TCP accept readiness, not application-level protocol correctness; full protocol checks remain part of the final integration phase.
+
+The management server class summary was also corrected to reflect its current audited administrative operation rather than describing the entire surface as read-only.
