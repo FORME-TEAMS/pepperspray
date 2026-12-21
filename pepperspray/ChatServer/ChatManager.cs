@@ -31,6 +31,7 @@ namespace pepperspray.ChatServer
     private NameValidator nameValidator;
     private UserRoomService userRoomService;
     private GiftsService giftService;
+    private HashSet<uint> managementDisconnecting = new HashSet<uint>();
 
     private EventDispatcher dispatcher;
 
@@ -352,18 +353,30 @@ namespace pepperspray.ChatServer
 
     internal bool DisconnectPlayerForManagement(uint characterId, string reason)
     {
+      PlayerHandle player;
       lock (this)
       {
-        var player = this.World.FindPlayerById(characterId);
-        if (player == null || !player.IsLoggedIn)
+        player = this.World.FindPlayerById(characterId);
+        if (player == null || !player.IsLoggedIn ||
+          !this.managementDisconnecting.Add(characterId))
         {
           return false;
         }
+      }
 
-        // KickPlayer performs the normal player-offline event path before
-        // terminating the socket, keeping game state and service listeners aligned.
+      try
+      {
+        // Do not hold the world lock while offline event listeners persist
+        // character state. The reservation prevents duplicate concurrent kicks.
         this.Sink(this.KickPlayer(player, reason));
         return true;
+      }
+      finally
+      {
+        lock (this)
+        {
+          this.managementDisconnecting.Remove(characterId);
+        }
       }
     }
 

@@ -193,3 +193,6 @@ Added authenticated `POST /api/players/{characterId}/disconnect`. The endpoint a
 Every accepted request writes append-only JSONL audit records under `peppersprayData/management/audit.jsonl`, recording UTC time, action, target character ID, reason, outcome and a non-secret actor label. The management token itself is never recorded. Audit writing occurs before the disconnect attempt; if the audit file cannot be written, the request fails before the player operation. The endpoint is protected by the management-token middleware and remains loopback-only.
 
 **Validation state:** source implementation only. Audit file permissions/rotation, request binding, disconnect lifecycle and concurrent duplicate requests remain to be verified in the consolidated test phase.
+
+
+The player-disconnect implementation was tightened to reserve a target under the world lock, then execute offline event listeners and persistence outside that lock. A per-character in-flight set rejects concurrent duplicate disconnect requests without holding the world lock across database writes.
