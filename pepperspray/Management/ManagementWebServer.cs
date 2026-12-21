@@ -188,6 +188,9 @@ namespace pepperspray.Management
             this.application.MapGet("/api/config", () =>
                 Results.Json(this.config.GetManagementSnapshot()));
 
+            this.application.MapGet("/api/audit", (int? limit) =>
+                Results.Json(ManagementAuditLog.ReadRecent(limit ?? 100)));
+
             this.application.StartAsync().GetAwaiter().GetResult();
 
             Log.Information(
