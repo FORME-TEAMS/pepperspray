@@ -586,3 +586,7 @@ Rejected chat-action authentication now records the action name, sender digest a
 ### Reject malformed numeric and login protocol arguments safely
 
 Group-join, friend-request, room-open and character-login parsers now use non-throwing numeric parsing and reject missing/null fields or out-of-range values as malformed requests. This prevents malformed client input from escaping parser methods as FormatException, OverflowException, KeyNotFoundException or null dereferences in the covered paths. Existing valid protocol field names and wire format are unchanged. Source-only change; build and tests remain deferred.
+
+### Enforce the chat protocol buffer limit before allocation
+
+EventStream now checks the accumulated byte count before resizing its sliding buffer. Oversized/incomplete frames are rejected and the buffer is cleared without first allocating beyond the configured 65,534-byte limit. The communication timestamp now advances only after a complete protocol message (including ping) is parsed, so partial-byte traffic does not indefinitely refresh player activity. Source-only change; build and tests remain deferred.

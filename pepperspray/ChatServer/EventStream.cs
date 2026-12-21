@@ -27,7 +27,7 @@ namespace pepperspray.ChatServer
 
     private CIOSocket socket;
     private byte[] slidingBuffer;
-    private static int SlidingBufferLimit = 65534;
+    private const int SlidingBufferLimit = 65534;
 
     internal EventStream(CIOSocket socket)
     {
@@ -62,9 +62,18 @@ namespace pepperspray.ChatServer
       Log.Debug("Starting event stream for {hash}", this.ConnectionHash);
       this.socket.InputStream().SingleThen(bytes =>
       {
-        var originalCount = this.slidingBuffer.Count();
-        Array.Resize(ref this.slidingBuffer, this.slidingBuffer.Count() + bytes.Count());
-        Array.Copy(bytes, 0, this.slidingBuffer, originalCount, bytes.Count());
+        var originalCount = this.slidingBuffer.Length;
+        if (bytes.Length > EventStream.SlidingBufferLimit - originalCount)
+        {
+          Log.Warning("EventStream {hash} rejected input exceeding the {buffer_limit}-byte buffer limit.",
+            this.ConnectionHash, EventStream.SlidingBufferLimit);
+          this.slidingBuffer = new byte[0];
+          promise.Reject(new InvalidDataException("Incoming protocol buffer limit exceeded."));
+          return;
+        }
+
+        Array.Resize(ref this.slidingBuffer, originalCount + bytes.Length);
+        Array.Copy(bytes, 0, this.slidingBuffer, originalCount, bytes.Length);
 
         while (this.slidingBuffer.Count() > 0)
         {
@@ -75,7 +84,10 @@ namespace pepperspray.ChatServer
           try
           {
             ev = Parser.ParseMessage(this.slidingBuffer, seekTo, out seekTo);
-            this.LastCommunicationDate = DateTime.Now;
+            if (ev != null)
+            {
+              this.LastCommunicationDate = DateTime.Now;
+            }
           }
           catch (Parser.ParseException)
           {
