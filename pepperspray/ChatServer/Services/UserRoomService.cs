@@ -159,6 +159,43 @@ namespace pepperspray.ChatServer.Services
       }
     }
 
+    internal bool TryCloseManagementRoom(string identifier, out string error, out IPromise<Nothing> notification)
+    {
+      UserRoom room;
+      PlayerHandle[] lobbyPlayers;
+
+      lock (this.server)
+      {
+        room = this.server.World.FindUserRoom(identifier);
+        if (room == null)
+        {
+          error = "room_not_found";
+          notification = Nothing.Resolved();
+          return false;
+        }
+
+        if (room.IsPermanent)
+        {
+          error = "permanent_room_protected";
+          notification = Nothing.Resolved();
+          return false;
+        }
+
+        var lobby = this.server.World.FindLobby(identifier);
+        lobbyPlayers = lobby != null ? lobby.Players.ToArray() : new PlayerHandle[] { };
+        this.server.World.RemoveUserRoom(identifier);
+      }
+
+      // Never initiate socket writes while holding the world lock.
+      notification = lobbyPlayers.Length > 0
+        ? new CombinedPromise<Nothing>(lobbyPlayers.Select(player =>
+            player.Stream.Write(Responses.UserRoomClosed(room))))
+        : Nothing.Resolved();
+
+      error = null;
+      return true;
+    }
+
     internal IPromise<Nothing> ListRooms(PlayerHandle sender)
     {
       var list = new List<UserRoom>();

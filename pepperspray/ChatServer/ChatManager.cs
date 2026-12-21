@@ -328,31 +328,12 @@ namespace pepperspray.ChatServer
 
     internal bool CloseManagementRoom(string identifier, out string error)
     {
-      IPromise<Nothing> closePromise;
-      lock (this)
+      if (!this.userRoomService.TryCloseManagementRoom(identifier, out error, out var closePromise))
       {
-        var room = this.World.FindUserRoom(identifier);
-        if (room == null)
-        {
-          error = "room_not_found";
-          return false;
-        }
-
-        // Permanent rooms are configuration-owned. Prevent accidental removal
-        // through the runtime panel; they must be changed in server config.
-        if (room.IsPermanent)
-        {
-          error = "permanent_room_protected";
-          return false;
-        }
-
-        // Keep lookup and close reservation under the same world lock. The
-        // service also checks object identity before removing the room.
-        closePromise = this.userRoomService.CloseRoom(room);
+        return false;
       }
 
       this.Sink(closePromise);
-      error = null;
       return true;
     }
 

@@ -263,3 +263,6 @@ The harness has been authored but deliberately not executed; it will be included
 Added `POST /api/rooms/{identifier}/close` for non-permanent user rooms. It validates the identifier and required reason, writes the pending audit record before action, and delegates to the existing `UserRoomService.CloseRoom` lifecycle so the normal room-closed notification is sent. Permanent configuration-owned rooms are deliberately protected and return HTTP 409; missing rooms return 404. The lookup and close are initiated under the ChatManager world lock, and the asynchronous notification promise is observed through the existing rejection handler.
 
 This is source implementation only. Runtime room occupant notification, concurrent room deletion/recreation, and audit/API response behaviour remain untested pending the consolidated test stage.
+
+
+Room-close concurrency review: the management-specific close path now performs lookup, permanent-room protection, occupant snapshot and removal atomically under the world lock, then sends notifications after releasing that lock. This avoids holding the world lock while socket writes are initiated and avoids a stale lookup/remove race.
