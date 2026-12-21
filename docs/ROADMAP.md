@@ -469,3 +469,8 @@ Extended the read-only schema diagnostic to compare ManagementIdempotency column
 ### Dependency-injection startup safety
 
 Hardened the shared DI registry so a service is published only after `Inject()` completes successfully. A failed lazy initialization no longer leaves a partially initialized singleton cached; a failed explicit replacement also preserves the previously registered instance. This is a source-level lifecycle hardening change and remains pending Windows build/runtime validation.
+
+
+### Configuration endpoint validation
+
+Configuration loading now rejects out-of-range listener, cross-origin and SMTP port values before the process proceeds to dependency initialization. Cross-origin port zero remains allowed because the legacy configuration explicitly uses zero to mean no separately configured port. Errors are attributed to the `validation` configuration stage and do not echo credentials.

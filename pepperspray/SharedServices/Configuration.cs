@@ -444,6 +444,13 @@ namespace pepperspray.SharedServices
         var tokenSaltNode = doc.SelectSingleNode("configuration/token");
         this.TokenSalt = tokenSaltNode.Attributes["salt"].InnerText;
 
+        section = "validation";
+        this.ValidatePort("chat-server/addr", this.ChatServerPort, false);
+        this.ValidatePort("rest-api-server/addr", this.RestAPIServerPort, false);
+        this.ValidatePort("login-server/addr", this.LoginServerPort, false);
+        this.ValidatePort("rest-api-server/cross-origin", this.CrossOriginPort, true);
+        this.ValidatePort("rest-api-server/mail/smtp-server", this.Mail.ServerPort, false);
+
         section = "banned-addresses";
         var bannedAddresses = doc.SelectSingleNode("configuration/banned-addresses");
         if (bannedAddresses != null)
@@ -461,6 +468,16 @@ namespace pepperspray.SharedServices
       {
         Log.Error("LoadConfiguration caught exception during loading of section {section}", section);
         throw new LoadException(section, e);
+      }
+    }
+
+    private void ValidatePort(string section, int port, bool allowZero)
+    {
+      if (port < (allowZero ? 0 : 1) || port > 65535)
+      {
+        throw new FormatException(
+          String.Format("The port configured in {0} must be {1}..65535.",
+            section, allowZero ? "0 or" : "1 or"));
       }
     }
 
