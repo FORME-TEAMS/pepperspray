@@ -149,4 +149,9 @@ namespace pepperspray.Management
         public long Delta { get; set; }
         public string Reason { get; set; }
     }
+
+    internal sealed class ManagementRoomCloseRequest
+    {
+        public string Reason { get; set; }
+    }
 }

@@ -37,6 +37,7 @@ If the token is absent or shorter than 32 characters, protected API routes retur
 | GET /api/accounts/{accountId} | One account and safe character summaries |
 | GET /api/rooms | Active room summaries |
 | GET /api/rooms/{identifier} | One room's safe operational settings |
+| POST /api/rooms/{identifier}/close | Close a non-permanent room through the existing room lifecycle; requires a reason |
 | GET /api/groups | Active groups and online member summaries |
 | GET /api/groups/{groupId:int} | One active group and its online members |
 | GET /api/database | MariaDB connectivity probe; no connection string or credentials |
@@ -76,6 +77,18 @@ PowerShell example:
     } | ConvertTo-Json
 
     Invoke-RestMethod "$Base/api/accounts/42/currency" -Method Post -Headers $Headers -ContentType "application/json" -Body $Body
+
+### Close a user room
+
+POST /api/rooms/{identifier}/close
+
+JSON body:
+
+    {
+      "reason": "Moderation action approved"
+    }
+
+The operation is audited before execution and delegates to the existing UserRoomService close lifecycle so occupants receive the normal room-closed notification. Permanent configuration-owned rooms are protected and return HTTP 409; a missing room returns 404. The audit entry stores the room identifier in its reason field (targetId is 0 for this non-numeric target).
 
 ### Disconnect online player
 

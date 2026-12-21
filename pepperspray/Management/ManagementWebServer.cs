@@ -259,6 +259,50 @@ namespace pepperspray.Management
                 return room == null ? Results.NotFound() : Results.Json(room);
             });
 
+
+            this.application.MapPost("/api/rooms/{identifier}/close",
+                (string identifier, ManagementRoomCloseRequest request) =>
+                {
+                    if (string.IsNullOrWhiteSpace(identifier) || identifier.Length > 128)
+                    {
+                        return Results.BadRequest(new { error = "invalid_room_identifier" });
+                    }
+
+                    var reason = (request?.Reason ?? string.Empty).Trim();
+                    if (reason.Length < 3 || reason.Length > 200)
+                    {
+                        return Results.BadRequest(new
+                        {
+                            error = "invalid_reason",
+                            minimumLength = 3,
+                            maximumLength = 200
+                        });
+                    }
+
+                    var auditReason = "room=" + identifier + "; " + reason;
+                    ManagementAuditLog.Record("room.close.requested", 0, auditReason, "pending");
+
+                    var result = this.chatManager.CloseManagementRoom(identifier, out var error);
+                    ManagementAuditLog.Record(
+                        "room.close.completed", 0, auditReason,
+                        result ? "accepted" : error);
+
+                    if (!result && error == "room_not_found")
+                    {
+                        return Results.NotFound(new { error, identifier });
+                    }
+
+                    if (!result && error == "permanent_room_protected")
+                    {
+                        return Results.Conflict(new { error, identifier });
+                    }
+
+                    return result
+                        ? Results.Accepted($"/api/rooms/{Uri.EscapeDataString(identifier)}",
+                            new { identifier, state = "closing" })
+                        : Results.Conflict(new { error, identifier });
+                });
+
             this.application.MapGet("/api/groups", () =>
                 Results.Json(this.chatManager.GetManagementGroupsSnapshot()));
 
