@@ -356,3 +356,10 @@ CoreServer and LoginServer now publish their listener instances under the same l
 The three ChatManager watchdog loops now wait on a shared shutdown signal instead of uninterruptible Thread.Sleep calls. StopBackgroundWorkers is idempotent and signals the wait handle, allowing player-timeout, expel-record cleanup, and dangling-room cleanup loops to exit promptly rather than waiting up to their normal multi-minute intervals. ChatServerListener requests this stop after closing the accept listener and before draining authenticated players.
 
 **Lifecycle limitation:** the worker threads are signalled but not joined; process-wide thread completion still requires runtime verification and a future coordinated shutdown/join strategy.
+
+
+### Bounded watchdog thread completion
+
+All three watchdog loops now use the shared interruptible wait signal, including dangling-room cleanup (the remaining uninterruptible sleep has been removed). ChatManager retains each CIOReactor thread handle and, during shutdown, joins the workers against one shared six-second deadline. A maintenance operation that is blocked beyond the deadline is logged and cannot hold process shutdown indefinitely.
+
+**Validation:** source inspection only. Thread completion and blocking database behavior still require runtime verification.

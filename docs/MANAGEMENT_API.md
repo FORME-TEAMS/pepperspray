@@ -189,3 +189,6 @@ CoreServer and LoginServer listener creation is now serialized with each compone
 ### Background maintenance shutdown
 
 CoreServer shutdown signals the three ChatManager maintenance watchdogs (player inactivity, expel-record cleanup, dangling-room cleanup). They use interruptible waits and exit when signalled. The current implementation does not join those worker threads; full process-wide thread completion remains a runtime-verification item.
+
+
+ChatManager now retains the three watchdog thread handles, signals them to exit, and waits for them using one shared six-second deadline. If a worker is still blocked at the deadline, shutdown logs the worker name and proceeds.

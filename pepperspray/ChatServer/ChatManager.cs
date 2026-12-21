@@ -35,6 +35,9 @@ namespace pepperspray.ChatServer
     private HashSet<uint> managementDisconnecting = new HashSet<uint>();
     private readonly ManualResetEvent watchdogStop = new ManualResetEvent(false);
     private bool watchdogsStopped;
+    private CIOReactor.CIOThread playerTimeoutWorker;
+    private CIOReactor.CIOThread expelRecordsWorker;
+    private CIOReactor.CIOThread danglingRoomWorker;
 
     private EventDispatcher dispatcher;
 
@@ -70,7 +73,7 @@ namespace pepperspray.ChatServer
       Log.Information("Loading permanent rooms ({count} total)", this.config.PermanentRooms.Count);
       this.userRoomService.LoadPermanentRooms();
 
-      CIOReactor.Spawn("playerTimeoutWatchdog", () =>
+      this.playerTimeoutWorker = CIOReactor.Spawn("playerTimeoutWatchdog", () =>
       {
         while (true)
         {
@@ -98,7 +101,7 @@ namespace pepperspray.ChatServer
         }
       });
 
-      CIOReactor.Spawn("excelRecordsWatchdog", () =>
+      this.expelRecordsWorker = CIOReactor.Spawn("excelRecordsWatchdog", () =>
       {
         Log.Debug("Cleaning up expel records");
 
@@ -126,7 +129,7 @@ namespace pepperspray.ChatServer
         }
       });
 
-      CIOReactor.Spawn("danglingRoomWatchdog", () =>
+      this.danglingRoomWorker = CIOReactor.Spawn("danglingRoomWatchdog", () =>
       {
         while (true)
         {
@@ -136,7 +139,10 @@ namespace pepperspray.ChatServer
           var duration = TimeSpan.FromSeconds(30);
 #endif
 
-          Thread.Sleep(duration);
+          if (this.watchdogStop.WaitOne(duration))
+          {
+            break;
+          }
 
           if (!this.config.DanglingRoom.Enabled)
           {
@@ -171,7 +177,33 @@ namespace pepperspray.ChatServer
       // Wake all watchdogs immediately instead of waiting for their normal
       // sleep intervals (which can be several minutes in production).
       this.watchdogStop.Set();
-      Log.Information("ChatManager background watchdog shutdown requested.");
+
+      // Wait for each worker to leave its loop. Use a shared deadline so a
+      // blocked maintenance operation cannot stall process shutdown forever.
+      var deadline = DateTime.UtcNow.AddSeconds(6);
+      var workers = new[]
+      {
+        this.playerTimeoutWorker,
+        this.expelRecordsWorker,
+        this.danglingRoomWorker
+      };
+
+      foreach (var worker in workers)
+      {
+        if (worker == null)
+        {
+          continue;
+        }
+
+        var remaining = deadline - DateTime.UtcNow;
+        if (remaining <= TimeSpan.Zero || !worker.ManagedThread.Join(remaining))
+        {
+          Log.Warning("ChatManager watchdog {workerName} did not stop within the shutdown deadline.",
+            worker.ManagedThread.Name);
+        }
+      }
+
+      Log.Information("ChatManager background watchdog shutdown completed or reached its deadline.");
     }
 
     internal void Sink<T>(IPromise<T> promise)
