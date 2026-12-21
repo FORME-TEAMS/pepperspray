@@ -118,13 +118,33 @@ namespace pepperspray.ChatServer
         {
           if (!this.RegisterConnection(connection))
           {
-            connection.Shutdown();
+            // The shutdown gate won the race after Accept completed. Do not
+            // create a PlayerHandle for a socket that is already being closed.
+            try
+            {
+              connection.Shutdown();
+            }
+            catch (Exception exception)
+            {
+              Log.Warning("Rejected CoreServer connection cleanup failed ({exceptionType}).",
+                exception.GetType().Name);
+            }
+
+            return null;
           }
 
-          return connection;
+          return new { Connection = connection, Player = this.coreServer.ConnectPlayer(connection) };
         })
-        .Map(connection => new { Connection = connection, Player = this.coreServer.ConnectPlayer(connection) })
-         .Map(session => session.Player.Stream.Stream()
+         .Map(session =>
+         {
+           // A null session represents a connection rejected by the shutdown
+           // gate; it must not enter the player stream or logout lifecycle.
+           if (session == null)
+           {
+             return Nothing.Resolved();
+           }
+
+           return session.Player.Stream.Stream()
           .Map(ev => this.coreServer.ProcessMessage(session.Player, ev))
           .Then(_ =>
           {
@@ -152,8 +172,8 @@ namespace pepperspray.ChatServer
             }
 
             this.RemoveConnection(session.Connection);
-          })
-        ).Then(a => Nothing.Resolved());
+          });
+         }).Then(a => Nothing.Resolved());
     }
   }
 }
