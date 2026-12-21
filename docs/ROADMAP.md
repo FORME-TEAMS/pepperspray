@@ -444,3 +444,8 @@ The currency-adjustment and login-status-reset endpoints now distinguish a commi
 ### Management HTTP resource bounds
 
 The loopback management Kestrel host now caps request bodies at 64 KiB, request-header completion at 10 seconds, and keep-alive at 30 seconds. These limits are applied before endpoint execution and are sized for the existing small administrative JSON payloads. Runtime behaviour and boundary cases remain pending the consolidated Windows test stage.
+
+
+### MariaDB migration schema selection
+
+Removed the hard-coded `USE pepperspray_dev` statements from migrations 001 and 002. The operator now selects the target schema through the MariaDB client invocation, and the documentation explicitly requires that schema to match `PEPPERSPRAY_DB_NAME` for the running server. The PowerShell instructions apply both migrations in order and stop on a non-zero client exit code. This avoids silently creating or updating the idempotency ledger in a different schema from the runtime database. Existing installations must continue to apply migrations only after reviewing their actual schema and migration history; no automatic migration runner or schema mutation was executed for this source change.

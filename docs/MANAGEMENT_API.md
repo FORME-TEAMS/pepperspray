@@ -5,6 +5,10 @@
 **Authentication:** Every /api/* route except GET /api/status requires X-Management-Token. GET /health is an unauthenticated liveness probe.  
 **Cache policy:** Management responses set Cache-Control: no-store.
 
+## Database migration prerequisite
+
+Before enabling the currency-adjustment or login-status-reset endpoints, apply migrations `001_initial_schema.sql` and `002_management_idempotency.sql` in order to the exact MariaDB schema configured by `PEPPERSPRAY_DB_NAME`. The SQL files do not select a schema themselves; choose it in the MariaDB client command. See [MARIADB_SCHEMA.md](MARIADB_SCHEMA.md) for PowerShell instructions. If an earlier draft of migration 002 was already applied, do not rerun it blindly; inspect the deployed table and prepare a forward migration if its columns differ.
+
 ## Authentication
 
 Set a random management token of at least 32 characters in the environment of the server process as PEPPERSPRAY_MANAGEMENT_TOKEN. Restart the server after changing it. Never commit the token or paste it into issue trackers or chat.

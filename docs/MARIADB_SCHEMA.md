@@ -32,17 +32,23 @@ DateTime tick fields are `Character.LastLogin`, `Gift.Date`, `User.LastSeenAt`, 
 4. Use `utf8mb4_bin` at table level to avoid silently making ordinary string comparisons case-insensitive. The legacy query `CharacterFindByNameIgnoreCase` needs an explicit case-insensitive SQL comparison in the MariaDB implementation.
 5. The initial migration is idempotent for table creation (`CREATE TABLE IF NOT EXISTS`) but does not alter existing tables. Review any pre-existing objects before applying it.
 
-## Apply to local development database
+## Apply migrations to the server database
 
-From the repository root in PowerShell:
+Both migration files deliberately omit a hard-coded `USE` statement. Select the target schema in the MariaDB client command; it must be exactly the same schema configured through `PEPPERSPRAY_DB_NAME` for the server process. The example below uses `pepperspray_dev`; replace that name if the server is configured to use another schema.
+
+From the repository root in PowerShell, apply migrations in order:
 
 ```powershell
 $mysql = 'C:\xampp\mysql\bin\mysql.exe'
 Get-Content -Raw .\database\migrations\001_initial_schema.sql |
   & $mysql -h 127.0.0.1 -P 3306 -u LifeGold -p pepperspray_dev
+if ($LASTEXITCODE -ne 0) { throw 'Migration 001 failed.' }
+Get-Content -Raw .\database\migrations\002_management_idempotency.sql |
+  & $mysql -h 127.0.0.1 -P 3306 -u LifeGold -p pepperspray_dev
+if ($LASTEXITCODE -ne 0) { throw 'Migration 002 failed.' }
 ```
 
-The password is entered interactively. Do not place it in the command line, repository, or logs.
+The password is entered interactively. Do not place it in the command line, repository, or logs. Do not apply migration 002 to a different schema from migration 001 or the server runtime schema.
 
 After applying, verify the seven tables:
 
@@ -57,7 +63,7 @@ This schema is a first compatibility baseline, not proof that the .NET server is
 
 ## Management idempotency storage
 
-Migration `002_management_idempotency.sql` adds `ManagementIdempotency` for administrative currency requests. The primary key is the SHA-256 digest of the caller's idempotency key; a second digest binds the key to the account, delta and reason. The resulting currency balance is stored in the same InnoDB transaction as the balance update. No foreign key is added, preserving the existing schema's compatibility policy.
+Migration `002_management_idempotency.sql` adds `ManagementIdempotency` for administrative currency adjustments and login-status resets. The primary key is the SHA-256 digest of the caller's idempotency key; a second digest binds the key to the account, delta and reason. The resulting currency balance is stored in the same InnoDB transaction as the balance update. No foreign key is added, preserving the existing schema's compatibility policy.
 
 Rows are not automatically expired. Deleting a row makes its key reusable and can permit an old retry to apply a second time, so retention must be an explicit operational decision.
 
