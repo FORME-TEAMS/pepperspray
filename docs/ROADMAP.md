@@ -608,3 +608,7 @@ EventStream now checks the accumulated byte count before resizing its sliding bu
 ### Reject null and missing chat request payloads
 
 Hardened the lobby-join, room-close, private-message, group/local/world-send and create-lobby request parsers against null message objects, null payloads and missing/null required list elements. Empty room/lobby identifiers are rejected before reaching world lookup or creation. Valid payload conversion and protocol field shapes remain unchanged. Source-only change; build and tests remain deferred.
+
+### Reject queued TCP writes when a socket shuts down
+
+CIOSocket.Shutdown now drains the serialized outgoing-write queue while holding the same lock used by send callbacks, clears the in-progress state, closes the socket, and rejects every pending write promise with ObjectDisposedException. This prevents callers waiting indefinitely on writes that can no longer be sent during an orderly shutdown. The existing send-failure path and wire protocol are unchanged. Source-only change; build and tests remain deferred.

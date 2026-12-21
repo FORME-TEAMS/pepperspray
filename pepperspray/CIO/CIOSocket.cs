@@ -288,6 +288,8 @@ namespace pepperspray.CIO
 
     public void Shutdown()
     {
+      List<PendingWrite> pendingWrites;
+
       lock (this.writeSync)
       {
         if (this.isShutdown)
@@ -296,9 +298,17 @@ namespace pepperspray.CIO
         }
 
         this.isShutdown = true;
+        pendingWrites = this.DrainWriteQueue();
+        this.writeInProgress = false;
       }
 
       this.CloseSocket();
+
+      var exception = new ObjectDisposedException(nameof(CIOSocket));
+      foreach (var pending in pendingWrites)
+      {
+        pending.Promise.Reject(exception);
+      }
     }
 
     private void CloseSocket()
