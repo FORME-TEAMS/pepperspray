@@ -140,3 +140,8 @@ The operation uses the normal player kick/offline lifecycle rather than directly
 - Audit data is append-only JSONL with bounded rotation. The audit viewer reads the active file and retained backups in chronological order, returning the latest requested entries. Audit files may contain account/character identifiers and administrative reasons; protect the peppersprayData/management directory with Windows filesystem permissions and backups.
 - Do not expose port 8050 through router forwarding, reverse proxies, or public firewall rules.
 - This document describes implemented source routes; the current branch has not yet completed its consolidated build/runtime test pass.
+
+
+### Management host shutdown
+
+The main process registers a Ctrl+C handler and a process-exit fallback for the management host. On either path, the host is stopped with a bounded five-second timeout and disposed; repeated shutdown signals are idempotent. This is a scoped lifecycle improvement for the management HTTP host. The legacy Core, Login and Watson REST listeners do not yet expose coordinated cancellation/disposal contracts, so this must not be interpreted as full graceful shutdown of every server subsystem.

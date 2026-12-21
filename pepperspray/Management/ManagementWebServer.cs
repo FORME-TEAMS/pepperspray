@@ -31,6 +31,9 @@ namespace pepperspray.Management
         private Database database;
         private Configuration config;
         private string managementToken;
+        private readonly object lifecycleLock = new object();
+        private bool shutdownHandlersRegistered;
+        private bool stopped;
 
         public void Inject()
         {
@@ -38,6 +41,68 @@ namespace pepperspray.Management
             this.database = DI.Get<Database>();
             this.config = DI.Get<Configuration>();
             this.managementToken = Environment.GetEnvironmentVariable("PEPPERSPRAY_MANAGEMENT_TOKEN");
+        }
+
+        internal void RegisterShutdownHandlers()
+        {
+            lock (this.lifecycleLock)
+            {
+                if (this.shutdownHandlersRegistered)
+                {
+                    return;
+                }
+
+                this.shutdownHandlersRegistered = true;
+                Console.CancelKeyPress += (sender, eventArgs) =>
+                {
+                    // Stop the HTTP host synchronously before allowing the main
+                    // process to terminate on Ctrl+C.
+                    this.Stop();
+                };
+                AppDomain.CurrentDomain.ProcessExit += (sender, eventArgs) => this.Stop();
+            }
+        }
+
+        internal void Stop()
+        {
+            WebApplication host;
+            lock (this.lifecycleLock)
+            {
+                if (this.stopped)
+                {
+                    return;
+                }
+
+                this.stopped = true;
+                host = this.application;
+            }
+
+            if (host == null)
+            {
+                return;
+            }
+
+            try
+            {
+                host.StopAsync(TimeSpan.FromSeconds(5)).GetAwaiter().GetResult();
+                Log.Information("Management web backend stopped.");
+            }
+            catch (Exception exception)
+            {
+                Log.Warning("Management web backend shutdown failed ({exceptionType}).",
+                    exception.GetType().Name);
+            }
+            finally
+            {
+                host.Dispose();
+                lock (this.lifecycleLock)
+                {
+                    if (Object.ReferenceEquals(this.application, host))
+                    {
+                        this.application = null;
+                    }
+                }
+            }
         }
 
         internal IPromise<Nothing> Listen()
@@ -438,9 +503,8 @@ namespace pepperspray.Management
                 "Management web backend is listening on http://127.0.0.1:{port}",
                 Port);
 
-            // Match the existing long-lived listener contract. The host remains
-            // alive for the lifetime of the main process; coordinated shutdown
-            // is tracked as a separate runtime-lifecycle task.
+            // Match the existing long-lived listener contract. Console and
+            // process-exit handlers stop and dispose this host before process exit.
             return new Promise<Nothing>();
         }
 

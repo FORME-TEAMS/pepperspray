@@ -62,6 +62,7 @@ namespace pepperspray
       var externalServer = DI.Get<RestAPIServerListener>();
       var loginServer = DI.Get<LoginServerListener>();
       var managementWebServer = DI.Get<ManagementWebServer>();
+      managementWebServer.RegisterShutdownHandlers();
       Promise<Nothing>.Race(
         coreServer.Listen(),
         externalServer.Listen(),

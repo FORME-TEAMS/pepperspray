@@ -280,3 +280,8 @@ Source implementation only; group lifecycle notifications, race handling, route 
 Added `PUT /api/rooms/{identifier}/settings` to explicitly set selected moderation/visibility fields on a non-permanent user room: mute, priority, sex permission, visibility restriction and slowmode interval. At least one field and a 3–200 character reason are required; slowmode is constrained to 0–3600 seconds. Omitted values remain unchanged. The request and completion outcomes are audited, and updates are applied while holding the ChatManager world lock. Permanent configuration-owned rooms are protected. The API contract is documented in `docs/MANAGEMENT_API.md`.
 
 Source implementation only; API binding, live room moderation effects and concurrent chat behaviour remain pending consolidated tests.
+
+
+### Management host lifecycle — bounded stop and disposal
+
+Integrated `ManagementWebServer.RegisterShutdownHandlers()` into the main process. Ctrl+C and process-exit paths now invoke an idempotent stop routine, await Kestrel shutdown with a five-second bound, log only the exception type on failure, and dispose the host. This closes the management listener cleanly during process termination. The other legacy listeners still lack shared cancellation/disposal contracts; full multi-listener graceful shutdown remains open and is not claimed complete. Source-only change; no build or runtime test executed.
