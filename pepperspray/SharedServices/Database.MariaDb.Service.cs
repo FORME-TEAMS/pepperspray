@@ -127,6 +127,62 @@ namespace pepperspray.SharedServices
             }
         }
 
+
+        /// <summary>
+        /// Performs a bounded, read-only MariaDB connectivity probe for the
+        /// loopback management API. Connection details and exception messages
+        /// are deliberately never returned to the caller.
+        /// </summary>
+        internal object GetManagementHealthSnapshot()
+        {
+            var stopwatch = Stopwatch.StartNew();
+            var checkedAtUtc = DateTimeOffset.UtcNow;
+
+            try
+            {
+                this.operationLock.EnterReadLock();
+                try
+                {
+                    using (var connection = new MySqlConnection(this.GetConnectionString()))
+                    {
+                        connection.Open();
+                        using (var command = connection.CreateCommand())
+                        {
+                            command.CommandText = "SELECT 1;";
+                            var result = Convert.ToInt32(command.ExecuteScalar());
+                            if (result != 1)
+                            {
+                                throw new InvalidOperationException("MariaDB health probe returned an unexpected value.");
+                            }
+                        }
+                    }
+                }
+                finally
+                {
+                    this.operationLock.ExitReadLock();
+                }
+
+                stopwatch.Stop();
+                return new
+                {
+                    state = "connected",
+                    elapsedMilliseconds = stopwatch.ElapsedMilliseconds,
+                    checkedAtUtc
+                };
+            }
+            catch (Exception exception)
+            {
+                stopwatch.Stop();
+                return new
+                {
+                    state = "unavailable",
+                    elapsedMilliseconds = stopwatch.ElapsedMilliseconds,
+                    errorType = exception.GetType().Name,
+                    checkedAtUtc
+                };
+            }
+        }
+
         private string GetConnectionString()
         {
             if (string.IsNullOrEmpty(this.connectionString))

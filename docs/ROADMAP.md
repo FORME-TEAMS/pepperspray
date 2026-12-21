@@ -155,3 +155,8 @@ The snapshots are created under the ChatManager world lock. All routes remain lo
 ### Authentication log hardening
 
 Removed the session token from the CoreServer character-login exception log. The diagnostic retains the character name and exception while avoiding credential/session material. This is a source change only; the log-redaction regression checks are deferred to the consolidated test phase.
+
+
+### Management web — MariaDB diagnostics
+
+Added `GET /api/database` to perform a read-only `SELECT 1` connectivity probe against the configured MariaDB connection. The response reports connected/unavailable state, elapsed milliseconds, timestamp and (on failure) exception type only. It never returns connection strings, usernames, passwords or raw exception messages. The route remains local-only. This is source implementation only; connectivity and timeout behaviour are deferred to the consolidated test phase.
