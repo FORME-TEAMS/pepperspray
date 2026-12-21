@@ -23,7 +23,7 @@ namespace pepperspray.SharedServices
 
     internal string SetPhoto(string token, uint id, string slot, string hash)
     {
-      Log.Debug("Client {token} of {id} setting photo {slot} to {hash}", token, id, slot, hash);
+      Log.Debug("Setting photo for character {id}, slot {slot}, to hash {hash}", id, slot, hash);
       var character = this.characterService.FindAndAuthorize(token, id);
       try
       {

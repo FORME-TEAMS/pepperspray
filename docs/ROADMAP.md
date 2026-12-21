@@ -562,3 +562,7 @@ Updated the unexpected-error branches in the photo delete and avatar handlers to
 ### Make photo-file cleanup distinguish missing files from I/O failures
 
 Removed the `File.Exists` pre-check from the shared photo cleanup helper. On Windows, `File.Exists` can report `false` for access and other I/O errors, which could make a failed cleanup indistinguishable from an already-missing file. Cleanup now calls `File.Delete` directly, treats only `FileNotFoundException` and `DirectoryNotFoundException` as benign races, and logs other failures with the exception type. Cleanup remains best-effort so a post-commit asset cleanup failure does not rewrite the database operation's outcome. Source-only change; build and tests remain deferred.
+
+### Remove authentication token from photo-service logs
+
+The photo persistence service previously included the raw session token in a debug log when setting a character photo. Removed the token from the structured log template and arguments while retaining the character, slot, and asset hash context needed for diagnostics. This prevents credentials from being copied into application logs and downstream log aggregation. Source-only change; build and tests remain deferred.
