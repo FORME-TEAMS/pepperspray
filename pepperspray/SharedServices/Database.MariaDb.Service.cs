@@ -356,9 +356,34 @@ namespace pepperspray.SharedServices
         /// Clears a custom login response status so the legacy login response
         /// falls back to its normal "ok" value. Administrator accounts are protected.
         /// </summary>
-        internal void ResetManagementLoginStatus(uint accountId)
+        internal void ResetManagementLoginStatus(
+            uint accountId,
+            string idempotencyKey,
+            string reason,
+            out bool replayed)
         {
-            this.Write(connection => connection.UserResetLoginStatusForManagement(accountId));
+            if (string.IsNullOrWhiteSpace(idempotencyKey) || idempotencyKey.Length < 16 || idempotencyKey.Length > 128)
+            {
+                throw new ArgumentException("A valid management idempotency key is required.", nameof(idempotencyKey));
+            }
+
+            var requestPayload = System.Text.Json.JsonSerializer.Serialize(new
+            {
+                operation = "login_status_reset",
+                accountId,
+                reason = reason ?? string.Empty
+            });
+            var keyHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(idempotencyKey)));
+            var payloadHash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(requestPayload)));
+            var wasReplayed = false;
+
+            this.Write(connection =>
+            {
+                connection.UserResetLoginStatusForManagementIdempotent(
+                    keyHash, payloadHash, accountId, out wasReplayed);
+            });
+
+            replayed = wasReplayed;
         }
 
         /// <summary>

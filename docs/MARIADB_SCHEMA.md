@@ -60,3 +60,6 @@ This schema is a first compatibility baseline, not proof that the .NET server is
 Migration `002_management_idempotency.sql` adds `ManagementIdempotency` for administrative currency requests. The primary key is the SHA-256 digest of the caller's idempotency key; a second digest binds the key to the account, delta and reason. The resulting currency balance is stored in the same InnoDB transaction as the balance update. No foreign key is added, preserving the existing schema's compatibility policy.
 
 Rows are not automatically expired. Deleting a row makes its key reusable and can permit an old retry to apply a second time, so retention must be an explicit operational decision.
+
+
+The management ledger distinguishes operations using `OperationType` and stores a completion marker in `ResultState`. Both currency adjustments and login-status resets store their idempotency reservation and business mutation in the same InnoDB transaction.

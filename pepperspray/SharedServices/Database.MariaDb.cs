@@ -427,9 +427,9 @@ namespace pepperspray.SharedServices
             this.Execute(
                 """
                 INSERT IGNORE INTO `ManagementIdempotency`
-                    (RequestKeyHash, PayloadHash, AccountId, Delta, ResultCurrency, CreatedAtUtc)
+                    (RequestKeyHash, PayloadHash, OperationType, AccountId, Delta, ResultCurrency, ResultState, CreatedAtUtc)
                 VALUES
-                    (@RequestKeyHash, @PayloadHash, @AccountId, @Delta, NULL, UTC_TIMESTAMP(6));
+                    (@RequestKeyHash, @PayloadHash, 'currency', @AccountId, @Delta, NULL, NULL, UTC_TIMESTAMP(6));
                 """,
                 new
                 {
@@ -441,7 +441,7 @@ namespace pepperspray.SharedServices
 
             var reservation = this.QueryFirstOrDefault<ManagementIdempotencyRow>(
                 """
-                SELECT RequestKeyHash, PayloadHash, AccountId, Delta, ResultCurrency
+                SELECT RequestKeyHash, PayloadHash, OperationType, AccountId, Delta, ResultCurrency, ResultState
                 FROM `ManagementIdempotency`
                 WHERE RequestKeyHash=@RequestKeyHash
                 FOR UPDATE;
@@ -454,6 +454,7 @@ namespace pepperspray.SharedServices
             }
 
             if (!string.Equals(reservation.PayloadHash, payloadHash, StringComparison.Ordinal) ||
+                !string.Equals(reservation.OperationType, "currency", StringComparison.Ordinal) ||
                 reservation.AccountId != userId || reservation.Delta != delta)
             {
                 throw new Database.ManagementIdempotencyConflictException();
@@ -469,8 +470,8 @@ namespace pepperspray.SharedServices
             var affected = this.Execute(
                 """
                 UPDATE `ManagementIdempotency`
-                SET ResultCurrency=@ResultCurrency
-                WHERE RequestKeyHash=@RequestKeyHash AND ResultCurrency IS NULL;
+                SET ResultCurrency=@ResultCurrency, ResultState='completed'
+                WHERE RequestKeyHash=@RequestKeyHash AND ResultCurrency IS NULL AND ResultState IS NULL;
                 """,
                 new { ResultCurrency = updatedBalance, RequestKeyHash = requestKeyHash });
 
@@ -509,6 +510,64 @@ namespace pepperspray.SharedServices
             }
 
             return (uint)nextBalance;
+        }
+
+        internal void UserResetLoginStatusForManagementIdempotent(
+            string requestKeyHash,
+            string payloadHash,
+            uint userId,
+            out bool replayed)
+        {
+            replayed = false;
+            this.Execute(
+                """
+                INSERT IGNORE INTO `ManagementIdempotency`
+                    (RequestKeyHash, PayloadHash, OperationType, AccountId, Delta, ResultCurrency, ResultState, CreatedAtUtc)
+                VALUES
+                    (@RequestKeyHash, @PayloadHash, 'login_status_reset', @AccountId, 0, NULL, NULL, UTC_TIMESTAMP(6));
+                """,
+                new { RequestKeyHash = requestKeyHash, PayloadHash = payloadHash, AccountId = userId });
+
+            var reservation = this.QueryFirstOrDefault<ManagementIdempotencyRow>(
+                """
+                SELECT RequestKeyHash, PayloadHash, OperationType, AccountId, Delta, ResultCurrency, ResultState
+                FROM `ManagementIdempotency`
+                WHERE RequestKeyHash=@RequestKeyHash
+                FOR UPDATE;
+                """,
+                new { RequestKeyHash = requestKeyHash });
+
+            if (reservation == null)
+            {
+                throw new InvalidOperationException("MariaDB did not return the idempotency reservation.");
+            }
+
+            if (!string.Equals(reservation.PayloadHash, payloadHash, StringComparison.Ordinal) ||
+                !string.Equals(reservation.OperationType, "login_status_reset", StringComparison.Ordinal) ||
+                reservation.AccountId != userId)
+            {
+                throw new Database.ManagementIdempotencyConflictException();
+            }
+
+            if (string.Equals(reservation.ResultState, "completed", StringComparison.Ordinal))
+            {
+                replayed = true;
+                return;
+            }
+
+            this.UserResetLoginStatusForManagement(userId);
+            var affected = this.Execute(
+                """
+                UPDATE `ManagementIdempotency`
+                SET ResultState='completed'
+                WHERE RequestKeyHash=@RequestKeyHash AND ResultState IS NULL;
+                """,
+                new { RequestKeyHash = requestKeyHash });
+
+            if (affected != 1)
+            {
+                throw new InvalidOperationException("MariaDB idempotency result could not be finalized.");
+            }
         }
 
         internal void UserResetLoginStatusForManagement(uint userId)
@@ -680,9 +739,11 @@ namespace pepperspray.SharedServices
         {
             public string RequestKeyHash { get; set; } = null!;
             public string PayloadHash { get; set; } = null!;
+            public string OperationType { get; set; } = null!;
             public uint AccountId { get; set; }
             public long Delta { get; set; }
             public uint? ResultCurrency { get; set; }
+            public string? ResultState { get; set; }
         }
 
         private sealed class UserRow

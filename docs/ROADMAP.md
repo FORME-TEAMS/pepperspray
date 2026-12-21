@@ -420,3 +420,12 @@ The local management currency endpoint now requires an `Idempotency-Key` header 
 A new migration, `database/migrations/002_management_idempotency.sql`, creates the durable table. It must be applied after migration 001 before the updated currency endpoint can operate. Records currently have no automatic expiry; retention/archival must be designed before adding cleanup, otherwise old retries could become duplicate writes.
 
 This slice covers currency adjustment only. Login-status reset and other management mutations do not yet have idempotency keys. Source changes are committed without running build or tests.
+
+
+### Idempotency extended to login-status reset
+
+The `POST /api/accounts/{accountId}/status/reset` action now uses the same durable MariaDB idempotency ledger as currency adjustment. The ledger records an operation type, and its payload digest binds the key to the account and normalized reason. The status reset and its completed marker are written in one transaction. Replays return the original successful semantic outcome without repeating the mutation; a key reused across operation types or with changed input is rejected with HTTP 409.
+
+Migration 002 now includes `OperationType` and `ResultState`. Since this migration has not yet been validated/applied in the deployment environment, apply the updated file to a fresh schema before enabling these routes. If an earlier draft of migration 002 has already been applied anywhere, do not rerun it blindly: prepare a forward ALTER migration first.
+
+Currency adjustment and login-status reset now share durable key storage. Other management mutations remain outside this idempotency boundary.

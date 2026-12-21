@@ -257,3 +257,10 @@ This response is not a retry token or an idempotency guarantee. Reconciliation i
 The raw idempotency key is not stored; only its SHA-256 digest and a payload digest are persisted. Apply `database/migrations/002_management_idempotency.sql` after the initial schema migration before using this updated endpoint. Idempotency records are retained indefinitely for now; do not delete them without an explicit retry-retention policy.
 
 This protection currently applies only to currency adjustment, not to login-status reset or other management actions.
+
+
+## Login-status reset idempotency
+
+`POST /api/accounts/{accountId}/status/reset` also requires the `Idempotency-Key` header (16–128 printable ASCII characters). Reuse the same key and unchanged account/reason when retrying. An identical replay returns `idempotentReplay: true`; a key reused with a different operation or payload returns HTTP 409 `idempotency_key_reused_with_different_request`. Missing or invalid keys return HTTP 400 `idempotency_key_required`.
+
+The currency and status-reset operations share the durable MariaDB ledger. Migration 002 must include `OperationType` and `ResultState` as currently defined in the repository. If an earlier migration draft was already deployed, stop and prepare a forward schema migration rather than rerunning CREATE TABLE.

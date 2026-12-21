@@ -228,8 +228,21 @@ namespace pepperspray.Management
             });
 
             this.application.MapPost("/api/accounts/{accountId}/status/reset",
-                (uint accountId, ManagementAccountStatusResetRequest request) =>
+                (uint accountId, ManagementAccountStatusResetRequest request, HttpRequest httpRequest) =>
                 {
+                    var idempotencyKey = httpRequest.Headers["Idempotency-Key"].ToString();
+                    if (idempotencyKey.Length < 16 || idempotencyKey.Length > 128 ||
+                        idempotencyKey.Any(character => character < 0x21 || character > 0x7e))
+                    {
+                        return Results.BadRequest(new
+                        {
+                            error = "idempotency_key_required",
+                            header = "Idempotency-Key",
+                            minimumLength = 16,
+                            maximumLength = 128,
+                            allowedCharacters = "printable ASCII without spaces"
+                        });
+                    }
                     var reason = (request?.Reason ?? string.Empty).Trim();
                     if (reason.Length < 3 || reason.Length > 200)
                     {
@@ -246,15 +259,18 @@ namespace pepperspray.Management
 
                     try
                     {
-                        this.database.ResetManagementLoginStatus(accountId);
+                        this.database.ResetManagementLoginStatus(
+                            accountId, idempotencyKey, reason, out var replayed);
+                        var outcome = replayed ? "replayed" : "applied";
                         ManagementAuditLog.Record(
-                            "account.login_status_reset.completed", accountId, reason, "applied");
+                            "account.login_status_reset.completed", accountId, reason, outcome);
 
                         return Results.Json(new
                         {
                             accountId,
                             loginResponse = "ok",
-                            state = "reset"
+                            state = replayed ? "replayed" : "reset",
+                            idempotentReplay = replayed
                         });
                     }
                     catch (Database.NotFoundException)
@@ -268,6 +284,16 @@ namespace pepperspray.Management
                         ManagementAuditLog.Record(
                             "account.login_status_reset.completed", accountId, reason, "protected_admin_account");
                         return Results.Conflict(new { error = "protected_admin_account", accountId });
+                    }
+                    catch (Database.ManagementIdempotencyConflictException)
+                    {
+                        ManagementAuditLog.Record(
+                            "account.login_status_reset.completed", accountId, reason, "idempotency_key_payload_conflict");
+                        return Results.Conflict(new
+                        {
+                            error = "idempotency_key_reused_with_different_request",
+                            accountId
+                        });
                     }
                     catch (Database.CommitOutcomeUnknownException)
                     {
