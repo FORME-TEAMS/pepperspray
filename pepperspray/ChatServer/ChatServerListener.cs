@@ -133,7 +133,30 @@ namespace pepperspray.ChatServer
             return null;
           }
 
-          return new { Connection = connection, Player = this.coreServer.ConnectPlayer(connection) };
+          try
+          {
+            return new { Connection = connection, Player = this.coreServer.ConnectPlayer(connection) };
+          }
+          catch (Exception exception)
+          {
+            // The connection is already tracked. If PlayerHandle/EventStream
+            // construction fails, release both the tracking entry and socket
+            // instead of retaining an orphan until process shutdown.
+            this.RemoveConnection(connection);
+            try
+            {
+              connection.Shutdown();
+            }
+            catch (Exception cleanupException)
+            {
+              Log.Warning("CoreServer failed-connection cleanup also failed ({exceptionType}).",
+                cleanupException.GetType().Name);
+            }
+
+            Log.Warning("CoreServer could not initialize an accepted connection ({exceptionType}).",
+              exception.GetType().Name);
+            throw;
+          }
         })
          .Map(session =>
          {
