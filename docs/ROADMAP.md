@@ -549,3 +549,8 @@ Removed the ManagementWebServer's duplicate `Console.CancelKeyPress` and `AppDom
 ### Management host disposal failure isolation
 
 Management host shutdown now catches and logs disposal failures separately from StopAsync failures, while always clearing the published host reference in a nested finally block. Startup-failure cleanup likewise logs a disposal exception without replacing the original startup exception. This keeps cleanup failures from masking the root cause or skipping lifecycle-state cleanup. Source inspection only; build and shutdown/startup fault-injection tests remain deferred.
+
+
+### Bounded concurrent photo upload work
+
+Added a controller-instance semaphore limiting active photo upload handlers to four. Excess uploads are rejected immediately with HTTP 503 rather than joining an unbounded queue. The permit covers multipart parsing, authorization, image decoding/resizing, file writes and database update, and is released on every return/exception path. Important boundary: Watson has already materialized the incoming HTTP request body before invoking this callback, so this bounds concurrent handler work but does not cap pre-handler request-body memory. Upstream body-size enforcement remains open pending verification of Watson 2.1.7 capabilities. Source-only change; build and tests remain deferred.

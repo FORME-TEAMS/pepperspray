@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Threading;
 using System.Collections.Generic;
 using System.Text.RegularExpressions;
 using System.Linq;
@@ -25,6 +26,10 @@ namespace pepperspray.RestAPIServer.Controllers
     private PhotoService photoService = DI.Get<PhotoService>();
     private PhotoStorage storage = DI.Get<PhotoStorage>();
     private LoginServerListener loginServer = DI.Get<LoginServerListener>();
+    // Watson has already materialized the request body by the time this
+    // handler runs. This gate bounds concurrent multipart parsing, image
+    // decoding, file writes and persistence work within the controller.
+    private readonly SemaphoreSlim uploadGate = new SemaphoreSlim(4, 4);
 
     internal PhotoController(Server s)
     {
@@ -71,6 +76,13 @@ namespace pepperspray.RestAPIServer.Controllers
 
     internal HttpResponse Upload(HttpRequest req)
     {
+      // Fail fast rather than allowing an unbounded number of uploads to
+      // perform expensive parsing and image work at the same time.
+      if (!this.uploadGate.Wait(0))
+      {
+        return new HttpResponse(req, 503, null);
+      }
+
       uint uid = 0;
       try
       {
@@ -142,6 +154,10 @@ namespace pepperspray.RestAPIServer.Controllers
           // so the server's request error boundary can report it accurately.
           throw;
         }
+      }
+      finally
+      {
+        this.uploadGate.Release();
       }
     }
 
