@@ -370,3 +370,10 @@ All three watchdog loops now use the shared interruptible wait signal, including
 The main process now owns one idempotent shutdown coordinator. It closes the local management HTTP surface first, then stops CoreServer (including watchdog completion and authenticated-player drain), LoginServer, and the REST API. Each step is isolated so an exception in one service does not suppress shutdown requests to later services. The same coordinator runs on Ctrl+C, ProcessExit, and in a finally block if listener startup or the main promise race exits unexpectedly.
 
 **Validation:** source inspection only; no build, test, or runtime shutdown exercise has been run.
+
+
+### Shutdown ingress ordering correction
+
+The process shutdown coordinator now closes the management web host and REST API first, then stops LoginServer before asking CoreServer to drain authenticated players. This prevents new HTTP/login work from being admitted while existing game sessions are being disconnected through the normal logout and persistence path. Shutdown steps remain individually guarded so a failure in one does not suppress later stop requests. The watchdog threads are joined against a shared six-second deadline; workers that exceed it are logged and do not hold shutdown indefinitely.
+
+**Validation:** source inspection only. Build, automated tests and live shutdown checks remain deferred.

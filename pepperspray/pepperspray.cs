@@ -77,12 +77,16 @@ namespace pepperspray
 
         Log.Information("Pepperspray coordinated shutdown started.");
 
+        // Stop every ingress before draining authenticated game sessions:
+        // management and REST HTTP first, then LoginServer, and CoreServer last.
+        // CoreServer remains available while existing players complete the
+        // normal logout/persistence path, but no new login can be admitted.
         Action[] stopSteps =
         {
           managementWebServer.Stop,
-          coreServer.Stop,
+          externalServer.Stop,
           loginServer.Stop,
-          externalServer.Stop
+          coreServer.Stop
         };
 
         foreach (var stopStep in stopSteps)

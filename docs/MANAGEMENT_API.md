@@ -195,3 +195,10 @@ ChatManager now retains the three watchdog thread handles, signals them to exit,
 
 
 The process shutdown coordinator stops the management web host first, followed by CoreServer, LoginServer, and REST API. The sequence is idempotent and continues to later services if an earlier stop step throws. It also runs when the main listener race exits or fails.
+
+
+### Coordinated shutdown order
+
+The process shutdown coordinator closes ingress in this order: management web host, REST API, LoginServer, then CoreServer. This stops new administrative, REST and login requests before CoreServer drains authenticated players through the normal logout/persistence path. Each step is isolated, the coordinator is idempotent, and it also runs when the main listener race exits or fails. ChatManager joins its three watchdog threads against a shared six-second deadline and logs any worker that exceeds it.
+
+**Validation:** source inspection only; no build, automated tests or live shutdown exercise has been run.
