@@ -189,7 +189,7 @@ namespace pepperspray.RestAPIServer.Controllers
         }
         else
         {
-          throw e;
+          throw;
         }
       }
     }
@@ -215,7 +215,7 @@ namespace pepperspray.RestAPIServer.Controllers
         }
         else
         {
-          throw e;
+          throw;
         }
       }
     }

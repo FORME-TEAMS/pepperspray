@@ -554,3 +554,7 @@ Management host shutdown now catches and logs disposal failures separately from 
 ### Bounded concurrent photo upload work
 
 Added a controller-instance semaphore limiting active photo upload handlers to four. Excess uploads are rejected immediately with HTTP 503 rather than joining an unbounded queue. The permit covers multipart parsing, authorization, image decoding/resizing, file writes and database update, and is released on every return/exception path. Important boundary: Watson has already materialized the incoming HTTP request body before invoking this callback, so this bounds concurrent handler work but does not cap pre-handler request-body memory. Upstream body-size enforcement remains open pending verification of Watson 2.1.7 capabilities. Source-only change; build and tests remain deferred.
+
+### Preserve photo endpoint exception stack traces
+
+Updated the unexpected-error branches in the photo delete and avatar handlers to use a bare rethrow rather than `throw e;`. The request logger still records the failure, but the original exception stack is now preserved for the upstream request error boundary and diagnostics. Client-facing handling for authorization and malformed-input exceptions is unchanged. Source-only change; build and tests remain deferred.
