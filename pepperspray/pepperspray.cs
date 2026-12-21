@@ -88,7 +88,6 @@ namespace pepperspray
       var loginServer = DI.Get<LoginServerListener>();
       var managementWebServer = DI.Get<ManagementWebServer>();
       var database = DI.Get<Database>();
-      managementWebServer.RegisterShutdownHandlers();
 
       // One idempotent coordinator owns process shutdown. Stop the management
       // surface first so no new administrative work is admitted while game,

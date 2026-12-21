@@ -33,7 +33,6 @@ namespace pepperspray.Management
         private Configuration config;
         private string managementToken;
         private readonly object lifecycleLock = new object();
-        private bool shutdownHandlersRegistered;
         private bool stopped;
 
         public void Inject()
@@ -42,26 +41,6 @@ namespace pepperspray.Management
             this.database = DI.Get<Database>();
             this.config = DI.Get<Configuration>();
             this.managementToken = Environment.GetEnvironmentVariable("PEPPERSPRAY_MANAGEMENT_TOKEN");
-        }
-
-        internal void RegisterShutdownHandlers()
-        {
-            lock (this.lifecycleLock)
-            {
-                if (this.shutdownHandlersRegistered)
-                {
-                    return;
-                }
-
-                this.shutdownHandlersRegistered = true;
-                Console.CancelKeyPress += (sender, eventArgs) =>
-                {
-                    // Stop the HTTP host synchronously before allowing the main
-                    // process to terminate on Ctrl+C.
-                    this.Stop();
-                };
-                AppDomain.CurrentDomain.ProcessExit += (sender, eventArgs) => this.Stop();
-            }
         }
 
         internal void Stop()

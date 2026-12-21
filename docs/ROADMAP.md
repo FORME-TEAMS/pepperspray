@@ -539,3 +539,8 @@ Added a decoded-image safety limit independent of the compressed upload byte lim
 ### Photo download deletion race
 
 Photo downloads no longer perform a separate `File.Exists` check before reading. The handler opens the constrained photo path directly and treats a file or directory disappearing before the open as the existing not-found response. This removes the check-then-open race while allowing unexpected I/O failures to remain visible to the normal error boundary. Source-only change; build and tests remain deferred.
+
+
+### Single-owner process shutdown registration
+
+Removed the ManagementWebServer's duplicate `Console.CancelKeyPress` and `AppDomain.ProcessExit` subscriptions. The main process coordinator is now the sole owner of process shutdown events and retains the explicit order: Management, REST, Login, Core, then MariaDB admission gate. ManagementWebServer.Stop() remains available as an idempotent step invoked by that coordinator. This avoids redundant event callbacks and keeps the ordered shutdown path authoritative. Source inspection only; build and runtime shutdown validation remain deferred.
