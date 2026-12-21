@@ -267,7 +267,7 @@ namespace pepperspray.CIO
       }
 
       this.CloseSocket();
-      Log.Warning("Socket {server}/{hash} send queue failed: {exception}", this.name, this.ConnectionHash, exception);
+      Log.Warning("Socket {server}/{hash} send queue failed with {exceptionType}", this.name, this.ConnectionHash, exception.GetType().Name);
 
       foreach (var pending in failedWrites)
       {
@@ -341,14 +341,14 @@ namespace pepperspray.CIO
           }
           catch (Exception e)
           {
-            Log.Debug("{server} EndReceive failed: {exception}", this.name, e);
+            Log.Debug("{server} EndReceive failed with {exceptionType}", this.name, e.GetType().Name);
             promise.Reject(e);
           }
         }), null);
       }
       catch (Exception e)
       {
-        Log.Debug("{server} BeginReceive failed: {exception}", this.name, e);
+        Log.Debug("{server} BeginReceive failed with {exceptionType}", this.name, e.GetType().Name);
         promise.Reject(e);
       }
 

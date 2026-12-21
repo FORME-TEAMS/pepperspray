@@ -612,3 +612,7 @@ Hardened the lobby-join, room-close, private-message, group/local/world-send and
 ### Reject queued TCP writes when a socket shuts down
 
 CIOSocket.Shutdown now drains the serialized outgoing-write queue while holding the same lock used by send callbacks, clears the in-progress state, closes the socket, and rejects every pending write promise with ObjectDisposedException. This prevents callers waiting indefinitely on writes that can no longer be sent during an orderly shutdown. The existing send-failure path and wire protocol are unchanged. Source-only change; build and tests remain deferred.
+
+### Keep low-level TCP socket diagnostics free of exception text
+
+CIOSocket now logs exception type names for asynchronous send failures and BeginReceive/EndReceive failures rather than serializing exception objects and their messages. Connection identifiers and failure stage remain available for operations, while arbitrary socket exception text is not copied into logs. Socket failure handling and protocol behavior are unchanged. Source-only change; build and tests remain deferred.
