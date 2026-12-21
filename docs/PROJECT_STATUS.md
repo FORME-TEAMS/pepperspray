@@ -1,6 +1,6 @@
 # Pepperspray Remastered — Project Status
 
-**Last updated:** 2026-12-14  
+**Last updated:** 2026-12-21  
 **Roadmap:** [ROADMAP.md](ROADMAP.md)  
 **Migration plan:** [NET8_MARIADB_MIGRATION.md](NET8_MARIADB_MIGRATION.md)  
 **Architecture decisions:** [ARCHITECTURE_DECISIONS.md](ARCHITECTURE_DECISIONS.md)  
@@ -130,16 +130,16 @@ Source: owner-provided `dotnet --info`, `dotnet --list-sdks` and `dotnet --list-
 
 ## Current sprint
 
-**Sprint 3 — Private runtime validation (in progress; UnityEngine identity mismatch is the current blocker)**
+**Sprint 3 — Private runtime validation (in progress; next gate is live main-process LoginServer/MariaDB integration)**
 
 Latest verified repository evidence:
 - Active branch: `feature/chat-runtime-reliability`.
-- PR #3 remains open and draft; current PR head: `b1543c6b392552f30f74019674797680e8ebaf65`.
-- Windows CI run [49367638647](https://github.com/FORME-TEAMS/pepperspray/actions/runs/49367638647) tested that exact HEAD and completed successfully. Its single `build-server` job passed PowerShell syntax, targeted auth/chat log guards, .NET 8 restore/build, MariaDB adapter harness build and all 7 protocol redaction assertions.
-- The CI workflow did not start the server, connect the server process to MariaDB, authenticate a client, or test room/group/chat traffic.
+- PR #3 remains open and draft; current branch HEAD: `268eb9a2df1bd9e80b079515b865e8583887f3b1`.
+- Windows CI run [49559057725](https://github.com/FORME-TEAMS/pepperspray/actions/runs/49559057725) tested that exact HEAD and completed successfully. Its `build-server` job passed PowerShell syntax, authentication-log secret checks, .NET 8 restore/build, MariaDB adapter harness build, main-process LoginIntegrationTest harness build, all 7 protocol redaction assertions, and the legacy assembly binding/binary-serialization probe.
+- The CI workflow did not start the server, connect the server process to MariaDB, execute the live login handshake, authenticate a game client, or test room/group/chat traffic.
 
 Next tasks:
-1. [ ] Resolve UnityEngine dependency identity mismatch: Networking requests UnityEngine 1.0.0.0, while the copied DLL and .deps.json report 0.0.0.0. Establish DLL provenance and test a compatibility-preserving fix before changing runtime binaries.
+1. [x] Resolve UnityEngine dependency identity mismatch without modifying either legacy DLL or the wire protocol: the production `LegacyAssemblyResolver` loads the app-local UnityEngine assembly; owner serializer probe and main-server startup passed. Continue to retain the resolver regression test.
 2. [ ] Owner Windows checkout: verify branch, clean worktree, exact HEAD and SDK pin.
 3. [ ] Run the read-only Windows preflight; record OS/MSBuild/NuGet/Node/npm and resolve missing-reference questions through source audit only.
 4. [ ] Confirm the generated runtime XML remains loopback-only; keep credentials in process environment and out of logs/repository.
@@ -212,3 +212,11 @@ At the end of each work session, update completed tasks and evidence, blockers, 
 
 
 - Expanded LoginIntegrationTest (valid login, invalid password, unsupported protocol, and post-rejection DB state checks) builds successfully on Windows CI: run [49558516794](https://github.com/FORME-TEAMS/pepperspray/actions/runs/49558516794), commit `167c16a103640df202fc1186b61589287ca80cea`; harness build reported 0 warnings and 0 errors. The workflow's protocol redaction and legacy binary serialization checks also passed. Live MariaDB/LoginServer execution remains pending on the owner's local server.
+
+
+## 2026-12-21 repository verification refresh
+
+- Verified the active branch `feature/chat-runtime-reliability` currently points to `268eb9a2df1bd9e80b079515b865e8583887f3b1` (commit message: `docs: note loopback-only database host guard`).
+- Verified Windows GitHub Actions run [49559057725](https://github.com/FORME-TEAMS/pepperspray/actions/runs/49559057725) for that exact commit: the single `build-server` job and all listed steps completed successfully.
+- PR #3 remains open and draft; no merge was performed.
+- The next uncompleted owner-side gate remains `dotnet run --project .\\tools\\Pepperspray.LoginIntegrationTest\\Pepperspray.LoginIntegrationTest.csproj` while the Debug server is running and bound to loopback. This is required to prove the main server process actually reads/writes MariaDB. Do not treat CI harness compilation as a live integration pass.
