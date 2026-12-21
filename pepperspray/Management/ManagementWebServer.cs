@@ -108,10 +108,18 @@ namespace pepperspray.Management
 
         internal IPromise<Nothing> Listen()
         {
-            if (this.application != null)
+            // Serialize startup with Stop(). A shutdown request must never be
+            // lost between the initial state check and host publication/start.
+            lock (this.lifecycleLock)
             {
-                throw new InvalidOperationException("Management web server has already been started.");
-            }
+                if (this.stopped)
+                {
+                    throw new ObjectDisposedException("ManagementWebServer");
+                }
+                if (this.application != null)
+                {
+                    throw new InvalidOperationException("Management web server has already been started.");
+                }
 
             var builder = WebApplication.CreateBuilder(new WebApplicationOptions
             {
@@ -679,7 +687,17 @@ namespace pepperspray.Management
             this.application.MapGet("/api/audit", (int? limit) =>
                 Results.Json(ManagementAuditLog.ReadRecent(limit ?? 100)));
 
-            this.application.StartAsync().GetAwaiter().GetResult();
+            try
+            {
+                this.application.StartAsync().GetAwaiter().GetResult();
+            }
+            catch
+            {
+                var failedHost = this.application;
+                this.application = null;
+                failedHost?.Dispose();
+                throw;
+            }
 
             Log.Information(
                 "Management web backend is listening on http://127.0.0.1:{port}",
@@ -688,6 +706,7 @@ namespace pepperspray.Management
             // Match the existing long-lived listener contract. Console and
             // process-exit handlers stop and dispose this host before process exit.
             return new Promise<Nothing>();
+            }
         }
 
         private static bool TryRecordCompletion(string action, uint targetId, string reason, string outcome)
