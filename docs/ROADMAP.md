@@ -201,3 +201,6 @@ The player-disconnect implementation was tightened to reserve a target under the
 ### Management web — audit viewer and bounded retention
 
 Added authenticated `GET /api/audit?limit=100`, returning the most recent 1–200 valid JSONL audit entries. The reader uses a bounded in-memory queue and ignores a malformed/partially written line rather than failing the whole view. Audit files now rotate at 10 MiB, retaining up to five numbered backups. This bounds disk growth while preserving recent history. No arbitrary path or file selection is accepted from HTTP input.
+
+
+A source review removed nonstandard `uint` route constraints from the minimal-API route templates. The handlers retain strongly typed `uint` parameters, while ASP.NET Core performs normal route-value binding. This avoids depending on a route constraint that is not part of the standard constraint set.

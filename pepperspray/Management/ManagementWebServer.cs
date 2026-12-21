@@ -148,13 +148,13 @@ namespace pepperspray.Management
             this.application.MapGet("/api/accounts", (int? limit) =>
                 Results.Json(this.database.GetManagementAccountsSnapshot(limit ?? 50)));
 
-            this.application.MapGet("/api/accounts/{accountId:uint}", (uint accountId) =>
+            this.application.MapGet("/api/accounts/{accountId}", (uint accountId) =>
             {
                 var account = this.database.GetManagementAccountSnapshot(accountId);
                 return account == null ? Results.NotFound() : Results.Json(account);
             });
 
-            this.application.MapPost("/api/players/{characterId:uint}/disconnect",
+            this.application.MapPost("/api/players/{characterId}/disconnect",
                 (uint characterId, ManagementDisconnectRequest request) =>
                 {
                     var reason = (request?.Reason ?? string.Empty).Trim();
