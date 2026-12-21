@@ -489,3 +489,8 @@ Hardened the accepted-connection pipeline against the race where a TCP accept co
 ### MariaDB idempotency index validation
 
 Tightened the read-only schema readiness check to verify that `IX_ManagementIdempotency_AccountCreated` is not unique, matching migration 002's ordinary non-unique `KEY` definition. The check already validates the index's ordered `(AccountId, CreatedAtUtc)` columns; it now also validates `NON_UNIQUE = 1` for every index column. No schema mutation is performed. Source-only change; no build or tests executed.
+
+
+### CoreServer accepted-socket initialization failure
+
+Added cleanup around `ConnectPlayer` for already-accepted and tracked TCP connections. If `PlayerHandle`/`EventStream` initialization throws, the listener now removes the connection from its active set, attempts to shut down the socket, logs only exception types for cleanup failures, and rethrows the original initialization error so the promise pipeline still reports failure. This prevents a failed initialization from leaving an orphaned socket tracked until process shutdown. Source-only change; no build or tests executed.
