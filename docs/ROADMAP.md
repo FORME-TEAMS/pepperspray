@@ -494,3 +494,8 @@ Tightened the read-only schema readiness check to verify that `IX_ManagementIdem
 ### CoreServer accepted-socket initialization failure
 
 Added cleanup around `ConnectPlayer` for already-accepted and tracked TCP connections. If `PlayerHandle`/`EventStream` initialization throws, the listener now removes the connection from its active set, attempts to shut down the socket, logs only exception types for cleanup failures, and rethrows the original initialization error so the promise pipeline still reports failure. This prevents a failed initialization from leaving an orphaned socket tracked until process shutdown. Source-only change; no build or tests executed.
+
+
+### LoginServer accepted-client initialization and shutdown gate
+
+Hardened the accept pipeline so a socket is closed if `Client` construction fails after accept, with cleanup errors logged by exception type while the original initialization error is rethrown. If shutdown wins the race after accept, the client is terminated and the pipeline returns a null sentinel; the following stage now skips `EventStream` command processing entirely. This prevents a shutdown-rejected client from processing login or token commands after termination. Source-only change; build and tests remain deferred.
