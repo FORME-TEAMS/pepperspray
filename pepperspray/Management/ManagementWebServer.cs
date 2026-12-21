@@ -74,12 +74,23 @@ namespace pepperspray.Management
             }
             finally
             {
-                host.Dispose();
-                lock (this.lifecycleLock)
+                try
                 {
-                    if (Object.ReferenceEquals(this.application, host))
+                    host.Dispose();
+                }
+                catch (Exception exception)
+                {
+                    Log.Warning("Management web backend disposal failed ({exceptionType}).",
+                        exception.GetType().Name);
+                }
+                finally
+                {
+                    lock (this.lifecycleLock)
                     {
-                        this.application = null;
+                        if (Object.ReferenceEquals(this.application, host))
+                        {
+                            this.application = null;
+                        }
                     }
                 }
             }
@@ -674,7 +685,16 @@ namespace pepperspray.Management
             {
                 var failedHost = this.application;
                 this.application = null;
-                failedHost?.Dispose();
+                try
+                {
+                    failedHost?.Dispose();
+                }
+                catch (Exception disposalException)
+                {
+                    Log.Warning("Management web startup cleanup failed ({exceptionType}).",
+                        disposalException.GetType().Name);
+                }
+
                 throw;
             }
 

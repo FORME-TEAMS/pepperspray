@@ -544,3 +544,8 @@ Photo downloads no longer perform a separate `File.Exists` check before reading.
 ### Single-owner process shutdown registration
 
 Removed the ManagementWebServer's duplicate `Console.CancelKeyPress` and `AppDomain.ProcessExit` subscriptions. The main process coordinator is now the sole owner of process shutdown events and retains the explicit order: Management, REST, Login, Core, then MariaDB admission gate. ManagementWebServer.Stop() remains available as an idempotent step invoked by that coordinator. This avoids redundant event callbacks and keeps the ordered shutdown path authoritative. Source inspection only; build and runtime shutdown validation remain deferred.
+
+
+### Management host disposal failure isolation
+
+Management host shutdown now catches and logs disposal failures separately from StopAsync failures, while always clearing the published host reference in a nested finally block. Startup-failure cleanup likewise logs a disposal exception without replacing the original startup exception. This keeps cleanup failures from masking the root cause or skipping lifecycle-state cleanup. Source inspection only; build and shutdown/startup fault-injection tests remain deferred.
