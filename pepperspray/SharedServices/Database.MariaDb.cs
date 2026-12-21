@@ -749,10 +749,30 @@ namespace pepperspray.SharedServices
                 """).ToArray();
             var columns = this.Query<ManagementSchemaColumn>(
                 """
-                SELECT TABLE_NAME AS TableName, COLUMN_NAME AS ColumnName
+                SELECT
+                    COLUMN_NAME AS ColumnName,
+                    DATA_TYPE AS DataType,
+                    COLUMN_TYPE AS ColumnType,
+                    IS_NULLABLE AS IsNullable,
+                    CHARACTER_MAXIMUM_LENGTH AS CharacterMaximumLength,
+                    DATETIME_PRECISION AS DatetimePrecision,
+                    CHARACTER_SET_NAME AS CharacterSetName,
+                    COLLATION_NAME AS CollationName
                 FROM information_schema.COLUMNS
                 WHERE TABLE_SCHEMA = DATABASE()
                   AND TABLE_NAME = 'ManagementIdempotency';
+                """).ToArray();
+            var indexes = this.Query<ManagementSchemaIndex>(
+                """
+                SELECT
+                    INDEX_NAME AS IndexName,
+                    COLUMN_NAME AS ColumnName,
+                    SEQ_IN_INDEX AS SequenceInIndex,
+                    NON_UNIQUE AS NonUnique
+                FROM information_schema.STATISTICS
+                WHERE TABLE_SCHEMA = DATABASE()
+                  AND TABLE_NAME = 'ManagementIdempotency'
+                ORDER BY INDEX_NAME, SEQ_IN_INDEX;
                 """).ToArray();
 
             var requiredTables = new[]
@@ -768,11 +788,53 @@ namespace pepperspray.SharedServices
             var existingTableSet = new HashSet<string>(
                 tables.Select(table => table.TableName),
                 StringComparer.OrdinalIgnoreCase);
-            var existingColumnSet = new HashSet<string>(
-                columns.Select(column => column.ColumnName),
-                StringComparer.OrdinalIgnoreCase);
             var missingTables = requiredTables.Where(table => !existingTableSet.Contains(table)).ToArray();
-            var missingLedgerColumns = requiredLedgerColumns.Where(column => !existingColumnSet.Contains(column)).ToArray();
+            var missingLedgerColumns = requiredLedgerColumns
+                .Where(column => !columns.Any(actual =>
+                    string.Equals(actual.ColumnName, column, StringComparison.OrdinalIgnoreCase)))
+                .ToArray();
+
+            var expectedColumns = new[]
+            {
+                new { Name = "RequestKeyHash", DataType = "char", ColumnType = "char(64)", Nullable = "NO", Length = (long?)64, DatePrecision = (long?)null, Charset = "ascii", Collation = "ascii_bin" },
+                new { Name = "PayloadHash", DataType = "char", ColumnType = "char(64)", Nullable = "NO", Length = (long?)64, DatePrecision = (long?)null, Charset = "ascii", Collation = "ascii_bin" },
+                new { Name = "OperationType", DataType = "varchar", ColumnType = "varchar(32)", Nullable = "NO", Length = (long?)32, DatePrecision = (long?)null, Charset = "ascii", Collation = "ascii_bin" },
+                new { Name = "AccountId", DataType = "int", ColumnType = "int unsigned", Nullable = "NO", Length = (long?)null, DatePrecision = (long?)null, Charset = (string?)null, Collation = (string?)null },
+                new { Name = "Delta", DataType = "bigint", ColumnType = "bigint", Nullable = "NO", Length = (long?)null, DatePrecision = (long?)null, Charset = (string?)null, Collation = (string?)null },
+                new { Name = "ResultCurrency", DataType = "int", ColumnType = "int unsigned", Nullable = "YES", Length = (long?)null, DatePrecision = (long?)null, Charset = (string?)null, Collation = (string?)null },
+                new { Name = "ResultState", DataType = "varchar", ColumnType = "varchar(24)", Nullable = "YES", Length = (long?)24, DatePrecision = (long?)null, Charset = "ascii", Collation = "ascii_bin" },
+                new { Name = "CreatedAtUtc", DataType = "datetime", ColumnType = "datetime", Nullable = "NO", Length = (long?)null, DatePrecision = (long?)6, Charset = (string?)null, Collation = (string?)null }
+            };
+            var incompatibleLedgerColumns = expectedColumns
+                .Where(expected =>
+                {
+                    var actual = columns.FirstOrDefault(column =>
+                        string.Equals(column.ColumnName, expected.Name, StringComparison.OrdinalIgnoreCase));
+                    return actual != null &&
+                        (!string.Equals(actual.DataType, expected.DataType, StringComparison.OrdinalIgnoreCase) ||
+                         !string.Equals(actual.ColumnType, expected.ColumnType, StringComparison.OrdinalIgnoreCase) ||
+                         !string.Equals(actual.IsNullable, expected.Nullable, StringComparison.OrdinalIgnoreCase) ||
+                         actual.CharacterMaximumLength != expected.Length ||
+                         actual.DatetimePrecision != expected.DatePrecision ||
+                         !string.Equals(actual.CharacterSetName, expected.Charset, StringComparison.OrdinalIgnoreCase) ||
+                         !string.Equals(actual.CollationName, expected.Collation, StringComparison.OrdinalIgnoreCase));
+                })
+                .Select(expected => expected.Name)
+                .ToArray();
+
+            var primaryKeyColumns = indexes
+                .Where(index => string.Equals(index.IndexName, "PRIMARY", StringComparison.OrdinalIgnoreCase))
+                .OrderBy(index => index.SequenceInIndex)
+                .Select(index => index.ColumnName)
+                .ToArray();
+            var primaryKeyReady = primaryKeyColumns.Length == 1 &&
+                string.Equals(primaryKeyColumns[0], "RequestKeyHash", StringComparison.OrdinalIgnoreCase);
+            var accountCreatedIndexReady = indexes
+                .Where(index => string.Equals(index.IndexName, "IX_ManagementIdempotency_AccountCreated", StringComparison.OrdinalIgnoreCase))
+                .OrderBy(index => index.SequenceInIndex)
+                .Select(index => index.ColumnName)
+                .SequenceEqual(new[] { "AccountId", "CreatedAtUtc" }, StringComparer.OrdinalIgnoreCase);
+
             var nonTransactionalTables = tables
                 .Where(table => requiredTables.Contains(table.TableName, StringComparer.OrdinalIgnoreCase) &&
                     !string.Equals(table.Engine, "InnoDB", StringComparison.OrdinalIgnoreCase))
@@ -787,9 +849,16 @@ namespace pepperspray.SharedServices
                 requiredTables,
                 missingTables,
                 missingLedgerColumns,
+                incompatibleLedgerColumns,
+                primaryKeyColumns,
+                primaryKeyReady,
+                accountCreatedIndexReady,
                 nonTransactionalTables,
                 ready = missingTables.Length == 0 &&
                     missingLedgerColumns.Length == 0 &&
+                    incompatibleLedgerColumns.Length == 0 &&
+                    primaryKeyReady &&
+                    accountCreatedIndexReady &&
                     nonTransactionalTables.Length == 0
             };
         }
@@ -802,8 +871,22 @@ namespace pepperspray.SharedServices
 
         private sealed class ManagementSchemaColumn
         {
-            public string TableName { get; set; } = null!;
             public string ColumnName { get; set; } = null!;
+            public string DataType { get; set; } = null!;
+            public string ColumnType { get; set; } = null!;
+            public string IsNullable { get; set; } = null!;
+            public long? CharacterMaximumLength { get; set; }
+            public long? DatetimePrecision { get; set; }
+            public string? CharacterSetName { get; set; }
+            public string? CollationName { get; set; }
+        }
+
+        private sealed class ManagementSchemaIndex
+        {
+            public string IndexName { get; set; } = null!;
+            public string ColumnName { get; set; } = null!;
+            public int SequenceInIndex { get; set; }
+            public int NonUnique { get; set; }
         }
 
         internal object? ManagementIdempotencyFindForManagement(string requestKeyHash)

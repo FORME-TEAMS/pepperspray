@@ -47,7 +47,7 @@ If the token is absent or shorter than 32 characters, protected API routes retur
 | GET /api/groups | Active groups and online member summaries |
 | GET /api/groups/{groupId:int} | One active group and its online members |
 | POST /api/groups/{groupId}/members/{characterId}/remove | Remove an online member from a group and move them into a new private group; requires a reason |
-| GET /api/database/schema | Read-only schema readiness: selected schema/version, missing required tables/columns, and non-InnoDB required tables |
+| GET /api/database/schema | Read-only schema readiness: selected schema/version, missing tables/columns, incompatible ledger column definitions, primary key/index shape, and non-InnoDB required tables |
 | GET /api/database | MariaDB connectivity probe; no connection string or credentials |
 | GET /api/services | TCP readiness probes for Chat, Login and REST listeners (one-second timeout per probe) |
 | GET /api/config | Allow-listed non-secret runtime configuration |

@@ -459,3 +459,8 @@ Added authenticated `GET /api/database/schema`. It queries `DATABASE()`, `inform
 ### MariaDB transactional-engine readiness
 
 Extended the read-only schema diagnostic to report the live server version and storage engine for required tables. `ready` now requires all required tables, all idempotency columns, and InnoDB for every required table. This catches configurations where transaction boundaries would not provide the intended atomicity. No migration or engine conversion is performed automatically.
+
+
+### MariaDB ledger structural compatibility
+
+Extended the read-only schema diagnostic to compare ManagementIdempotency column types, unsigned/nullability/length/precision and ASCII binary character definitions against migration 002. It also checks the RequestKeyHash primary key and the AccountId/CreatedAtUtc secondary index. The endpoint remains read-only and reports incompatibilities; it never repairs or migrates production data.

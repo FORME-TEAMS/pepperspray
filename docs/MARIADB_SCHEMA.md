@@ -76,7 +76,7 @@ Management operation status lookup reads the ledger by the SHA-256 digest of the
 
 ## Read-only runtime schema readiness check
 
-The authenticated management endpoint `GET /api/database/schema` reports the schema selected by the live MariaDB connection, the count of base tables, missing required legacy tables, and missing columns from `ManagementIdempotency`. `ready` is true only when the seven legacy tables and the complete idempotency ledger are present. This endpoint is diagnostic only: it does not apply migrations, alter tables, or expose connection credentials. Use it after applying migrations 001 and 002 and before enabling administrative writes.
+The authenticated management endpoint `GET /api/database/schema` reports the selected schema and server version, base-table count, missing required tables and ledger columns, incompatible ledger column definitions, primary-key shape, the account/created-time index, and non-InnoDB required tables. `ready` is true only when the seven legacy tables and the ledger match the required transactional schema. This endpoint is diagnostic only: it does not apply migrations, alter tables, or expose connection credentials. Use it after applying migrations 001 and 002 and before enabling administrative writes.
 
 
 The schema readiness response also includes the MariaDB server version and checks that every required game/idempotency table uses InnoDB. Missing tables, missing idempotency columns, or a non-InnoDB engine cause `ready` to be false. Transactional administrative writes must not be enabled against non-transactional versions of these tables.
