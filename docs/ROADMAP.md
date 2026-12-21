@@ -386,3 +386,10 @@ The MariaDB service now checks a shutdown flag while holding its existing reader
 **Scope:** this is an admission gate and in-process operation drain, not forced cancellation of a running SQL command. Existing connector command/connection timeouts remain in effect. Watson in-flight request behaviour and late callbacks still require runtime verification.
 
 **Validation:** source inspection only; no build, automated tests or MariaDB runtime checks were run.
+
+
+### Bounded MariaDB management health probe
+
+The management database probe now waits at most one second to enter the shared operation lock. If application work currently holds the lock, the endpoint reports `state: busy` instead of queueing behind database traffic. Once admitted, the probe still performs only `SELECT 1`, checks the shutdown gate, and returns no connection details or exception messages. The connector's existing connection and command timeouts remain unchanged.
+
+This bounds lock contention, not total probe duration: connection establishment and SQL execution remain governed by the configured MySqlConnector timeouts. Source-only change; no build or runtime test was run.

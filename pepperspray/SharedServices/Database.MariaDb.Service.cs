@@ -148,30 +148,37 @@ namespace pepperspray.SharedServices
         {
             var stopwatch = Stopwatch.StartNew();
             var checkedAtUtc = DateTimeOffset.UtcNow;
+            var lockAcquired = false;
 
             try
             {
-                this.operationLock.EnterReadLock();
-                try
+                // Management diagnostics must not queue indefinitely behind
+                // application reads or a serialized write transaction.
+                lockAcquired = this.operationLock.TryEnterReadLock(TimeSpan.FromSeconds(1));
+                if (!lockAcquired)
                 {
-                    this.ThrowIfStopping();
-                    using (var connection = new MySqlConnection(this.GetConnectionString()))
+                    stopwatch.Stop();
+                    return new
                     {
-                        connection.Open();
-                        using (var command = connection.CreateCommand())
+                        state = "busy",
+                        elapsedMilliseconds = stopwatch.ElapsedMilliseconds,
+                        checkedAtUtc
+                    };
+                }
+
+                this.ThrowIfStopping();
+                using (var connection = new MySqlConnection(this.GetConnectionString()))
+                {
+                    connection.Open();
+                    using (var command = connection.CreateCommand())
+                    {
+                        command.CommandText = "SELECT 1;";
+                        var result = Convert.ToInt32(command.ExecuteScalar());
+                        if (result != 1)
                         {
-                            command.CommandText = "SELECT 1;";
-                            var result = Convert.ToInt32(command.ExecuteScalar());
-                            if (result != 1)
-                            {
-                                throw new InvalidOperationException("MariaDB health probe returned an unexpected value.");
-                            }
+                            throw new InvalidOperationException("MariaDB health probe returned an unexpected value.");
                         }
                     }
-                }
-                finally
-                {
-                    this.operationLock.ExitReadLock();
                 }
 
                 stopwatch.Stop();
@@ -193,8 +200,14 @@ namespace pepperspray.SharedServices
                     checkedAtUtc
                 };
             }
+            finally
+            {
+                if (lockAcquired)
+                {
+                    this.operationLock.ExitReadLock();
+                }
+            }
         }
-
 
         /// <summary>
         /// Returns bounded, non-secret account summaries for the local management UI.

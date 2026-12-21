@@ -211,3 +211,12 @@ MariaDB is the final step in the process shutdown coordinator. The service first
 This does not cancel an SQL command already executing. Existing MySqlConnector connection and command timeouts still apply, and in-flight REST handler behaviour must be checked in the consolidated runtime test stage.
 
 **Validation:** source inspection only; no build, automated tests or MariaDB runtime checks have been run.
+
+
+### MariaDB health probe contention
+
+The authenticated `GET /api/database` probe waits up to one second to acquire the database operation lock. If application reads or a write transaction currently hold the lock, it returns `state: busy` with elapsed time and timestamp instead of waiting behind application work. Once admitted, it performs a read-only `SELECT 1` and never returns connection strings, credentials or raw exception messages.
+
+The one-second bound applies to lock acquisition only. Connection and command execution continue to use the configured MySqlConnector timeouts. This probe is diagnostic and does not cancel or alter application transactions.
+
+**Validation:** source inspection only; build and MariaDB runtime tests remain deferred.
