@@ -53,33 +53,51 @@ namespace pepperspray.Management
                 }
 
                 var recent = new Queue<JsonElement>();
-                foreach (var line in File.ReadLines(AuditPath))
+
+                // Rotation stores the newest completed file as .1 and the oldest
+                // retained file as .5. Read oldest-to-newest, then the active file,
+                // so the bounded queue always returns the globally latest entries.
+                for (var index = 5; index >= 1; index--)
                 {
-                    if (string.IsNullOrWhiteSpace(line))
-                    {
-                        continue;
-                    }
-
-                    try
-                    {
-                        using (var document = JsonDocument.Parse(line))
-                        {
-                            recent.Enqueue(document.RootElement.Clone());
-                        }
-                    }
-                    catch (JsonException)
-                    {
-                        // Keep the audit viewer resilient to a partially written
-                        // final line; malformed records are not returned.
-                    }
-
-                    while (recent.Count > limit)
-                    {
-                        recent.Dequeue();
-                    }
+                    ReadFile(AuditPath + "." + index, recent, limit);
                 }
 
+                ReadFile(AuditPath, recent, limit);
                 return recent.ToArray();
+            }
+        }
+
+        private static void ReadFile(string path, Queue<JsonElement> recent, int limit)
+        {
+            if (!File.Exists(path))
+            {
+                return;
+            }
+
+            foreach (var line in File.ReadLines(path))
+            {
+                if (string.IsNullOrWhiteSpace(line))
+                {
+                    continue;
+                }
+
+                try
+                {
+                    using (var document = JsonDocument.Parse(line))
+                    {
+                        recent.Enqueue(document.RootElement.Clone());
+                    }
+                }
+                catch (JsonException)
+                {
+                    // Ignore incomplete or malformed records without breaking
+                    // the management audit viewer.
+                }
+
+                while (recent.Count > limit)
+                {
+                    recent.Dequeue();
+                }
             }
         }
 

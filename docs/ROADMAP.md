@@ -244,3 +244,8 @@ This is source implementation only. Build, MariaDB transaction behaviour, concur
 ### Management API reference
 
 Added docs/MANAGEMENT_API.md as the working contract for the port 8050 backend: loopback policy, token handling, current routes, safe data omissions, audited currency adjustment and player disconnect, and copy-ready PowerShell request examples. This is an interim API contract; the owner-provided visual design and final operator manual remain outstanding.
+
+
+### Management audit viewer — rotation-aware history
+
+Corrected `GET /api/audit` so it no longer reads only the active JSONL file. It now walks the five retained rotated files from oldest to newest, then the active file, and returns the globally newest bounded set of valid records. Malformed/incomplete lines remain ignored. The API reference now documents that the viewer includes retained backups. This change is source-reviewed only; rotation boundary and multi-file ordering tests are pending.

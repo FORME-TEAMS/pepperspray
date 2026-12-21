@@ -42,7 +42,7 @@ If the token is absent or shorter than 32 characters, protected API routes retur
 | GET /api/database | MariaDB connectivity probe; no connection string or credentials |
 | GET /api/services | TCP readiness probes for Chat, Login and REST listeners (one-second timeout per probe) |
 | GET /api/config | Allow-listed non-secret runtime configuration |
-| GET /api/audit?limit=100 | Recent audit records; limit is clamped to 1–200 |
+| GET /api/audit?limit=100 | Recent audit records across the active file and up to five rotated backups; limit is clamped to 1–200 |
 
 Account and character projections intentionally omit password hashes, session tokens, appearance and profile JSON. Room details omit radio URLs, prompts and moderator names.
 
@@ -93,6 +93,6 @@ The operation uses the normal player kick/offline lifecycle rather than directly
 
 - The final web UI design is intentionally deferred until the owner supplies the visual reference.
 - TCP probes confirm that a port accepts a connection; they do not prove successful login, game protocol compatibility, or database-backed gameplay.
-- Audit data is append-only JSONL with bounded rotation. Audit files may contain account/character identifiers and administrative reasons; protect the peppersprayData/management directory with Windows filesystem permissions and backups.
+- Audit data is append-only JSONL with bounded rotation. The audit viewer reads the active file and retained backups in chronological order, returning the latest requested entries. Audit files may contain account/character identifiers and administrative reasons; protect the peppersprayData/management directory with Windows filesystem permissions and backups.
 - Do not expose port 8050 through router forwarding, reverse proxies, or public firewall rules.
 - This document describes implemented source routes; the current branch has not yet completed its consolidated build/runtime test pass.
