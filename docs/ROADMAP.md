@@ -434,3 +434,8 @@ Currency adjustment and login-status reset now share durable key storage. Other 
 ### Management operation outcome lookup
 
 Added protected `GET /api/operations/status`, keyed by the original `Idempotency-Key` header. It returns the committed ledger outcome for currency adjustments and login-status resets, without exposing raw keys or request payloads. A missing row is deliberately not described as proof that an earlier request is no longer in flight; callers must wait for the original request to terminate and then retry with the same key and unchanged payload. A committed pending row is treated as an invariant/reconciliation condition, not an automatic retry signal.
+
+
+### Management audit completion failure handling
+
+The currency-adjustment and login-status-reset endpoints now distinguish a committed database operation from a failed JSONL completion-audit append. They return an explicit HTTP 503 `operation_completed_audit_write_failed` response containing the known committed/replayed state (and the balance for currency), while logging the audit append exception. The pre-mutation pending audit remains fail-closed so the mutation is not dispatched when its intent record cannot be written.

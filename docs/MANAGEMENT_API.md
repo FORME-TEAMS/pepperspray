@@ -280,3 +280,8 @@ Send the original `Idempotency-Key` in the request header. The endpoint is prote
 - Currency results include the original balance and delta. Status-reset results include the account and operation type.
 
 The endpoint returns only the digest-matched operation summary, never the raw key or request payload.
+
+
+## Completion-audit write failures
+
+For the idempotent account currency and login-status-reset operations, a failure to append the completion event to the JSONL audit file is reported separately as HTTP 503 with `error: "operation_completed_audit_write_failed"`. The response states that the database operation completed (or was replayed), includes the committed currency balance for currency adjustments, and sets `reconciliationRequired: true`. It does not claim that the database mutation failed and does not request an automatic retry. The append failure is also written to the process log. The initial `requested/pending` audit event remains fail-closed: if it cannot be written, the mutation is not dispatched.

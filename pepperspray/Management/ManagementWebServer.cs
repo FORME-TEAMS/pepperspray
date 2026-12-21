@@ -262,8 +262,18 @@ namespace pepperspray.Management
                         this.database.ResetManagementLoginStatus(
                             accountId, idempotencyKey, reason, out var replayed);
                         var outcome = replayed ? "replayed" : "applied";
-                        ManagementAuditLog.Record(
-                            "account.login_status_reset.completed", accountId, reason, outcome);
+                        if (!TryRecordCompletion(
+                            "account.login_status_reset.completed", accountId, reason, outcome))
+                        {
+                            return Results.Json(new
+                            {
+                                error = "operation_completed_audit_write_failed",
+                                accountId,
+                                state = replayed ? "replayed" : "completed",
+                                reconciliationRequired = true,
+                                automaticRetry = false
+                            }, statusCode: StatusCodes.Status503ServiceUnavailable);
+                        }
 
                         return Results.Json(new
                         {
@@ -275,19 +285,19 @@ namespace pepperspray.Management
                     }
                     catch (Database.NotFoundException)
                     {
-                        ManagementAuditLog.Record(
+                        TryRecordCompletion(
                             "account.login_status_reset.completed", accountId, reason, "account_not_found");
                         return Results.NotFound(new { error = "account_not_found", accountId });
                     }
                     catch (Database.ManagementProtectedAccountException)
                     {
-                        ManagementAuditLog.Record(
+                        TryRecordCompletion(
                             "account.login_status_reset.completed", accountId, reason, "protected_admin_account");
                         return Results.Conflict(new { error = "protected_admin_account", accountId });
                     }
                     catch (Database.ManagementIdempotencyConflictException)
                     {
-                        ManagementAuditLog.Record(
+                        TryRecordCompletion(
                             "account.login_status_reset.completed", accountId, reason, "idempotency_key_payload_conflict");
                         return Results.Conflict(new
                         {
@@ -297,7 +307,7 @@ namespace pepperspray.Management
                     }
                     catch (Database.CommitOutcomeUnknownException)
                     {
-                        ManagementAuditLog.Record(
+                        TryRecordCompletion(
                             "account.login_status_reset.completed", accountId, reason, "outcome_unknown");
                         return Results.Json(new
                         {
@@ -309,7 +319,7 @@ namespace pepperspray.Management
                     }
                     catch
                     {
-                        ManagementAuditLog.Record(
+                        TryRecordCompletion(
                             "account.login_status_reset.completed", accountId, reason, "failed");
                         throw;
                     }
@@ -363,8 +373,20 @@ namespace pepperspray.Management
                         var balance = this.database.AdjustManagementCurrency(
                             accountId, request.Delta, idempotencyKey, reason, out var replayed);
                         var outcome = replayed ? "replayed" : "applied";
-                        ManagementAuditLog.Record(
-                            "account.currency.completed", accountId, auditReason, outcome);
+                        if (!TryRecordCompletion(
+                            "account.currency.completed", accountId, auditReason, outcome))
+                        {
+                            return Results.Json(new
+                            {
+                                error = "operation_completed_audit_write_failed",
+                                accountId,
+                                currency = balance,
+                                delta = request.Delta,
+                                state = replayed ? "replayed" : "completed",
+                                reconciliationRequired = true,
+                                automaticRetry = false
+                            }, statusCode: StatusCodes.Status503ServiceUnavailable);
+                        }
 
                         return Results.Json(new
                         {
@@ -377,19 +399,19 @@ namespace pepperspray.Management
                     }
                     catch (Database.NotFoundException)
                     {
-                        ManagementAuditLog.Record(
+                        TryRecordCompletion(
                             "account.currency.completed", accountId, auditReason, "account_not_found");
                         return Results.NotFound(new { error = "account_not_found", accountId });
                     }
                     catch (Database.ManagementCurrencyOutOfRangeException)
                     {
-                        ManagementAuditLog.Record(
+                        TryRecordCompletion(
                             "account.currency.completed", accountId, auditReason, "balance_out_of_range");
                         return Results.Conflict(new { error = "currency_balance_out_of_range", accountId });
                     }
                     catch (Database.ManagementIdempotencyConflictException)
                     {
-                        ManagementAuditLog.Record(
+                        TryRecordCompletion(
                             "account.currency.completed", accountId, auditReason, "idempotency_key_payload_conflict");
                         return Results.Conflict(new
                         {
@@ -399,7 +421,7 @@ namespace pepperspray.Management
                     }
                     catch (Database.CommitOutcomeUnknownException)
                     {
-                        ManagementAuditLog.Record(
+                        TryRecordCompletion(
                             "account.currency.completed", accountId, auditReason, "outcome_unknown");
                         return Results.Json(new
                         {
@@ -411,7 +433,7 @@ namespace pepperspray.Management
                     }
                     catch
                     {
-                        ManagementAuditLog.Record(
+                        TryRecordCompletion(
                             "account.currency.completed", accountId, auditReason, "failed");
                         throw;
                     }
@@ -654,6 +676,26 @@ namespace pepperspray.Management
             // Match the existing long-lived listener contract. Console and
             // process-exit handlers stop and dispose this host before process exit.
             return new Promise<Nothing>();
+        }
+
+        private static bool TryRecordCompletion(string action, uint targetId, string reason, string outcome)
+        {
+            try
+            {
+                ManagementAuditLog.Record(action, targetId, reason, outcome);
+                return true;
+            }
+            catch (Exception exception)
+            {
+                // A failed completion-audit append must not turn a committed
+                // database mutation into an ordinary, misleading HTTP 500.
+                Log.Error(
+                    exception,
+                    "Management completion audit append failed for {Action} target {TargetId}",
+                    action,
+                    targetId);
+                return false;
+            }
         }
 
         private static async Task<object> ProbeTcpAsync(string name, IPAddress address, int port)
