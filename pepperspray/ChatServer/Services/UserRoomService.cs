@@ -54,7 +54,7 @@ namespace pepperspray.ChatServer.Services
         {
           foreach (var record in this.expelRecordsFor(player.User.Id))
           {
-            if (record.UserRoom.Equals(room) && !record.HasExpired())
+            if (Object.ReferenceEquals(record.UserRoom, room) && !record.HasExpired())
             {
               return false;
             }
@@ -78,13 +78,21 @@ namespace pepperspray.ChatServer.Services
             return false;
           }
         case UserRoom.AccessType.ForGroup:
-          var owner = this.server.World.FindPlayerById(room.OwnerId);
-          if (owner == null)
+          // Both group references must be live and identical. In particular,
+          // two null CurrentGroup values must never grant room access.
+          lock (this.server)
           {
-            return false;
-          }
+            if (!Object.ReferenceEquals(this.server.World.FindUserRoom(room.Identifier), room))
+            {
+              return false;
+            }
 
-          return player.CurrentGroup == owner.CurrentGroup;
+            var owner = this.server.World.FindPlayerById(room.OwnerId);
+            return owner != null &&
+              player.CurrentGroup != null &&
+              owner.CurrentGroup != null &&
+              Object.ReferenceEquals(player.CurrentGroup, owner.CurrentGroup);
+          }
         default:
           return false;
       }
@@ -403,23 +411,32 @@ namespace pepperspray.ChatServer.Services
 
     public void PlayerLoggedOff(PlayerLoggedOffEvent ev)
     {
+      UserRoom room;
+      bool closeRoom = false;
       lock(this.server)
       {
-        var room = this.server.World.FindUserRoom(ev.Handle);
+        room = this.server.World.FindUserRoom(ev.Handle);
 
         if (room != null && !room.IsSemiPersistent && !room.IsPermanent)
         {
-          this.server.Sink(this.CloseRoom(room));
+          closeRoom = true;
         }
         else if (room != null)
         {
-          room.OwnerLastSeen = DateTime.Now;
+          room.OwnerLastSeen = DateTime.UtcNow;
           if (room.IsSemiPersistent)
           {
             Log.Information("Player {player} logged off and left his room {identifier} dangling", ev.Handle.Digest, room.Identifier);
             room.IsDangling = true;
           }
         }
+      }
+
+      // CloseRoom takes the world lock and starts notifications after it has
+      // released that lock. Do not wrap it in the outer lifecycle lock.
+      if (closeRoom)
+      {
+        this.server.Sink(this.CloseRoom(room));
       }
     }
 
@@ -458,12 +475,13 @@ namespace pepperspray.ChatServer.Services
 
       foreach (var userRoom in userRooms.Where((r) => r.IsDangling))
       {
-        if (DateTime.Now - userRoom.OwnerLastSeen > this.config.DanglingRoom.Timeout)
+        var elapsed = DateTime.UtcNow - userRoom.OwnerLastSeen;
+        if (elapsed > this.config.DanglingRoom.Timeout)
         {
-          Log.Debug("Room {identifier} is danging and owner last seen on {date} ({ago} ago) - closing", userRoom.Identifier, userRoom.OwnerLastSeen, DateTime.Now - userRoom.OwnerLastSeen);
-          // CloseRoom acquires the world lock. Do not hold the expulsion
-          // records lock here: ExpelPlayer may need both locks in sequence.
-          this.CloseRoom(userRoom);
+          Log.Debug("Room {identifier} is dangling and owner last seen on {date} ({ago} ago) - closing", userRoom.Identifier, userRoom.OwnerLastSeen, elapsed);
+          // CloseRoom revalidates the room reference under the world lock.
+          // Sink observes asynchronous notification failures.
+          this.server.Sink(this.CloseRoom(userRoom));
         }
       }
     }

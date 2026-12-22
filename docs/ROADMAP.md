@@ -1,5 +1,7 @@
 # Pepperspray Remastered — Roadmap
 
+- [x] Make room access checks identity-safe: expulsion records apply only to the exact room instance, group-only access requires a live shared group, and dangling-room timestamps use UTC. Logout and dangling cleanup now close rooms outside the outer world lock and observe notification promises through ChatManager.Sink.
+
 - [x] Prevent World.AddUserRoom from silently replacing a registered room with the same identifier; duplicate registrations are rejected without orphaning the existing lobby. Expulsion expiry now uses UTC timestamps and removes empty per-account cache buckets to prevent unbounded key retention.
 
 - [x] Close user rooms atomically with lobby membership cleanup: detach occupants and clear CurrentLobby before notifying clients, including management-triggered closure; expulsion now revalidates room/lobby identity and performs socket writes after releasing the world lock.
