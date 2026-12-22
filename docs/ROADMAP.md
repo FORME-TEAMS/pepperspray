@@ -632,6 +632,10 @@ CIOSocket now limits each connection to 256 queued write operations and 1 MiB of
 
 All private, group, local and world chat send requests now reject null text and UTF-8 payloads larger than 8 KiB during request validation, before recipient fan-out, offline-message queuing, chat-action dispatch or currency processing. The limit is measured in encoded bytes rather than UTF-16 characters. Existing protocol event names and payload shapes are unchanged. This limit applies to chat-send requests only; other gameplay event payloads remain governed by the protocol frame limit. Source-only change; build and tests remain deferred.
 
+### Harden room radio command arguments and diagnostics
+
+The room radio command now rejects a missing stream argument and rejects empty or over-2-KiB values before changing lobby state or broadcasting. Malformed commands return a resolved no-op instead of throwing from an unchecked array access. Radio stream URLs are no longer written to debug logs because they may contain signed or tokenized query parameters; the get-radio diagnostic also omits the returned URL. Existing stream URL formats and protocol messages are otherwise unchanged. Source-only change; build and tests remain deferred.
+
 ### Bound untrusted protocol event names in diagnostics
 
 Protocol event names are supplied by the remote peer. Message diagnostics now replace control characters, cap the displayed name at 64 characters and mark truncation. Parse/validation warning logs use this bounded description instead of logging the raw event name separately. Payload contents remain redacted. This prevents newline injection and oversized log entries without changing protocol parsing or wire compatibility. Source-only change; build and tests remain deferred.

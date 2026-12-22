@@ -42,15 +42,32 @@ namespace pepperspray.ChatServer.Services
       {
         var value = lobby.RadioURL ?? "no";
 
-        Log.Debug("Player {sender} requested radio stream of lobby {identifier}, returning {value}", sender.Digest, lobby.Identifier, value);
+        // Radio URLs may contain private query parameters; never write them to logs.
+        Log.Debug("Player {sender} requested radio stream of lobby {identifier}", sender.Digest, lobby.Identifier);
         return sender.Stream.Write(Responses.RunRadio(manager, lobbyOwnerName, value));
       }
       else if (query.First() == "runRadio")
       {
-        var url = query.ElementAt(1).Trim();
+        // A chat command is untrusted input. Require its argument and cap it
+        // before storing or broadcasting it; malformed commands must not throw
+        // from ElementAt(1) and poison the request promise.
+        if (query.Length < 2)
+        {
+          Log.Warning("Player {sender} sent an incomplete radio update for lobby {identifier}", sender.Digest, lobby.Identifier);
+          return Nothing.Resolved();
+        }
+
+        var url = query[1].Trim();
+        if (url.Length == 0 || url.Length > 2048)
+        {
+          Log.Warning("Player {sender} sent an invalid radio URL length for lobby {identifier}", sender.Digest, lobby.Identifier);
+          return Nothing.Resolved();
+        }
+
         if (lobbyOwnerName == sender.Name || sender.AdminOptions.HasFlag(AdminFlags.RoomManagement))
         {
-          Log.Debug("Player {sender} setting radio URL for lobby {identifier} to {url}", sender.Digest, lobby.Identifier, url);
+          // Do not log the URL: deployments may use signed or tokenized stream URLs.
+          Log.Debug("Player {sender} updated radio stream for lobby {identifier}", sender.Digest, lobby.Identifier);
           lobby.RadioURL = url;
           if (lobby.IsUserRoom)
           {
