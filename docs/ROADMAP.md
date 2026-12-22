@@ -1,5 +1,8 @@
 # Pepperspray Remastered — Roadmap
 
+- [x] Make lobby leave idempotent and identity-safe: stale leave events cannot clear a player's newer lobby or remove a replacement lobby with the same identifier; only emit the out-of-lobby response when the player remains outside a lobby.
+- [x] Detach logged-off players from groups without allocating unreachable private groups or sending responses to disconnected clients.
+
 - [x] Revalidate group identity at join time, normalize membership to prevent duplicate entries, and move group notification socket writes outside the world lock for both join and leave operations.
 
 - [x] Revalidate lobby access and world-object identity during join processing; reject stale room/lobby references, make same-lobby joins idempotent, and prevent duplicate player entries before notification snapshots. Build and runtime validation remain deferred to the planned test phase.

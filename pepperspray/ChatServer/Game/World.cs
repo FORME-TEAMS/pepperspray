@@ -123,19 +123,26 @@ namespace pepperspray.ChatServer.Game
 
     internal void RemoveLobby(Lobby lobby)
     {
-      if (this.Lobbies.ContainsKey(lobby.Identifier))
+      if (lobby == null)
+      {
+        return;
+      }
+
+      Lobby current;
+      if (this.Lobbies.TryGetValue(lobby.Identifier, out current) &&
+          Object.ReferenceEquals(current, lobby))
       {
         Log.Information("Removing lobby {identifier}", lobby.Identifier);
 
         this.Lobbies.Remove(lobby.Identifier);
-        if (lobby.UserRoom != null)
+        if (lobby.UserRoom != null && Object.ReferenceEquals(lobby.UserRoom.Lobby, lobby))
         {
           lobby.UserRoom.Lobby = null;
         }
-
-      } else
+      }
+      else
       {
-        Log.Warning("Couldn't remove lobby - {identifier} doesn't exist", lobby.Identifier);
+        Log.Warning("Couldn't remove lobby {identifier}: the registered instance is missing or has been replaced.", lobby.Identifier);
       }
     }
 

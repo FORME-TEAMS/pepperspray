@@ -125,23 +125,55 @@ namespace pepperspray.ChatServer.Services
 
     internal IPromise<Nothing> Leave(PlayerHandle player, Lobby lobby)
     {
+      if (lobby == null)
+      {
+        return Nothing.Resolved();
+      }
+
+      bool wasMember;
+      bool wasCurrentLobby;
       lock (this.manager)
       {
+        wasMember = lobby.Players.Contains(player);
+        wasCurrentLobby = Object.ReferenceEquals(player.CurrentLobby, lobby);
+
+        // A delayed leave for an old lobby must not clear a newer lobby
+        // assignment established by a concurrent join.
         lobby.RemovePlayer(player);
-        player.CurrentLobby = null;
-        if (lobby.Players.Count() == 0)
+        if (wasCurrentLobby)
+        {
+          player.CurrentLobby = null;
+        }
+
+        // Do not let a stale lobby instance remove a replacement with the
+        // same identifier from the world registry.
+        if (Object.ReferenceEquals(this.manager.World.FindLobby(lobby.Identifier), lobby) &&
+            lobby.Players.Count == 0)
         {
           this.manager.World.RemoveLobby(lobby);
         }
       }
 
-      Log.Information("Player {sender} leaving lobby {id}", player.Digest, lobby != null ? lobby.Identifier : "INVALID");
-      if (lobby != null)
+      if (!wasMember && !wasCurrentLobby)
       {
-        this.manager.DispatchEvent(new PlayerLeftLobbyEvent { Handle = player, Lobby = lobby });
+        return Nothing.Resolved();
       }
 
-      return this.NotifyLobbyAboutLeavingPlayer(player, lobby).Then(_ => player.Stream.Write(Responses.JoinedLobby()));
+      Log.Information("Player {sender} leaving lobby {id}", player.Digest, lobby.Identifier);
+      this.manager.DispatchEvent(new PlayerLeftLobbyEvent { Handle = player, Lobby = lobby });
+
+      var notify = wasMember
+        ? this.NotifyLobbyAboutLeavingPlayer(player, lobby)
+        : Nothing.Resolved();
+
+      return notify.Then(_ =>
+      {
+        // A concurrent join may have completed while notifications were in
+        // flight. Never send an out-of-lobby response for that newer session.
+        return player.CurrentLobby == null
+          ? player.Stream.Write(Responses.JoinedLobby())
+          : Nothing.Resolved();
+      });
     }
 
     internal IPromise<Nothing> NotifyLobbyAboutLeavingPlayer(PlayerHandle player, Lobby lobby)

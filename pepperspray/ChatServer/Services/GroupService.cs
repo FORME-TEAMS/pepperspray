@@ -36,7 +36,9 @@ namespace pepperspray.ChatServer.Services
     {
       if (ev.Handle.CurrentGroup != null)
       {
-        this.LeaveGroup(ev.Handle);
+        // A disconnected player has no client to receive a replacement
+        // private-group response; detach it without allocating an orphan group.
+        this.LeaveGroup(ev.Handle, true);
       }
     }
 
@@ -104,15 +106,14 @@ namespace pepperspray.ChatServer.Services
       return new CombinedPromise<Nothing>(promises);
     }
 
-    internal IPromise<Nothing> LeaveGroup(PlayerHandle player)
+    internal IPromise<Nothing> LeaveGroup(PlayerHandle player, bool onLogout = false)
     {
       PlayerHandle[] remainingPlayers;
-      Group previousGroup;
-      Group privateGroup;
+      Group privateGroup = null;
 
       lock (this.server)
       {
-        previousGroup = player.CurrentGroup;
+        var previousGroup = player.CurrentGroup;
         if (previousGroup != null)
         {
           previousGroup.RemovePlayer(player);
@@ -123,15 +124,24 @@ namespace pepperspray.ChatServer.Services
           remainingPlayers = new PlayerHandle[] { };
         }
 
-        // Preserve the existing contract: leaving a group creates a fresh
-        // private group for the player.
-        privateGroup = new Group(this.NextGroupIdentifier());
-        privateGroup.AddPlayer(player);
-        player.CurrentGroup = privateGroup;
+        if (onLogout)
+        {
+          player.CurrentGroup = null;
+        }
+        else
+        {
+          // Preserve the normal leave contract: create a fresh private group.
+          privateGroup = new Group(this.NextGroupIdentifier());
+          privateGroup.AddPlayer(player);
+          player.CurrentGroup = privateGroup;
+        }
       }
 
       var promises = new List<IPromise<Nothing>>();
-      promises.Add(player.Stream.Write(Responses.MyGroup(privateGroup)));
+      if (privateGroup != null)
+      {
+        promises.Add(player.Stream.Write(Responses.MyGroup(privateGroup)));
+      }
       promises.AddRange(remainingPlayers.Select(a => a.Stream.Write(Responses.GroupLeave(player))));
       return new CombinedPromise<Nothing>(promises);
     }
