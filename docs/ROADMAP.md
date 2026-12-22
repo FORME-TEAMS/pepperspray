@@ -1,5 +1,7 @@
 # Pepperspray Remastered — Roadmap
 
+- [x] Make the paid room-priority operation revalidate the current room and serialize the currency debit with its priority-state transition under the world lock; stale/duplicate requests no longer charge for an already-prioritized or replaced room. Build and runtime validation remain deferred to the planned test phase.
+
 - [x] Apply a per-connection token bucket to incoming gameplay event frames (120-event burst, refilling at 20 events/second); reject over-limit streams while leaving Ping frames exempt. Build and runtime validation remain deferred to the planned test phase.
 
 **Roadmap version:** 2.0  
