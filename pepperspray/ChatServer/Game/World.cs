@@ -54,7 +54,7 @@ namespace pepperspray.ChatServer.Game
     {
       foreach (var player in this.Players)
       {
-        if (player.CurrentGroup.Identifier == identifier)
+        if (player.CurrentGroup != null && player.CurrentGroup.Identifier == identifier)
         {
           return player.CurrentGroup;
         }

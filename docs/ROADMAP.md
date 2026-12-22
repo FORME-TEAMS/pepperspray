@@ -1,5 +1,7 @@
 # Pepperspray Remastered — Roadmap
 
+- [x] Preserve login-time private-group publication: allow the newly initialized group to pass identity validation before the player is inserted into the world registry; make group lookup tolerate the logout transition's temporary null group, and observe lifecycle notification promises through ChatManager.Sink.
+
 - [x] Make lobby leave idempotent and identity-safe: stale leave events cannot clear a player's newer lobby or remove a replacement lobby with the same identifier; only emit the out-of-lobby response when the player remains outside a lobby.
 - [x] Detach logged-off players from groups without allocating unreachable private groups or sending responses to disconnected clients.
 

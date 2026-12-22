@@ -29,7 +29,7 @@ namespace pepperspray.ChatServer.Services
     public void PlayerLoggedIn(PlayerLoggedInEvent ev)
     {
       this.ResetGroup(ev.Handle);
-      this.JoinGroup(ev.Handle, ev.Handle.CurrentGroup, true);
+      this.server.Sink(this.JoinGroup(ev.Handle, ev.Handle.CurrentGroup, true));
     }
 
     public void PlayerLoggedOff(PlayerLoggedOffEvent ev)
@@ -38,7 +38,7 @@ namespace pepperspray.ChatServer.Services
       {
         // A disconnected player has no client to receive a replacement
         // private-group response; detach it without allocating an orphan group.
-        this.LeaveGroup(ev.Handle, true);
+        this.server.Sink(this.LeaveGroup(ev.Handle, true));
       }
     }
 
@@ -58,7 +58,14 @@ namespace pepperspray.ChatServer.Services
       {
         // Validation and processing are separate phases. The target group may
         // have disappeared or its identifier may now resolve to another group.
-        if (!Object.ReferenceEquals(this.server.World.FindGroup(group.Identifier), group))
+        // During login, PlayerLoggedIn is dispatched immediately before the
+        // player is published in World.Players. Validate the freshly created
+        // private group by its owner reference instead of the world lookup.
+        bool isCurrentLoginGroup = onLogin &&
+          Object.ReferenceEquals(player.CurrentGroup, group) &&
+          group.ContainsPlayer(player);
+        if (!isCurrentLoginGroup &&
+            !Object.ReferenceEquals(this.server.World.FindGroup(group.Identifier), group))
         {
           Log.Warning("Rejected stale group join for {player} to group {group}.", player.Digest, group.Identifier);
           return Nothing.Resolved();
