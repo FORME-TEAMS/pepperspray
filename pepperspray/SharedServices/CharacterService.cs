@@ -75,6 +75,15 @@ namespace pepperspray.SharedServices
       }
     }
 
+    internal void CancelLogin(Character character)
+    {
+      if (character != null)
+      {
+        Character ignored;
+        this.loggedCharacters.TryRemove(character.Id, out ignored);
+      }
+    }
+
     internal void CheckName(string name)
     {
       if (!this.nameValidator.Validate(name))

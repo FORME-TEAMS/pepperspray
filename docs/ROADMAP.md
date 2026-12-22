@@ -632,3 +632,5 @@ PlayerHandle now maintains a monotonic-clock token bucket for incoming gameplay 
 ### Make player logout lifecycle idempotent
 
 PlayerHandle now serializes login/logout state transitions under a per-session lock. A logout claims the transition exactly once; concurrent KickPlayer, remote disconnect and stream-completion paths can no longer dispatch duplicate PlayerLoggedOff events or repeat online-time persistence. Termination closes the login transition gate, and a late login completion cannot reactivate a session after termination has begun. Login processing now checks that gate before associating the character or publishing the player as online. Source-only change; build and tests remain deferred.
+
+A follow-up cleanup removes a character from the in-memory logged-character index if the session's login transition loses a race with termination. This prevents a cancelled login from leaving a stale in-memory online character entry.

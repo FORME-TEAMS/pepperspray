@@ -152,6 +152,7 @@ namespace pepperspray.ChatServer.Protocol.Requests
 
       if (!sender.MarkLoggedIn())
       {
+        this.characterService.CancelLogin(this.character);
         return Nothing.Resolved();
       }
 
