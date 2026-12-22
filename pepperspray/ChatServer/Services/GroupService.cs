@@ -49,6 +49,7 @@ namespace pepperspray.ChatServer.Services
 
       PlayerHandle[] previousGroupPlayers = new PlayerHandle[] { };
       PlayerHandle[] otherPlayers;
+      PlayerHandle[] groupPlayersSnapshot;
       bool alreadyMember = false;
 
       lock (this.server)
@@ -66,6 +67,7 @@ namespace pepperspray.ChatServer.Services
         {
           alreadyMember = true;
           otherPlayers = new PlayerHandle[] { };
+          groupPlayersSnapshot = group.Players.ToArray();
         }
         else
         {
@@ -80,6 +82,7 @@ namespace pepperspray.ChatServer.Services
           otherPlayers = group.Players.ToArray();
           group.AddPlayer(player);
           player.CurrentGroup = group;
+          groupPlayersSnapshot = group.Players.ToArray();
         }
       }
 
@@ -95,7 +98,7 @@ namespace pepperspray.ChatServer.Services
       promises.Add(player.Stream.Write(Responses.MyGroup(group)));
       if (onLogin == false)
       {
-        promises.Add(player.Stream.Write(Responses.GroupList(group.Players)));
+        promises.Add(player.Stream.Write(Responses.GroupList(groupPlayersSnapshot)));
       }
 
       return new CombinedPromise<Nothing>(promises);
