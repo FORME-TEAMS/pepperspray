@@ -137,7 +137,7 @@ namespace pepperspray.CIO
                 {
                   if (!this.stopped)
                   {
-                    Log.Error("{server} end accept caught: {exception}", this.name, exception);
+                    Log.Error("{server} end accept failed ({exceptionType})", this.name, exception.GetType().Name);
                   }
                 }
                 finally
@@ -163,7 +163,7 @@ namespace pepperspray.CIO
                 break;
               }
 
-              Log.Error("{server} begin accept caught exception: {exception}", this.name, exception);
+              Log.Error("{server} begin accept failed ({exceptionType})", this.name, exception.GetType().Name);
               Thread.Sleep(100);
             }
           }
