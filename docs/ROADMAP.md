@@ -648,3 +648,8 @@ The player lifecycle now serializes login publication and logout completion unde
 ### Prevent stale token association after a cancelled login
 
 Moved token-to-character association into the ChatManager lifecycle critical section and added a second session-state check immediately before association. If remote disconnect or termination wins after the initial MarkLoggedIn call but before publication, the login continuation now removes the character from the in-memory logged-character index and returns without associating the token. If login wins the lock, association and PlayerLoggedIn publication complete before logout can claim the same lifecycle lock. Source-only change; build and tests remain deferred.
+
+
+### Reject chat login when its login-server token has expired
+
+Made token-to-character association atomic under the LoginServerListener lock and changed it to report whether the token still belongs to a registered client. The chat login flow now fails closed if the login-server client disconnected or its token mapping disappeared before association: it cancels the pending character index entry, runs the normal idempotent player logout transition, and terminates the chat stream instead of silently publishing an unauthenticated player. Source-only change; build and tests remain deferred.

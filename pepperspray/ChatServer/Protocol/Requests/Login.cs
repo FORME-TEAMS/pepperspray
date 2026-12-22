@@ -167,7 +167,17 @@ namespace pepperspray.ChatServer.Protocol.Requests
           return Nothing.Resolved();
         }
 
-        this.loginServer.AssociateCharacter(this.token, this.character);
+        if (!this.loginServer.AssociateCharacter(this.token, this.character))
+        {
+          // The login-server socket may have disappeared or been replaced
+          // while this chat login was being processed. Do not publish a
+          // player whose authentication token no longer has a live client.
+          this.characterService.CancelLogin(this.character);
+          server.PlayerLoggedOff(sender);
+          sender.Terminate(new ErrorException("terminated", "The login session is no longer available."));
+          return Nothing.Resolved();
+        }
+
         server.PlayerLoggedIn(sender);
       }
 

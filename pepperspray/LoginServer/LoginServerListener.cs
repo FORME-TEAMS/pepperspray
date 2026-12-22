@@ -320,15 +320,18 @@ namespace pepperspray.LoginServer
       }
     }
 
-    internal void AssociateCharacter(string token, Character character)
+    internal bool AssociateCharacter(string token, Character character)
     {
-      try
+      lock (this)
       {
-        var client = this.FindClient(token);
+        Client client;
+        if (!this.loggedClients.TryGetValue(token, out client))
+        {
+          return false;
+        }
+
         client.LoggedCharacter = character;
-      }
-      catch (NotFoundException)
-      { 
+        return true;
       }
     }
 
