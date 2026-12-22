@@ -149,6 +149,14 @@ namespace pepperspray.ChatServer.Game
       }
     }
 
+    internal bool IsLoginActive()
+    {
+      lock (this.lifecycleSync)
+      {
+        return this.IsLoggedIn && !this.logoutStarted;
+      }
+    }
+
     internal bool TryMarkLoggedOff()
     {
       lock (this.lifecycleSync)

@@ -638,3 +638,8 @@ A follow-up cleanup removes a character from the in-memory logged-character inde
 ### Finalize player sessions after remote socket closure
 
 The CoreServer stream completion path now invokes the idempotent PlayerLoggedOff transition even when the TCP peer has already closed the socket. Previously, remote EOF could make IsConnectionAlive false and skip logout persistence and World removal. Socket termination remains conditional on the connection still being alive, and connection tracking is removed afterward. This covers normal EOF and rejected input completion through the same cleanup path. Source-only change; build and tests remain deferred.
+
+
+### Serialize login publication against logout completion
+
+The player lifecycle now serializes login publication and logout completion under the ChatManager lock. Login publication rechecks the per-session lifecycle state immediately before dispatching the online event and adding the player to World; logout claims its idempotent transition, dispatches the offline event and removes the player while holding the same manager lock. This closes the race where a disconnect could remove a not-yet-published player and a late login continuation could then add that offline player back into World. The per-session lifecycle lock is acquired only while checking or claiming state, and is never held while acquiring the manager lock, preserving a consistent lock order. Source-only change; build and tests remain deferred.

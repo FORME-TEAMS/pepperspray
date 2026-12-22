@@ -310,26 +310,35 @@ namespace pepperspray.ChatServer
 
     internal void PlayerLoggedIn(PlayerHandle player)
     {
-      Log.Information("Player {player} logged in, connection {hash}/{endpoint}", player.Digest, player.Stream.ConnectionHash, player.Stream.ConnectionEndpoint);
-      this.DispatchEvent(new PlayerLoggedInEvent { Handle = player });
-
       lock (this)
       {
+        // Login publication and logout must share the same manager lock. A
+        // disconnect can otherwise dispatch PlayerLoggedOff before this
+        // method adds the player, leaving an offline session in World.
+        if (!player.IsLoginActive())
+        {
+          return;
+        }
+
+        Log.Information("Player {player} logged in, connection {hash}/{endpoint}", player.Digest, player.Stream.ConnectionHash, player.Stream.ConnectionEndpoint);
+        this.DispatchEvent(new PlayerLoggedInEvent { Handle = player });
         this.World.AddPlayer(player);
       }
     }
 
     internal void PlayerLoggedOff(PlayerHandle player)
     {
-      if (!player.TryMarkLoggedOff())
-      {
-        return;
-      }
-
-      Log.Information("Player {digest} logged off (connection {hash}/{endpoint})", player.Digest, player.Stream.ConnectionHash, player.Stream.ConnectionEndpoint);
-      this.DispatchEvent(new PlayerLoggedOffEvent { Handle = player });
       lock (this)
       {
+        // Serialize the state transition, event dispatch and World removal
+        // against login publication so the two lifecycle events stay ordered.
+        if (!player.TryMarkLoggedOff())
+        {
+          return;
+        }
+
+        Log.Information("Player {digest} logged off (connection {hash}/{endpoint})", player.Digest, player.Stream.ConnectionHash, player.Stream.ConnectionEndpoint);
+        this.DispatchEvent(new PlayerLoggedOffEvent { Handle = player });
         this.World.RemovePlayer(player);
       }
     }
