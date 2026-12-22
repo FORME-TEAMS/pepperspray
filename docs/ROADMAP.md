@@ -658,3 +658,8 @@ Made token-to-character association atomic under the LoginServerListener lock an
 ### Make LoginServer token reconnect single-owner and atomic
 
 Token reconnect now inherits the previous client's character association and replaces the token owner in one listener-lock transaction. The superseded socket is terminated after releasing the lock, avoiding a stale second connection continuing to issue commands or race a later registration. Its completion callback remains safe because removal is guarded by client identity. Source-only change; build and tests remain deferred.
+
+
+### Preserve successful token handoff when old-socket cleanup throws
+
+The token owner is committed before the superseded socket is terminated. Wrapped that cleanup in an exception boundary so an unexpected synchronous close failure is logged without turning the already-completed token handoff into an apparent login failure. The identity-checked completion cleanup still prevents the old client from removing the new owner. Source-only change; build and tests remain deferred.

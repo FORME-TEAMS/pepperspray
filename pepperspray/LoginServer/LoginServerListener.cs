@@ -118,7 +118,18 @@ namespace pepperspray.LoginServer
       // callback can safely remove itself without blocking registration.
       if (previousClient != null && !Object.ReferenceEquals(previousClient, client))
       {
-        previousClient.Terminate();
+        try
+        {
+          previousClient.Terminate();
+        }
+        catch (Exception exception)
+        {
+          // Registration has already moved to the new client. A failure to
+          // close the superseded socket must not make the new login appear
+          // unsuccessful or roll back the token owner.
+          Log.Warning("LoginServer could not immediately terminate a superseded client ({exceptionType}).",
+            exception.GetType().Name);
+        }
       }
 
       return true;
