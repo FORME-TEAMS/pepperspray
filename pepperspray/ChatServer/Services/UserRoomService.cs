@@ -128,35 +128,53 @@ namespace pepperspray.ChatServer.Services
 
     internal IPromise<Nothing> CloseRoom(UserRoom room)
     {
-      PlayerHandle[] lobbyPlayers = new PlayerHandle[] { };
-
+      PlayerHandle[] lobbyPlayers;
       lock (this.server)
       {
-        // Do not let a stale close request remove a different room that has
-        // since reused this identifier.
-        if (!Object.ReferenceEquals(this.server.World.FindUserRoom(room.Identifier), room))
+        if (room == null ||
+            !Object.ReferenceEquals(this.server.World.FindUserRoom(room.Identifier), room))
         {
-          Log.Warning("Ignoring stale close request for user room {identifier}", room.Identifier);
+          Log.Warning("Ignoring stale close request for user room {identifier}", room != null ? room.Identifier : "INVALID");
           return Nothing.Resolved();
         }
 
-        var lobby = this.server.World.FindLobby(room.Identifier);
-        if (lobby != null)
+        lobbyPlayers = this.CloseRoomUnderWorldLock(room);
+      }
+
+      // Detach membership under the world lock, but never start socket writes
+      // while holding it.
+      return lobbyPlayers.Length > 0
+        ? new CombinedPromise<Nothing>(lobbyPlayers.Select(player =>
+            player.Stream.Write(Responses.UserRoomClosed(room))))
+        : Nothing.Resolved();
+    }
+
+    private PlayerHandle[] CloseRoomUnderWorldLock(UserRoom room)
+    {
+      var lobby = room.Lobby;
+      PlayerHandle[] lobbyPlayers = new PlayerHandle[] { };
+
+      if (lobby != null)
+      {
+        lobbyPlayers = lobby.Players.ToArray();
+        foreach (var player in lobbyPlayers)
         {
-          lobbyPlayers = lobby.Players.ToArray();
+          lobby.RemovePlayer(player);
+          if (Object.ReferenceEquals(player.CurrentLobby, lobby))
+          {
+            player.CurrentLobby = null;
+          }
         }
 
-        this.server.World.RemoveUserRoom(room.Identifier);
+        if (Object.ReferenceEquals(this.server.World.FindLobby(lobby.Identifier), lobby))
+        {
+          this.server.World.RemoveLobby(lobby);
+        }
       }
 
-      if (lobbyPlayers.Count() > 0)
-      {
-        return new CombinedPromise<Nothing>(lobbyPlayers.Select(a => a.Stream.Write(Responses.UserRoomClosed(room))));
-      }
-      else
-      {
-        return Nothing.Resolved();
-      }
+      this.server.World.RemoveUserRoom(room.Identifier);
+      room.Lobby = null;
+      return lobbyPlayers;
     }
 
     internal bool TryCloseManagementRoom(string identifier, out string error, out IPromise<Nothing> notification)
@@ -181,12 +199,11 @@ namespace pepperspray.ChatServer.Services
           return false;
         }
 
-        var lobby = this.server.World.FindLobby(identifier);
-        lobbyPlayers = lobby != null ? lobby.Players.ToArray() : new PlayerHandle[] { };
-        this.server.World.RemoveUserRoom(identifier);
+        lobbyPlayers = this.CloseRoomUnderWorldLock(room);
       }
 
-      // Never initiate socket writes while holding the world lock.
+      // Membership is detached atomically with room removal; socket writes
+      // remain outside the world lock.
       notification = lobbyPlayers.Length > 0
         ? new CombinedPromise<Nothing>(lobbyPlayers.Select(player =>
             player.Stream.Write(Responses.UserRoomClosed(room))))
@@ -341,25 +358,34 @@ namespace pepperspray.ChatServer.Services
         });
       }
 
+      PlayerHandle[] remainingPlayers = new PlayerHandle[] { };
+      bool wasRemoved = false;
       lock (this.server)
       {
-        if (player.CurrentLobby != null && player.CurrentLobby.Identifier == userRoom.Identifier)
+        var lobby = player.CurrentLobby;
+        if (lobby != null &&
+            Object.ReferenceEquals(lobby.UserRoom, userRoom) &&
+            Object.ReferenceEquals(this.server.World.FindUserRoom(userRoom.Identifier), userRoom) &&
+            Object.ReferenceEquals(this.server.World.FindLobby(lobby.Identifier), lobby))
         {
-          var lobby = player.CurrentLobby;
           player.CurrentLobby = null;
-
           lobby.RemovePlayer(player);
-
-          return this.lobbyService.NotifyLobbyAboutLeavingPlayer(player, lobby)
-            .Then((a) => player.Stream.Write(Responses.UserRoomClosed(userRoom)));
-        }
-        else
-        {
-          Log.Debug("Player {name} is not currently in the target lobby ({identifier}), only timer added", player.Digest, userRoom.Identifier);
+          remainingPlayers = lobby.Players.ToArray();
+          wasRemoved = true;
         }
       }
 
-      return Nothing.Resolved();
+      if (!wasRemoved)
+      {
+        Log.Debug("Player {name} is not currently in the target room ({identifier}), only expulsion timer added", player.Digest, userRoom.Identifier);
+        return Nothing.Resolved();
+      }
+
+      var promises = remainingPlayers
+        .Select(other => other.Stream.Write(Responses.PlayerLeave(player)))
+        .ToList();
+      promises.Add(player.Stream.Write(Responses.UserRoomClosed(userRoom)));
+      return new CombinedPromise<Nothing>(promises);
     }
 
     public void PlayerLoggedIn(PlayerLoggedInEvent ev)

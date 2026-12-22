@@ -1,5 +1,7 @@
 # Pepperspray Remastered — Roadmap
 
+- [x] Close user rooms atomically with lobby membership cleanup: detach occupants and clear CurrentLobby before notifying clients, including management-triggered closure; expulsion now revalidates room/lobby identity and performs socket writes after releasing the world lock.
+
 - [x] Preserve login-time private-group publication: allow the newly initialized group to pass identity validation before the player is inserted into the world registry; make group lookup tolerate the logout transition's temporary null group, and observe lifecycle notification promises through ChatManager.Sink.
 
 - [x] Make lobby leave idempotent and identity-safe: stale leave events cannot clear a player's newer lobby or remove a replacement lobby with the same identifier; only emit the out-of-lobby response when the player remains outside a lobby.
