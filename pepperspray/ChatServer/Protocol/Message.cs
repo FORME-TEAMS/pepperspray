@@ -59,7 +59,24 @@ namespace pepperspray.ChatServer.Protocol
         description += ", fields=" + objectDictionary.Count;
       }
 
-      return String.Format("{0} ({1})", this.name, description);
+      // Event names are peer-controlled protocol data. Keep diagnostics bounded
+      // and single-line so malformed clients cannot inject log lines or create
+      // oversized log entries through an arbitrary event name.
+      var eventName = this.name ?? "unknown";
+      var safeName = new StringBuilder(Math.Min(eventName.Length, 64));
+      var nameLength = Math.Min(eventName.Length, 64);
+      for (var i = 0; i < nameLength; i++)
+      {
+        var character = eventName[i];
+        safeName.Append(Char.IsControl(character) ? '?' : character);
+      }
+
+      if (eventName.Length > 64)
+      {
+        safeName.Append("...");
+      }
+
+      return String.Format("{0} ({1})", safeName, description);
     }
   }
 }

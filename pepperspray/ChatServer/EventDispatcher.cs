@@ -36,11 +36,10 @@ namespace pepperspray.ChatServer
 
       if (request == null)
       {
-        Log.Warning("Failed to parse request from {name}/{hash}/{address}: {msg_name} \"{msg_data}\"",
+        Log.Warning("Failed to parse request from {name}/{hash}/{address}: {message}",
           client.Name,
           client.Stream.ConnectionHash,
           client.Stream.ConnectionEndpoint,
-          eventMsg.name,
           eventMsg.DebugDescription());
 
         return Nothing.Resolved();
@@ -48,11 +47,10 @@ namespace pepperspray.ChatServer
 
       if (!request.Validate(client, this.server))
       {
-        Log.Warning("Failed to validate request from {name}/{hash}/{address}: {msg_name} \"{msg_data}\"",
+        Log.Warning("Failed to validate request from {name}/{hash}/{address}: {message}",
           client.Name,
           client.Stream.ConnectionHash,
           client.Stream.ConnectionEndpoint,
-          eventMsg.name,
           eventMsg.DebugDescription());
 
         return Nothing.Resolved();

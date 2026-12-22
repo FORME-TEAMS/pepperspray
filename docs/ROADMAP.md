@@ -632,6 +632,10 @@ CIOSocket now limits each connection to 256 queued write operations and 1 MiB of
 
 All private, group, local and world chat send requests now reject null text and UTF-8 payloads larger than 8 KiB during request validation, before recipient fan-out, offline-message queuing, chat-action dispatch or currency processing. The limit is measured in encoded bytes rather than UTF-16 characters. Existing protocol event names and payload shapes are unchanged. This limit applies to chat-send requests only; other gameplay event payloads remain governed by the protocol frame limit. Source-only change; build and tests remain deferred.
 
+### Bound untrusted protocol event names in diagnostics
+
+Protocol event names are supplied by the remote peer. Message diagnostics now replace control characters, cap the displayed name at 64 characters and mark truncation. Parse/validation warning logs use this bounded description instead of logging the raw event name separately. Payload contents remain redacted. This prevents newline injection and oversized log entries without changing protocol parsing or wire compatibility. Source-only change; build and tests remain deferred.
+
 ### Apply per-connection gameplay event rate limiting
 
 PlayerHandle now maintains a monotonic-clock token bucket for incoming gameplay events: 60 events/second sustained with a burst allowance of 120. EventDispatcher checks the bucket before request parsing, validation, recipient lookup or service dispatch; excess events are dropped for that connection without logging each rejected frame. PING frames are handled in EventStream and are not charged against the gameplay-event budget. The limiter is per connection and does not change the wire protocol. Source-only change; build and tests remain deferred.
