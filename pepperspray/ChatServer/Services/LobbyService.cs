@@ -64,15 +64,49 @@ namespace pepperspray.ChatServer.Services
 
     internal IPromise<Nothing> Join(PlayerHandle player, Lobby lobby)
     {
-      PlayerHandle[] otherPlayers = null;
+      // Validation runs before Process. Re-check access here so a room access,
+      // friendship, or group change between those phases cannot authorize a
+      // stale join.
+      if (!this.PlayerCanJoinLobby(player, lobby))
+      {
+        Log.Warning("Rejected stale or unauthorized lobby join for {player} to {lobby}.",
+          player.Digest, lobby.Identifier);
+        return Nothing.Resolved();
+      }
+
+      PlayerHandle[] otherPlayers;
       lock (this.manager)
       {
-        otherPlayers = lobby.Players.ToArray();
+        // A room/lobby may have been closed and its identifier reused after
+        // validation. Never attach a player to an object no longer in World.
+        if (!Object.ReferenceEquals(this.manager.World.FindLobby(lobby.Identifier), lobby))
+        {
+          Log.Warning("Rejected lobby join for {player}: lobby {lobby} is no longer current.",
+            player.Digest, lobby.Identifier);
+          return Nothing.Resolved();
+        }
+
+        if (lobby.IsUserRoom &&
+            !Object.ReferenceEquals(this.manager.World.FindUserRoom(lobby.Identifier), lobby.UserRoom))
+        {
+          Log.Warning("Rejected lobby join for {player}: user room {lobby} is no longer current.",
+            player.Digest, lobby.Identifier);
+          return Nothing.Resolved();
+        }
+
+        if (Object.ReferenceEquals(player.CurrentLobby, lobby) && lobby.Players.Contains(player))
+        {
+          return Nothing.Resolved();
+        }
+
         if (player.CurrentLobby != null)
         {
           player.CurrentLobby.RemovePlayer(player);
         }
 
+        // Remove a stale duplicate before taking the notification snapshot.
+        lobby.RemovePlayer(player);
+        otherPlayers = lobby.Players.ToArray();
         lobby.AddPlayer(player);
         player.CurrentLobby = lobby;
       }
@@ -80,7 +114,7 @@ namespace pepperspray.ChatServer.Services
       var notifyExistingAboutNew = otherPlayers.Select(a => a.Stream.Write(Responses.NewPlayer(player)));
       var notifyNewAboutExisting = otherPlayers.Select(a => player.Stream.Write(Responses.NewPlayer(a)));
 
-      Log.Information("Player {sender} joined lobby {id}, total {total} players.", player.Digest, lobby.Identifier, otherPlayers.Count());
+      Log.Information("Player {sender} joined lobby {id}, total {total} players.", player.Digest, lobby.Identifier, otherPlayers.Length);
       this.manager.DispatchEvent(new PlayerJoinedLobbyEvent { Handle = player, Lobby = lobby });
 
       return player.Stream.Write(Responses.JoinedRoom(lobby))

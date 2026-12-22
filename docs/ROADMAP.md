@@ -1,5 +1,7 @@
 # Pepperspray Remastered — Roadmap
 
+- [x] Revalidate lobby access and world-object identity during join processing; reject stale room/lobby references, make same-lobby joins idempotent, and prevent duplicate player entries before notification snapshots. Build and runtime validation remain deferred to the planned test phase.
+
 - [x] Make the paid room-priority operation revalidate the current room and serialize the currency debit with its priority-state transition under the world lock; stale/duplicate requests no longer charge for an already-prioritized or replaced room. Build and runtime validation remain deferred to the planned test phase.
 
 - [x] Apply a per-connection token bucket to incoming gameplay event frames (120-event burst, refilling at 20 events/second); reject over-limit streams while leaving Ping frames exempt. Build and runtime validation remain deferred to the planned test phase.
