@@ -26,6 +26,9 @@ namespace pepperspray.ChatServer.Services
     private ChatManager manager;
     private UserRoomService userRoomService;
     private ConcurrentDictionary<PlayerHandle, ConcurrentDictionary<string, DateTime>> chatPlayerDates = new ConcurrentDictionary<PlayerHandle, ConcurrentDictionary<string, DateTime>>();
+    // Version each membership transition so delayed network completions cannot
+    // send a stale out-of-lobby response after a later join/leave cycle.
+    private Dictionary<PlayerHandle, long> membershipVersions = new Dictionary<PlayerHandle, long>();
 
     public void Inject()
     {
@@ -128,6 +131,7 @@ namespace pepperspray.ChatServer.Services
         otherPlayers = lobby.Players.ToArray();
         lobby.AddPlayer(player);
         player.CurrentLobby = lobby;
+        this.AdvanceMembershipVersionUnderWorldLock(player);
       }
 
       var notifyExistingAboutNew = otherPlayers.Select(a => a.Stream.Write(Responses.NewPlayer(player)));
@@ -151,6 +155,8 @@ namespace pepperspray.ChatServer.Services
 
       bool wasMember;
       bool wasCurrentLobby;
+      long leaveVersion;
+      PlayerHandle[] remainingPlayers;
       lock (this.manager)
       {
         wasMember = lobby.Players.Contains(player);
@@ -163,6 +169,18 @@ namespace pepperspray.ChatServer.Services
         {
           player.CurrentLobby = null;
         }
+
+        if (wasMember || wasCurrentLobby)
+        {
+          leaveVersion = this.AdvanceMembershipVersionUnderWorldLock(player);
+        }
+        else
+        {
+          leaveVersion = this.GetMembershipVersionUnderWorldLock(player);
+        }
+
+        // Snapshot recipients at the same transition that removes membership.
+        remainingPlayers = lobby.Players.ToArray();
 
         // Do not let a stale lobby instance remove a replacement with the
         // same identifier from the world registry.
@@ -182,17 +200,39 @@ namespace pepperspray.ChatServer.Services
       this.manager.DispatchEvent(new PlayerLeftLobbyEvent { Handle = player, Lobby = lobby });
 
       var notify = wasMember
-        ? this.NotifyLobbyAboutLeavingPlayer(player, lobby)
+        ? new CombinedPromise<Nothing>(remainingPlayers.Select(other => other.Stream.Write(Responses.PlayerLeave(player))))
         : Nothing.Resolved();
 
       return notify.Then(_ =>
       {
-        // A concurrent join may have completed while notifications were in
-        // flight. Never send an out-of-lobby response for that newer session.
-        return player.CurrentLobby == null
-          ? player.Stream.Write(Responses.JoinedLobby())
-          : Nothing.Resolved();
+        // A later membership transition (including join followed by leave)
+        // invalidates this completion even if CurrentLobby is null again.
+        lock (this.manager)
+        {
+          if (this.GetMembershipVersionUnderWorldLock(player) != leaveVersion ||
+              player.CurrentLobby != null)
+          {
+            return Nothing.Resolved();
+          }
+        }
+
+        return player.Stream.Write(Responses.JoinedLobby());
       });
+    }
+
+    private long AdvanceMembershipVersionUnderWorldLock(PlayerHandle player)
+    {
+      long current;
+      this.membershipVersions.TryGetValue(player, out current);
+      var next = current == Int64.MaxValue ? 1 : current + 1;
+      this.membershipVersions[player] = next;
+      return next;
+    }
+
+    private long GetMembershipVersionUnderWorldLock(PlayerHandle player)
+    {
+      long current;
+      return this.membershipVersions.TryGetValue(player, out current) ? current : 0;
     }
 
     internal IPromise<Nothing> NotifyLobbyAboutLeavingPlayer(PlayerHandle player, Lobby lobby)

@@ -12,6 +12,8 @@
 
 - [x] Make lobby logout cleanup snapshot-safe: ignore malformed logout events, capture the departing player's exact lobby under the world lock, and dispatch the leave operation after releasing the lock; reject null player/lobby access checks.
 
+- [x] Version lobby membership transitions and snapshot leave recipients atomically: a delayed leave completion cannot send an obsolete JoinedLobby response after a later join/leave cycle, and players joining after the departure are excluded from the old leave notification.
+
 - [x] Close user rooms atomically with lobby membership cleanup: detach occupants and clear CurrentLobby before notifying clients, including management-triggered closure; expulsion now revalidates room/lobby identity and performs socket writes after releasing the world lock.
 
 - [x] Preserve login-time private-group publication: allow the newly initialized group to pass identity validation before the player is inserted into the world registry; make group lookup tolerate the logout transition's temporary null group, and observe lifecycle notification promises through ChatManager.Sink.
