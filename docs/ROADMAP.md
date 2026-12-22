@@ -11,6 +11,7 @@
 
 - [x] Dispose the per-connection CIO input-stream wait handle when the stream exits, including exceptional reactor termination.
 - [x] Serialize CIO listener bind, accept-loop socket capture, and stop so a concurrent startup/shutdown cannot leak a listening socket.
+- [x] Propagate unexpected CIO listener accept-reactor failures to incoming-connection subscribers instead of leaving the multi-promise pending indefinitely.
 ## Approved architecture (2026-12-14)
 
 | Decision | Approved choice | Notes |

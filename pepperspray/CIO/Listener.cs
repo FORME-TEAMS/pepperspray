@@ -170,6 +170,14 @@ namespace pepperspray.CIO
         }
 
         Log.Information("{server} TCP accept loop stopped.", this.name);
+      }).Catch(exception =>
+      {
+        // Surface an unexpected reactor failure to accept-loop subscribers.
+        // Without rejection, callers can wait forever for connections that
+        // this listener can no longer accept.
+        Log.Error("{server} TCP accept reactor crashed ({exceptionType}); rejecting incoming stream",
+          this.name, exception.GetType().Name);
+        promise.Reject(exception);
       });
 
       return promise;
