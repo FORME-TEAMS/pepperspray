@@ -25,7 +25,7 @@ namespace pepperspray.ChatServer.Services
 
       internal bool HasExpired()
       {
-        return DateTime.Now - this.UntilDate > TimeSpan.Zero;
+        return DateTime.UtcNow >= this.UntilDate;
       }
     }
 
@@ -354,7 +354,7 @@ namespace pepperspray.ChatServer.Services
         {
           UserId = player.User.Id,
           UserRoom = userRoom,
-          UntilDate = DateTime.Now + duration,
+          UntilDate = DateTime.UtcNow + duration,
         });
       }
 
@@ -427,7 +427,9 @@ namespace pepperspray.ChatServer.Services
     {
       lock(this)
       {
-        foreach (var entry in this.expelRecords)
+        // Iterate over a snapshot because empty per-account buckets are also
+        // removed. This keeps the cache bounded after many distinct expulsions.
+        foreach (var entry in this.expelRecords.ToArray())
         {
           foreach (var record in new List<ExpelRecord>(entry.Value))
           {
@@ -436,6 +438,11 @@ namespace pepperspray.ChatServer.Services
               Log.Verbose("Cleanup - removing expel record of {id} at {userroom} - expired", entry.Key, record.UserRoom.Identifier);
               entry.Value.Remove(record);
             }
+          }
+
+          if (entry.Value.Count == 0)
+          {
+            this.expelRecords.Remove(entry.Key);
           }
         }
       }

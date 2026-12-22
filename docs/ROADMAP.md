@@ -1,5 +1,7 @@
 # Pepperspray Remastered — Roadmap
 
+- [x] Prevent World.AddUserRoom from silently replacing a registered room with the same identifier; duplicate registrations are rejected without orphaning the existing lobby. Expulsion expiry now uses UTC timestamps and removes empty per-account cache buckets to prevent unbounded key retention.
+
 - [x] Close user rooms atomically with lobby membership cleanup: detach occupants and clear CurrentLobby before notifying clients, including management-triggered closure; expulsion now revalidates room/lobby identity and performs socket writes after releasing the world lock.
 
 - [x] Preserve login-time private-group publication: allow the newly initialized group to pass identity validation before the player is inserted into the world registry; make group lookup tolerate the logout transition's temporary null group, and observe lifecycle notification promises through ChatManager.Sink.

@@ -148,9 +148,28 @@ namespace pepperspray.ChatServer.Game
 
     internal void AddUserRoom(UserRoom room)
     {
-      Log.Information("Adding user room {id}/{name} from {player_name}", room.Identifier, room.Name, room.OwnerName);
+      if (room == null || String.IsNullOrWhiteSpace(room.Identifier))
+      {
+        Log.Warning("Rejected user room registration with an empty identifier.");
+        return;
+      }
 
-      this.userRooms[room.Identifier] = room;
+      UserRoom current;
+      if (this.userRooms.TryGetValue(room.Identifier, out current))
+      {
+        if (Object.ReferenceEquals(current, room))
+        {
+          return;
+        }
+
+        // A caller must explicitly close the existing room before reusing its
+        // identifier. Never orphan its lobby or silently replace its owner.
+        Log.Warning("Rejected duplicate user room registration {id} from {player_name}; an existing room is still registered.", room.Identifier, room.OwnerName);
+        return;
+      }
+
+      Log.Information("Adding user room {id}/{name} from {player_name}", room.Identifier, room.Name, room.OwnerName);
+      this.userRooms.Add(room.Identifier, room);
     }
 
     internal void RemoveUserRoom(string identifier)
