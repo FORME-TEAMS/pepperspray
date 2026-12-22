@@ -36,17 +36,36 @@ namespace pepperspray.ChatServer.Services
 
     public void PlayerLoggedOff(PlayerLoggedOffEvent ev)
     {
+      if (ev == null || ev.Handle == null)
+      {
+        return;
+      }
+
       // Do not retain disconnected PlayerHandle instances in the slowmode cache.
       this.chatPlayerDates.TryRemove(ev.Handle, out _);
 
-      if (ev.Handle.CurrentLobby != null)
+      Lobby lobbyAtLogout;
+      lock (this.manager)
       {
-        this.manager.Sink(this.Leave(ev.Handle, ev.Handle.CurrentLobby));
+        // Capture the exact lobby associated with this logout transition.
+        // Leave rechecks identity under the same world lock and will not clear
+        // a newer lobby assignment if a reconnect/join races this callback.
+        lobbyAtLogout = ev.Handle.CurrentLobby;
+      }
+
+      if (lobbyAtLogout != null)
+      {
+        this.manager.Sink(this.Leave(ev.Handle, lobbyAtLogout));
       }
     }
 
     internal bool PlayerCanJoinLobby(PlayerHandle player, Lobby lobby)
     {
+      if (player == null || lobby == null)
+      {
+        return false;
+      }
+
       if (player.AdminOptions.HasFlag(AdminFlags.RoomManagement))
       {
         return true;
