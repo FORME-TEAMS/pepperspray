@@ -6,6 +6,8 @@
 
 - [x] Make user-room removal reference-safe for lifecycle operations: closing an old room instance can no longer remove a newer room registered under the same identifier. Keep the identifier-only overload for legacy call sites; the close path now uses the identity-aware overload.
 
+- [x] Fail closed on conflicting room/lobby associations during lobby lookup: reconcile only live matching objects, reject a second live lobby for one room, clear stale room references, and make LobbyJoin reject a null result rather than proceeding to access checks.
+
 - [x] Close user rooms atomically with lobby membership cleanup: detach occupants and clear CurrentLobby before notifying clients, including management-triggered closure; expulsion now revalidates room/lobby identity and performs socket writes after releasing the world lock.
 
 - [x] Preserve login-time private-group publication: allow the newly initialized group to pass identity validation before the player is inserted into the world registry; make group lookup tolerate the logout transition's temporary null group, and observe lifecycle notification promises through ChatManager.Sink.

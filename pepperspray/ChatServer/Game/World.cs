@@ -33,10 +33,40 @@ namespace pepperspray.ChatServer.Game
 
     internal Lobby FindOrCreateLobby(string identifier)
     {
+      if (String.IsNullOrWhiteSpace(identifier))
+      {
+        Log.Warning("Rejected lobby lookup with an empty identifier.");
+        return null;
+      }
+
       var lobby = this.FindLobby(identifier);
       var room = this.FindUserRoom(identifier);
 
-      if (lobby == null)
+      if (lobby != null && room != null)
+      {
+        // A registered lobby must never silently point at a different room,
+        // and a room must not be attached to two live lobby instances.
+        if (lobby.UserRoom != null && !Object.ReferenceEquals(lobby.UserRoom, room))
+        {
+          Log.Warning("Rejected lobby lookup for {identifier}: lobby is linked to a different user room.", identifier);
+          return null;
+        }
+
+        if (room.Lobby != null && !Object.ReferenceEquals(room.Lobby, lobby))
+        {
+          var registeredRoomLobby = this.FindLobby(room.Lobby.Identifier);
+          if (Object.ReferenceEquals(registeredRoomLobby, room.Lobby))
+          {
+            Log.Warning("Rejected lobby lookup for {identifier}: user room is already linked to another live lobby.", identifier);
+            return null;
+          }
+        }
+
+        lobby.UserRoom = room;
+        lobby.RadioURL = room.RadioURL;
+        room.Lobby = lobby;
+      }
+      else if (lobby == null)
       {
         lobby = this.CreateLobby(identifier);
         if (room != null)
@@ -45,6 +75,14 @@ namespace pepperspray.ChatServer.Game
           lobby.UserRoom = room;
           room.Lobby = lobby;
         }
+      }
+      else if (lobby.UserRoom != null &&
+               !Object.ReferenceEquals(this.FindUserRoom(lobby.UserRoom.Identifier), lobby.UserRoom))
+      {
+        // Do not leave an orphaned room reference that could grant stale
+        // access through Lobby.IsUserRoom.
+        lobby.UserRoom = null;
+        lobby.RadioURL = null;
       }
 
       return lobby;

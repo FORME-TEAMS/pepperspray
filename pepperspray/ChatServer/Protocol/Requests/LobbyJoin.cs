@@ -50,7 +50,9 @@ namespace pepperspray.ChatServer.Protocol.Requests
         this.lobby = server.World.FindOrCreateLobby(this.lobbyIdentifier);
       }
 
-      return lobbyService.PlayerCanJoinLobby(sender, this.lobby);
+      // World can reject a conflicting/stale room-to-lobby association.
+      // Fail closed rather than passing a null lobby into access checks.
+      return this.lobby != null && lobbyService.PlayerCanJoinLobby(sender, this.lobby);
     }
 
     internal override IPromise<Nothing> Process(PlayerHandle sender, ChatManager server)
