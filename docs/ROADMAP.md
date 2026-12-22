@@ -25,6 +25,8 @@
 
 - [x] Revalidate group identity at join time, normalize membership to prevent duplicate entries, and move group notification socket writes outside the world lock for both join and leave operations.
 
+- [x] Make group membership mutations remove all duplicate entries for a character identity; reject delayed join/leave requests after logout and always run the locked logout detach path.
+
 - [x] Revalidate lobby access and world-object identity during join processing; reject stale room/lobby references, make same-lobby joins idempotent, and prevent duplicate player entries before notification snapshots. Build and runtime validation remain deferred to the planned test phase.
 
 - [x] Make the paid room-priority operation revalidate the current room and serialize the currency debit with its priority-state transition under the world lock; stale/duplicate requests no longer charge for an already-prioritized or replaced room. Build and runtime validation remain deferred to the planned test phase.

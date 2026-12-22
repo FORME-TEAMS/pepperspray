@@ -19,20 +19,31 @@ namespace pepperspray.ChatServer.Game
 
     internal void AddPlayer(PlayerHandle player)
     {
+      if (player == null)
+      {
+        return;
+      }
+
+      // PlayerHandle equality represents the character identity. Remove every
+      // previous entry for that identity before publishing the current handle.
+      this.Players.RemoveAll(existing => Object.Equals(existing, player));
       this.Players.Add(player);
     }
 
     internal void RemovePlayer(PlayerHandle player)
     {
-      if (this.Players.Contains(player))
+      if (player == null)
       {
-        this.Players.Remove(player);
+        return;
       }
+
+      // Remove all legacy duplicates, not just the first matching entry.
+      this.Players.RemoveAll(existing => Object.Equals(existing, player));
     }
 
     internal bool ContainsPlayer(PlayerHandle player)
     {
-      return this.Players.Contains(player);
+      return player != null && this.Players.Exists(existing => Object.Equals(existing, player));
     }
   }
 }

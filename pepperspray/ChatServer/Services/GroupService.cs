@@ -28,18 +28,26 @@ namespace pepperspray.ChatServer.Services
 
     public void PlayerLoggedIn(PlayerLoggedInEvent ev)
     {
+      if (ev == null || ev.Handle == null || !ev.Handle.IsLoginActive())
+      {
+        return;
+      }
+
       this.ResetGroup(ev.Handle);
       this.server.Sink(this.JoinGroup(ev.Handle, ev.Handle.CurrentGroup, true));
     }
 
     public void PlayerLoggedOff(PlayerLoggedOffEvent ev)
     {
-      if (ev.Handle.CurrentGroup != null)
+      if (ev == null || ev.Handle == null)
       {
-        // A disconnected player has no client to receive a replacement
-        // private-group response; detach it without allocating an orphan group.
-        this.server.Sink(this.LeaveGroup(ev.Handle, true));
+        return;
       }
+
+      // LeaveGroup rechecks CurrentGroup under the world lock. Invoke it even
+      // when the initial state appears empty so a concurrent stale join cannot
+      // leave an offline handle attached to a group.
+      this.server.Sink(this.LeaveGroup(ev.Handle, true));
     }
 
     internal IPromise<Nothing> JoinGroup(PlayerHandle player, Group group, bool onLogin = false)
@@ -56,6 +64,13 @@ namespace pepperspray.ChatServer.Services
 
       lock (this.server)
       {
+        // A request validated before logout must not reattach an inactive
+        // PlayerHandle after the logout event has detached it.
+        if (!player.IsLoginActive())
+        {
+          return Nothing.Resolved();
+        }
+
         // Validation and processing are separate phases. The target group may
         // have disappeared or its identifier may now resolve to another group.
         // During login, PlayerLoggedIn is dispatched immediately before the
@@ -120,6 +135,13 @@ namespace pepperspray.ChatServer.Services
 
       lock (this.server)
       {
+        // Ignore a leave request that was validated before the player logged
+        // off; only the explicit logout path may mutate inactive membership.
+        if (!onLogout && !player.IsLoginActive())
+        {
+          return Nothing.Resolved();
+        }
+
         var previousGroup = player.CurrentGroup;
         if (previousGroup != null)
         {
