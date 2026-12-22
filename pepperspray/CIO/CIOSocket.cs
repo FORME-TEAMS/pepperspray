@@ -1,6 +1,5 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.IO;
 using System.Linq;
 using System.Net;
@@ -81,33 +80,35 @@ namespace pepperspray.CIO
           Log.Debug("{server} starting input stream for {hash}", this.name, this.ConnectionHash);
           while (run)
           {
-          sync.Reset();
-          this.readPacket().Then(value =>
-          {
-            if (value.Count() == 0)
+            sync.Reset();
+            this.readPacket().Then(value =>
             {
-              run = false;
-              Log.Debug("{server} received empty response from {hash}, terminating.", this.name, this.ConnectionHash);
-              promise.Reject(new EmptyPacketException());
-            } else { 
-              promise.SingleResolve(value);
-            }
+              if (value.Count() == 0)
+              {
+                run = false;
+                Log.Debug("{server} received empty response from {hash}, terminating.", this.name, this.ConnectionHash);
+                promise.Reject(new EmptyPacketException());
+              }
+              else
+              {
+                promise.SingleResolve(value);
+              }
 
-            sync.Set();
-          }).Catch(ex =>
-          {
-            Log.Debug("{server} readPacket() from {hash} rejected.", this.name, this.ConnectionHash);
-            run = false;
-            promise.Reject(ex);
-            sync.Set();
-          });
+              sync.Set();
+            }).Catch(ex =>
+            {
+              Log.Debug("{server} readPacket() from {hash} rejected.", this.name, this.ConnectionHash);
+              run = false;
+              promise.Reject(ex);
+              sync.Set();
+            });
 
             sync.WaitOne();
           }
         }
 
         Log.Debug("{server} input stream for {hash} ended", this.name, this.ConnectionHash);
-      }).Catch(ex => 
+      }).Catch(ex =>
       {
         // A reactor-level failure must reach stream subscribers as well.
         // Logging alone leaves consumers waiting forever for another packet.
