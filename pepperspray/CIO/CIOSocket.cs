@@ -69,18 +69,18 @@ namespace pepperspray.CIO
 
     public IMultiPromise<byte[]> InputStream()
     {
-      var watch = new Stopwatch(); ;
-      watch.Start();
-
       var promise = new MultiPromise<byte[]>();
       CIOReactor.Spawn(this.name + "_inputStreamOf" + this.ConnectionHash, true, () =>
       {
-        var sync = new ManualResetEvent(false);
-        var run = true;
-
-        Log.Debug("{server} starting input stream for {hash}", this.name, this.ConnectionHash);
-        while (run)
+        // Release the wait handle when the stream completes or the reactor
+        // exits exceptionally; every accepted socket otherwise retains one.
+        using (var sync = new ManualResetEvent(false))
         {
+          var run = true;
+
+          Log.Debug("{server} starting input stream for {hash}", this.name, this.ConnectionHash);
+          while (run)
+          {
           sync.Reset();
           this.readPacket().Then(value =>
           {
@@ -102,7 +102,8 @@ namespace pepperspray.CIO
             sync.Set();
           });
 
-          sync.WaitOne();
+            sync.WaitOne();
+          }
         }
 
         Log.Debug("{server} input stream for {hash} ended", this.name, this.ConnectionHash);
