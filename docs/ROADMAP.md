@@ -13,6 +13,7 @@
 - [x] Serialize CIO listener bind, accept-loop socket capture, and stop so a concurrent startup/shutdown cannot leak a listening socket.
 - [x] Propagate unexpected CIO listener accept-reactor failures to incoming-connection subscribers instead of leaving the multi-promise pending indefinitely.
 - [x] Redact exception messages from CIO accept-loop and reactor-thread diagnostics while preserving the original exception on rejected promises for callers.
+- [x] Redact exception messages from Promise callback-failure and duplicate-rejection diagnostics; rejection objects remain unchanged for subscribers.
 ## Approved architecture (2026-12-14)
 
 | Decision | Approved choice | Notes |

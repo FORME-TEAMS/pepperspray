@@ -366,7 +366,7 @@ namespace RSG
         }
         catch (Exception ex)
         {
-          Log.Error("Promise {promise} rejected due to unhandled exception: {exception}", this, ex);
+          Log.Error("Promise {promise} rejected due to unhandled callback ({exceptionType})", this, ex.GetType().Name);
           rejectable.Reject(ex);
         }
       }
@@ -448,7 +448,7 @@ namespace RSG
       {
         if (CurState != PromiseState.Pending)
         {
-          Log.Error("Promise rejected multiple times (exception {ex})", ex);
+          Log.Warning("Promise rejected multiple times ({exceptionType})", ex.GetType().Name);
           return;
           /*
           throw new PromiseStateException(
