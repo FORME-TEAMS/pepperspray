@@ -180,7 +180,7 @@ namespace pepperspray.ChatServer.Services
         }
       }
 
-      this.server.World.RemoveUserRoom(room.Identifier);
+      this.server.World.RemoveUserRoom(room);
       room.Lobby = null;
       return lobbyPlayers;
     }

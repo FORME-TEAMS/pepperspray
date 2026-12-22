@@ -172,6 +172,28 @@ namespace pepperspray.ChatServer.Game
       this.userRooms.Add(room.Identifier, room);
     }
 
+    internal void RemoveUserRoom(UserRoom room)
+    {
+      if (room == null)
+      {
+        return;
+      }
+
+      UserRoom current;
+      if (this.userRooms.TryGetValue(room.Identifier, out current) &&
+          Object.ReferenceEquals(current, room))
+      {
+        Log.Information("Removing user room {id}", room.Identifier);
+        this.userRooms.Remove(room.Identifier);
+      }
+      else
+      {
+        Log.Warning("Ignoring stale user room removal for {id}; the registered instance is missing or has been replaced.", room.Identifier);
+      }
+    }
+
+    // Identifier-only removal is retained for legacy callers. Lifecycle code
+    // should use the identity-aware overload above.
     internal void RemoveUserRoom(string identifier)
     {
       if (this.userRooms.ContainsKey(identifier))
@@ -181,7 +203,7 @@ namespace pepperspray.ChatServer.Game
       }
       else
       {
-        Log.Warning("Cound't remove user room - {id} doesn't exist", identifier);
+        Log.Warning("Couldn't remove user room - {id} doesn't exist", identifier);
       }
     }
 
