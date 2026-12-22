@@ -13,6 +13,7 @@ namespace pepperspray.CIO
   {
     private Socket listener;
     private readonly string name;
+    private readonly object lifecycleSync = new object();
     private volatile bool stopped;
 
     public CIOListener(string name)
@@ -22,43 +23,51 @@ namespace pepperspray.CIO
 
     public CIOListener Bind(IPAddress addr, int port)
     {
-      if (this.listener != null)
+      lock (this.lifecycleSync)
       {
-        throw new InvalidOperationException("Listener has already been bound.");
-      }
+        if (this.listener != null)
+        {
+          throw new InvalidOperationException("Listener has already been bound.");
+        }
 
-      if (this.stopped)
-      {
-        throw new ObjectDisposedException(this.name);
-      }
+        if (this.stopped)
+        {
+          throw new ObjectDisposedException(this.name);
+        }
 
-      Log.Information("Binding {server} to {addr}:{port}", name, addr, port);
-      this.listener = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
-      try
-      {
-        this.listener.Bind(new IPEndPoint(addr, port));
-        this.listener.Listen(100);
-      }
-      catch
-      {
-        this.listener.Dispose();
-        this.listener = null;
-        throw;
-      }
+        Log.Information("Binding {server} to {addr}:{port}", name, addr, port);
+        var socket = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
+        try
+        {
+          socket.Bind(new IPEndPoint(addr, port));
+          socket.Listen(100);
+          this.listener = socket;
+        }
+        catch
+        {
+          socket.Dispose();
+          throw;
+        }
 
-      return this;
+        return this;
+      }
     }
 
     internal void Stop()
     {
-      if (this.stopped)
+      Socket socket;
+      lock (this.lifecycleSync)
       {
-        return;
+        if (this.stopped)
+        {
+          return;
+        }
+
+        this.stopped = true;
+        socket = this.listener;
+        this.listener = null;
       }
 
-      this.stopped = true;
-      var socket = this.listener;
-      this.listener = null;
       if (socket != null)
       {
         try
@@ -78,13 +87,23 @@ namespace pepperspray.CIO
 
     public IMultiPromise<CIOSocket> Incoming()
     {
-      if (this.listener == null)
+      Socket listeningSocket;
+      lock (this.lifecycleSync)
       {
-        throw new InvalidOperationException("Listener must be bound before accepting connections.");
+        if (this.stopped)
+        {
+          throw new ObjectDisposedException(this.name);
+        }
+
+        if (this.listener == null)
+        {
+          throw new InvalidOperationException("Listener must be bound before accepting connections.");
+        }
+
+        listeningSocket = this.listener;
       }
 
       var promise = new MultiPromise<CIOSocket>();
-      var listeningSocket = this.listener;
       CIOReactor.Spawn(this.name + "_incomingConnections", true, () =>
       {
         Log.Information("{server} listening for connections", this.name);
