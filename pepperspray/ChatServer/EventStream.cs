@@ -29,6 +29,32 @@ namespace pepperspray.ChatServer
     private byte[] slidingBuffer;
     private const int SlidingBufferLimit = 65534;
 
+    // Bound gameplay event dispatch per connection while allowing short bursts.
+    // Ping frames remain exempt so normal keep-alive traffic is unaffected.
+    private const double EventBurstCapacity = 120;
+    private const double EventRefillPerSecond = 20;
+    private double availableEventTokens = EventBurstCapacity;
+    private long lastEventTokenTimestamp = Stopwatch.GetTimestamp();
+
+    private bool TryConsumeEventToken()
+    {
+      var now = Stopwatch.GetTimestamp();
+      var elapsedSeconds = (now - this.lastEventTokenTimestamp) / (double)Stopwatch.Frequency;
+      this.lastEventTokenTimestamp = now;
+
+      this.availableEventTokens = Math.Min(
+        EventBurstCapacity,
+        this.availableEventTokens + Math.Max(0, elapsedSeconds) * EventRefillPerSecond);
+
+      if (this.availableEventTokens < 1)
+      {
+        return false;
+      }
+
+      this.availableEventTokens -= 1;
+      return true;
+    }
+
     internal EventStream(CIOSocket socket)
     {
       this.socket = socket;
@@ -84,6 +110,14 @@ namespace pepperspray.ChatServer
           try
           {
             ev = Parser.ParseMessage(this.slidingBuffer, seekTo, out seekTo);
+            if (ev != null && ev.Type == Message.MessageType.Event && !this.TryConsumeEventToken())
+            {
+              Log.Warning("EventStream {hash} rejected gameplay event traffic above the per-connection rate limit.", this.ConnectionHash);
+              this.slidingBuffer = new byte[0];
+              promise.Reject(new InvalidDataException("Incoming gameplay event rate limit exceeded."));
+              return;
+            }
+
             if (ev != null)
             {
               this.LastCommunicationDate = DateTime.Now;

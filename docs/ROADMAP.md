@@ -1,5 +1,7 @@
 # Pepperspray Remastered — Roadmap
 
+- [x] Apply a per-connection token bucket to incoming gameplay event frames (120-event burst, refilling at 20 events/second); reject over-limit streams while leaving Ping frames exempt. Build and runtime validation remain deferred to the planned test phase.
+
 **Roadmap version:** 2.0  
 **Status:** Management web backend implemented in source on `feature/chat-runtime-reliability` (loopback-only, read-only, port 8050; build/runtime validation deliberately deferred); Windows .NET 8 build PASS; owner LegacyAssemblyTest PASS; owner main-server startup PASS; owner loopback smoke test PASS (3/3); owner MariaDB adapter/service harness PASS (47/47); Windows CI run #145 PASS at `268eb9a2df1bd9e80b079515b865e8583887f3b1`. The disposable main-process LoginServer/MariaDB integration probe builds successfully but still awaits owner execution; CoreServer client login and two-client protocol compatibility remain pending  
 **Legacy baseline:** `master` at `e6afef4a49666d6c45630d3844a96dbb2328d414`  
