@@ -7,6 +7,8 @@
 **Server OS:** Windows only  
 **Project owner/operator:** FORME-TEAMS
 
+- [x] Propagate CIO input-stream reactor failures to subscribers so connection handlers can complete cleanup instead of waiting indefinitely.
+
 ## Approved architecture (2026-12-14)
 
 | Decision | Approved choice | Notes |

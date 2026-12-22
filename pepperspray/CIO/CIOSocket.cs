@@ -108,7 +108,11 @@ namespace pepperspray.CIO
         Log.Debug("{server} input stream for {hash} ended", this.name, this.ConnectionHash);
       }).Catch(ex => 
       {
-        Log.Error("{server} input stream for {hash} crashed, rejecting its promise", this.name, this.ConnectionHash);
+        // A reactor-level failure must reach stream subscribers as well.
+        // Logging alone leaves consumers waiting forever for another packet.
+        Log.Error("{server} input stream for {hash} crashed ({exceptionType}), rejecting its promise",
+          this.name, this.ConnectionHash, ex.GetType().Name);
+        promise.Reject(ex);
       });
 
       return promise;
