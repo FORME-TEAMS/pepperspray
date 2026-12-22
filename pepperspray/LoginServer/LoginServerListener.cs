@@ -94,8 +94,9 @@ namespace pepperspray.LoginServer
       }
     }
 
-    private bool TryRegisterToken(string token, Client client)
+    private bool TryRegisterToken(string token, Client client, bool inheritCharacter = false)
     {
+      Client previousClient = null;
       lock (this)
       {
         if (this.stopping || !this.activeClients.Contains(client))
@@ -103,9 +104,24 @@ namespace pepperspray.LoginServer
           return false;
         }
 
+        this.loggedClients.TryGetValue(token, out previousClient);
+        if (inheritCharacter && previousClient != null)
+        {
+          client.LoggedCharacter = previousClient.LoggedCharacter;
+        }
+
         this.loggedClients[token] = client;
-        return true;
       }
+
+      // A token has exactly one active LoginServer socket. Terminate a
+      // superseded connection outside the listener lock so its completion
+      // callback can safely remove itself without blocking registration.
+      if (previousClient != null && !Object.ReferenceEquals(previousClient, client))
+      {
+        previousClient.Terminate();
+      }
+
+      return true;
     }
 
     internal IPromise<Nothing> Listen()
@@ -196,14 +212,7 @@ namespace pepperspray.LoginServer
 
                 var token = ev.ElementAt(1).ToString();
                 client.Token = token;
-                try
-                {
-                  var previousClient = this.FindClient(token);
-                  client.LoggedCharacter = previousClient.LoggedCharacter;
-                }
-                catch (NotFoundException) {}
-
-                if (!this.TryRegisterToken(token, client))
+                if (!this.TryRegisterToken(token, client, true))
                 {
                   client.Terminate();
                   break;

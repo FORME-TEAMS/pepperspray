@@ -653,3 +653,8 @@ Moved token-to-character association into the ChatManager lifecycle critical sec
 ### Reject chat login when its login-server token has expired
 
 Made token-to-character association atomic under the LoginServerListener lock and changed it to report whether the token still belongs to a registered client. The chat login flow now fails closed if the login-server client disconnected or its token mapping disappeared before association: it cancels the pending character index entry, runs the normal idempotent player logout transition, and terminates the chat stream instead of silently publishing an unauthenticated player. Source-only change; build and tests remain deferred.
+
+
+### Make LoginServer token reconnect single-owner and atomic
+
+Token reconnect now inherits the previous client's character association and replaces the token owner in one listener-lock transaction. The superseded socket is terminated after releasing the lock, avoiding a stale second connection continuing to issue commands or race a later registration. Its completion callback remains safe because removal is guarded by client identity. Source-only change; build and tests remain deferred.
