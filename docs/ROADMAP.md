@@ -634,3 +634,7 @@ PlayerHandle now maintains a monotonic-clock token bucket for incoming gameplay 
 PlayerHandle now serializes login/logout state transitions under a per-session lock. A logout claims the transition exactly once; concurrent KickPlayer, remote disconnect and stream-completion paths can no longer dispatch duplicate PlayerLoggedOff events or repeat online-time persistence. Termination closes the login transition gate, and a late login completion cannot reactivate a session after termination has begun. Login processing now checks that gate before associating the character or publishing the player as online. Source-only change; build and tests remain deferred.
 
 A follow-up cleanup removes a character from the in-memory logged-character index if the session's login transition loses a race with termination. This prevents a cancelled login from leaving a stale in-memory online character entry.
+
+### Finalize player sessions after remote socket closure
+
+The CoreServer stream completion path now invokes the idempotent PlayerLoggedOff transition even when the TCP peer has already closed the socket. Previously, remote EOF could make IsConnectionAlive false and skip logout persistence and World removal. Socket termination remains conditional on the connection still being alive, and connection tracking is removed afterward. This covers normal EOF and rejected input completion through the same cleanup path. Source-only change; build and tests remain deferred.

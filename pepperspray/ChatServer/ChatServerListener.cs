@@ -186,11 +186,14 @@ namespace pepperspray.ChatServer
           })
           .Then(() =>
           {
+            // Always run the idempotent logout transition, including when the
+            // peer has already closed the socket. Remote EOF must not leave a
+            // stale player in World or skip offline persistence.
+            this.coreServer.PlayerLoggedOff(session.Player);
+
             if (session.Player.Stream.IsConnectionAlive)
             {
               Log.Debug("Terminating connection of {player}", session.Player.Digest);
-
-              this.coreServer.PlayerLoggedOff(session.Player);
               session.Player.Stream.Terminate();
             }
 
