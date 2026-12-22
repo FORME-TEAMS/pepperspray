@@ -4,6 +4,7 @@ using System.Collections.Concurrent;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+using System.Runtime.CompilerServices;
 
 using RSG;
 using Serilog;
@@ -26,9 +27,15 @@ namespace pepperspray.ChatServer.Services
     private ChatManager manager;
     private UserRoomService userRoomService;
     private ConcurrentDictionary<PlayerHandle, ConcurrentDictionary<string, DateTime>> chatPlayerDates = new ConcurrentDictionary<PlayerHandle, ConcurrentDictionary<string, DateTime>>();
-    // Version each membership transition so delayed network completions cannot
-    // send a stale out-of-lobby response after a later join/leave cycle.
-    private Dictionary<PlayerHandle, long> membershipVersions = new Dictionary<PlayerHandle, long>();
+    private sealed class MembershipVersion
+    {
+      internal long Value;
+    }
+
+    // Weak keys ensure disconnected PlayerHandle instances are not retained
+    // solely by the version guard while delayed socket completions are pending.
+    private ConditionalWeakTable<PlayerHandle, MembershipVersion> membershipVersions =
+      new ConditionalWeakTable<PlayerHandle, MembershipVersion>();
 
     public void Inject()
     {
@@ -222,17 +229,15 @@ namespace pepperspray.ChatServer.Services
 
     private long AdvanceMembershipVersionUnderWorldLock(PlayerHandle player)
     {
-      long current;
-      this.membershipVersions.TryGetValue(player, out current);
-      var next = current == Int64.MaxValue ? 1 : current + 1;
-      this.membershipVersions[player] = next;
-      return next;
+      var version = this.membershipVersions.GetOrCreateValue(player);
+      version.Value = version.Value == Int64.MaxValue ? 1 : version.Value + 1;
+      return version.Value;
     }
 
     private long GetMembershipVersionUnderWorldLock(PlayerHandle player)
     {
-      long current;
-      return this.membershipVersions.TryGetValue(player, out current) ? current : 0;
+      MembershipVersion version;
+      return this.membershipVersions.TryGetValue(player, out version) ? version.Value : 0;
     }
 
     internal IPromise<Nothing> NotifyLobbyAboutLeavingPlayer(PlayerHandle player, Lobby lobby)
