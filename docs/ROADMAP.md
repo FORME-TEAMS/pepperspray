@@ -628,3 +628,7 @@ All private, group, local and world chat send requests now reject null text and 
 ### Apply per-connection gameplay event rate limiting
 
 PlayerHandle now maintains a monotonic-clock token bucket for incoming gameplay events: 60 events/second sustained with a burst allowance of 120. EventDispatcher checks the bucket before request parsing, validation, recipient lookup or service dispatch; excess events are dropped for that connection without logging each rejected frame. PING frames are handled in EventStream and are not charged against the gameplay-event budget. The limiter is per connection and does not change the wire protocol. Source-only change; build and tests remain deferred.
+
+### Make player logout lifecycle idempotent
+
+PlayerHandle now serializes login/logout state transitions under a per-session lock. A logout claims the transition exactly once; concurrent KickPlayer, remote disconnect and stream-completion paths can no longer dispatch duplicate PlayerLoggedOff events or repeat online-time persistence. Termination closes the login transition gate, and a late login completion cannot reactivate a session after termination has begun. Login processing now checks that gate before associating the character or publishing the player as online. Source-only change; build and tests remain deferred.

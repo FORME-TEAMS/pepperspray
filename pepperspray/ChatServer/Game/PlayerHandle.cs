@@ -53,6 +53,8 @@ namespace pepperspray.ChatServer.Game
     }
 
     internal bool IsLoggedIn = false;
+    private readonly object lifecycleSync = new object();
+    private bool logoutStarted;
 
     internal uint Id;
     internal string Name;
@@ -133,9 +135,43 @@ namespace pepperspray.ChatServer.Game
       return this.Id == other.Id;
     }
 
+    internal bool MarkLoggedIn()
+    {
+      lock (this.lifecycleSync)
+      {
+        if (this.logoutStarted)
+        {
+          return false;
+        }
+
+        this.IsLoggedIn = true;
+        return true;
+      }
+    }
+
+    internal bool TryMarkLoggedOff()
+    {
+      lock (this.lifecycleSync)
+      {
+        if (!this.IsLoggedIn)
+        {
+          return false;
+        }
+
+        this.IsLoggedIn = false;
+        this.logoutStarted = true;
+        return true;
+      }
+    }
+
     internal IPromise<Nothing> Terminate(ErrorException exception)
     {
-      this.IsLoggedIn = false;
+      lock (this.lifecycleSync)
+      {
+        this.IsLoggedIn = false;
+        this.logoutStarted = true;
+      }
+
       this.ErrorAlert(exception);
 
       return WaitPromise.FromTimeSpan(TimeSpan.FromSeconds(10)).Then(a => this.Stream.Terminate());

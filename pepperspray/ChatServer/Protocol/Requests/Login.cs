@@ -145,11 +145,15 @@ namespace pepperspray.ChatServer.Protocol.Requests
       sender.Name = this.name;
       sender.Id = this.id;
       sender.Sex = this.sex;
-      sender.IsLoggedIn = true;
       sender.Character = this.character;
       sender.User = this.user;
       sender.AdminOptions = new PlayerHandle.AdminOptionsConfiguration(this.user.AdminFlags);
       sender.Token = this.token;
+
+      if (!sender.MarkLoggedIn())
+      {
+        return Nothing.Resolved();
+      }
 
       this.loginServer.AssociateCharacter(this.token, this.character);
 

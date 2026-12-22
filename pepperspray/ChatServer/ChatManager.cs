@@ -321,14 +321,16 @@ namespace pepperspray.ChatServer
 
     internal void PlayerLoggedOff(PlayerHandle player)
     {
-      Log.Information("Player {digest} logged off (connection {hash}/{endpoint})", player.Digest, player.Stream.ConnectionHash, player.Stream.ConnectionEndpoint);
-      if (player.IsLoggedIn)
+      if (!player.TryMarkLoggedOff())
       {
-        this.DispatchEvent(new PlayerLoggedOffEvent { Handle = player });
-        lock (this)
-        {
-          this.World.RemovePlayer(player);
-        }
+        return;
+      }
+
+      Log.Information("Player {digest} logged off (connection {hash}/{endpoint})", player.Digest, player.Stream.ConnectionHash, player.Stream.ConnectionEndpoint);
+      this.DispatchEvent(new PlayerLoggedOffEvent { Handle = player });
+      lock (this)
+      {
+        this.World.RemovePlayer(player);
       }
     }
 
