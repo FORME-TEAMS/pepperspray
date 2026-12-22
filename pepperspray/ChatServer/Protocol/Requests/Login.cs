@@ -156,10 +156,18 @@ namespace pepperspray.ChatServer.Protocol.Requests
         return Nothing.Resolved();
       }
 
-      this.loginServer.AssociateCharacter(this.token, this.character);
-
       lock (server)
       {
+        // The socket may close after MarkLoggedIn but before character
+        // association. Recheck under the same lock used by PlayerLoggedOff
+        // so a cancelled login cannot publish a stale token-to-character map.
+        if (!sender.IsLoginActive())
+        {
+          this.characterService.CancelLogin(this.character);
+          return Nothing.Resolved();
+        }
+
+        this.loginServer.AssociateCharacter(this.token, this.character);
         server.PlayerLoggedIn(sender);
       }
 
