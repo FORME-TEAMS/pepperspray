@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -35,50 +35,58 @@ namespace pepperspray.SharedServices
         throw new InvalidOperationException("A character cannot add itself as a friend.");
       }
 
+      string characterName = null;
+      string characterSex = null;
+      uint recipientId = friendId;
+      var liaison = new FriendLiaison { InitiatorId = id, ReceiverId = friendId };
+
       try
       {
-        Character friendCharacter = this.characterService.Find(friendId);
-        Character character = this.characterService.FindAndAuthorize(token, id);
-
-        var liaison = new FriendLiaison
+        // Serialize the database mutation and cache publication with character
+        // deletion/login and other relationship updates. Do not retain objects
+        // fetched before the transaction: resolve the current cache entries
+        // again after the commit while the same lifecycle lock is held.
+        this.characterService.ExecuteWithCharacterCacheLock(() =>
         {
-          InitiatorId = character.Id,
-          ReceiverId = friendCharacter.Id
-        };
+          this.characterService.FindAndAuthorize(token, id);
+          this.characterService.Find(friendId);
 
-        // Check and insert under the same database write transaction. This
-        // prevents simultaneous accept requests from creating duplicate links.
-        this.db.Write((c) =>
-        {
-          var account = c.UserFindByToken(token);
-          var storedCharacter = c.CharacterFindById(id);
-          var storedFriend = c.CharacterFindById(friendId);
-          if (storedCharacter.UserId != account.Id)
+          this.db.Write((c) =>
           {
-            throw new NotAuthorizedException();
-          }
+            var account = c.UserFindByToken(token);
+            var storedCharacter = c.CharacterFindById(id);
+            var storedFriend = c.CharacterFindById(friendId);
+            if (storedCharacter.UserId != account.Id)
+            {
+              throw new CharacterService.NotAuthorizedException();
+            }
 
-          if (c.LiaisonFindByParticipants(storedCharacter, storedFriend).Any())
-          {
-            throw new InvalidOperationException("These characters are already friends.");
-          }
+            if (c.LiaisonFindByParticipants(storedCharacter, storedFriend).Any())
+            {
+              throw new InvalidOperationException("These characters are already friends.");
+            }
 
-          liaison.InitiatorId = storedCharacter.Id;
-          liaison.ReceiverId = storedFriend.Id;
-          c.LiaisonInsert(liaison);
+            liaison.InitiatorId = storedCharacter.Id;
+            liaison.ReceiverId = storedFriend.Id;
+            c.LiaisonInsert(liaison);
+            characterName = storedCharacter.Name;
+            characterSex = storedCharacter.Sex;
+          });
+
+          var character = this.characterService.Find(id);
+          var friendCharacter = this.characterService.Find(friendId);
+          character.AppendLiaison(liaison);
+          friendCharacter.AppendLiaison(liaison);
         });
-
-        character.AppendLiaison(liaison);
-        friendCharacter.AppendLiaison(liaison);
 
         try
         {
-          this.loginServer.Emit(friendId, "friend", new Dictionary<string, string>
+          this.loginServer.Emit(recipientId, "friend", new Dictionary<string, string>
           {
-            { "for", friendCharacter.Id.ToString() },
-            { "id", character.Id.ToString() },
-            { "name", character.Name },
-            { "sex", character.Sex },
+            { "for", recipientId.ToString() },
+            { "id", id.ToString() },
+            { "name", characterName },
+            { "sex", characterSex },
           });
         }
         catch (LoginServerListener.NotFoundException)
@@ -100,36 +108,52 @@ namespace pepperspray.SharedServices
     internal void DeleteFriend(string token, uint id, uint friendId)
     {
       Log.Debug("Client {token} of user id {id} deleting friend {friendId}", token, id, friendId);
+      uint recipientId = friendId;
+
       try
       {
-        Character character = this.characterService.FindAndAuthorize(token, id);
-        this.db.Write((c) =>
+        this.characterService.ExecuteWithCharacterCacheLock(() =>
         {
-          var account = c.UserFindByToken(token);
-          var storedCharacter = c.CharacterFindById(id);
-          c.CharacterFindById(friendId);
-          if (storedCharacter.UserId != account.Id)
-          {
-            throw new NotAuthorizedException();
-          }
+          this.characterService.FindAndAuthorize(token, id);
+          this.characterService.Find(friendId);
 
-          c.LiaisonDeleteByParticipants(storedCharacter.Id, friendId);
+          this.db.Write((c) =>
+          {
+            var account = c.UserFindByToken(token);
+            var storedCharacter = c.CharacterFindById(id);
+            c.CharacterFindById(friendId);
+            if (storedCharacter.UserId != account.Id)
+            {
+              throw new CharacterService.NotAuthorizedException();
+            }
+
+            c.LiaisonDeleteByParticipants(storedCharacter.Id, friendId);
+          });
+
+          // Resolve the live cached instances only after commit. This avoids
+          // mutating detached Character objects captured before a concurrent
+          // login, logout or deletion transition.
+          var character = this.characterService.Find(id);
+          character.RemoveLiaison(friendId);
+          var friendCharacter = this.characterService.Find(friendId);
+          friendCharacter.RemoveLiaison(id);
         });
-        character.RemoveLiaison(friendId);
 
         try
         {
-          Character friendCharacter = this.characterService.Find(friendId);
-          friendCharacter.RemoveLiaison(character.Id);
-          this.loginServer.Emit(friendId, "unfriend", new Dictionary<string, string>
-            {
-              { "for", friendCharacter.Id.ToString() },
-              { "id", character.Id.ToString() },
-            });
+          this.loginServer.Emit(recipientId, "unfriend", new Dictionary<string, string>
+          {
+            { "for", recipientId.ToString() },
+            { "id", id.ToString() },
+          });
         }
         catch (LoginServerListener.NotFoundException) { }
       }
       catch (Database.NotFoundException)
+      {
+        throw new NotFoundException();
+      }
+      catch (CharacterService.NotFoundException)
       {
         throw new NotFoundException();
       }
