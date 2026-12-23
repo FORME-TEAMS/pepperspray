@@ -13,6 +13,8 @@ on:
       - "tools/Pepperspray.ProtocolTest/**"
       - "tools/Pepperspray.LoginIntegrationTest/**"
       - "tools/Pepperspray.LegacyAssemblyTest/**"
+      - "tools/Pepperspray.DatabaseSmokeTest/**"
+      - "tools/Pepperspray.ManagementAuditTest/**"
       - "recovery/scripts/**"
       - "global.json"
       - ".github/workflows/net8-server-build.yml"
@@ -21,6 +23,8 @@ on:
       - "pepperspray/**"
       - "tools/Pepperspray.ProtocolTest/**"
       - "tools/Pepperspray.LegacyAssemblyTest/**"
+      - "tools/Pepperspray.DatabaseSmokeTest/**"
+      - "tools/Pepperspray.ManagementAuditTest/**"
       - "recovery/scripts/**"
       - "global.json"
       - ".github/workflows/net8-server-build.yml"
@@ -105,6 +109,18 @@ jobs:
       - name: Build main-process login integration harness
         shell: pwsh
         run: dotnet build .\tools\Pepperspray.LoginIntegrationTest\Pepperspray.LoginIntegrationTest.csproj --configuration Debug
+
+      - name: Build MariaDB connectivity smoke harness
+        shell: pwsh
+        run: dotnet build .\\tools\\Pepperspray.DatabaseSmokeTest\\Pepperspray.DatabaseSmokeTest.csproj --configuration Debug
+
+      - name: Build management audit test harness
+        shell: pwsh
+        run: dotnet build .\\tools\\Pepperspray.ManagementAuditTest\\Pepperspray.ManagementAuditTest.csproj --configuration Debug
+
+      - name: Run management audit rotation tests
+        shell: pwsh
+        run: dotnet run --project .\\tools\\Pepperspray.ManagementAuditTest\\Pepperspray.ManagementAuditTest.csproj --configuration Debug
 
       - name: Run protocol payload redaction tests
         shell: pwsh

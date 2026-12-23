@@ -80,3 +80,17 @@ Workflow: https://github.com/FORME-TEAMS/pepperspray/actions/runs/51262592665
 
 - Push workflow: https://github.com/FORME-TEAMS/pepperspray/actions/runs/51263009720
 - Pull-request workflow: https://github.com/FORME-TEAMS/pepperspray/actions/runs/51263017113
+
+
+## CI coverage expansion — dcc83e4
+
+- Date: 2026-12-23
+- Branch: `feature/chat-runtime-reliability`
+- Starting commit: `dcc83e46e78c6914eecf51fa241d1aa8bb5deb3a`
+- Existing workflow run `51263392728` was still queued when checked; it had not yet produced build or test results.
+- Expanded Windows CI to build the MariaDB connectivity smoke harness and management audit harness, and execute management audit rotation/readback scenarios.
+- Added both harness directories to push and pull-request path filters so changes to these tests trigger CI.
+- The MariaDB smoke harness is build-only in hosted CI because it requires a dedicated local MariaDB instance and credentials; it is not run against a shared or production database.
+- The MariaDB adapter and main-process login harnesses remain build-only in hosted CI because they require a running dedicated MariaDB/server runtime. The workflow does not claim these runtime integrations passed.
+- The management audit test is isolated in a temporary directory and runs without a database.
+- New CI run will provide actual pass/fail evidence; no results are pre-marked as passed.
