@@ -20,7 +20,7 @@ namespace pepperspray.SharedServices
     public uint RecepientId { get; set; }
 
     public string Message { get; set; }
-  }  }
+  }
 
   // Narrow projection used by status checks so queued message bodies are never
   // materialized when the caller only needs recipient identifiers.
