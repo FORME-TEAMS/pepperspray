@@ -202,7 +202,7 @@ Workflow: https://github.com/FORME-TEAMS/pepperspray/actions/runs/51264687129
 - Commit: `8d54c71253348f68776b09ef35efa54f2180a769`
 - Expanded `tools/Pepperspray.ProtocolTest` from message-log redaction checks to link and exercise the production protocol parser and legacy assembly resolver.
 - New assertions cover valid serialize/parse round-trip, event name and payload preservation, consumed-frame length, incomplete TCP frame retention, null input, negative offsets and offsets beyond the buffer.
-- Result: **PENDING CI**. These assertions are not counted as passed until the Windows workflow completes successfully.
+- Result: **PASS** in Windows CI run [51272600975](https://github.com/FORME-TEAMS/pepperspray/actions/runs/51272600975), run #519, for commit `8d54c71253348f68776b09ef35efa54f2180a769`. The `Run protocol payload redaction tests` step completed successfully; the full workflow and isolated MariaDB integration job also succeeded.
 
 
 ## Administrative currency parser regression coverage added — 2026-12-23
