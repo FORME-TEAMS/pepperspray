@@ -36,6 +36,12 @@ namespace pepperspray.ChatServer.Protocol.Requests
         return null;
       }
 
+      if (arguments[0] == null || arguments[1] == null ||
+        arguments[2] == null || arguments[3] == null)
+      {
+        return null;
+      }
+
       var lobbyIdentifier = CharacterService.StripCharacterName(arguments[0].ToString().Trim());
       var name = arguments[3].ToString().Trim();
 
@@ -44,8 +50,13 @@ namespace pepperspray.ChatServer.Protocol.Requests
         return null;
       }
 
+      if (!int.TryParse(arguments[2].ToString(), out var accessValue))
+      {
+        return null;
+      }
+
       UserRoom.AccessType accessType;
-      switch (System.Convert.ToInt32(arguments[2].ToString()))
+      switch (accessValue)
       {
         case 0:
           accessType = UserRoom.AccessType.ForAll;
@@ -85,6 +96,16 @@ namespace pepperspray.ChatServer.Protocol.Requests
       if (!this.identifier.StartsWith(sender.Name))
       {
         return false;
+      }
+
+      // Reject an already occupied identifier before processing. OpenRoom
+      // repeats this check under the world lock to close the race.
+      lock (server)
+      {
+        if (server.World.FindUserRoom(this.identifier) != null)
+        {
+          return false;
+        }
       }
 
       return true;

@@ -47,20 +47,36 @@ namespace pepperspray.ChatServer.Protocol.Requests
 
     internal override IPromise<Nothing> Process(PlayerHandle sender, ChatManager server)
     {
+      string prioritizedRoomIdentifier = null;
+
       try
       {
-        this.giftService.ChangeCurrency(sender.User, -300);
-        this.userRoom.IsPrioritized = true;
-        Log.Information("User {username} prioritized room {identifier}", sender.User.Username, this.userRoom.Identifier);
-        return sender.Stream.Write(Responses.OrderOk());
+        // Validation and processing are separate phases. Re-resolve the room
+        // and perform the debit + priority transition under the world lock so
+        // concurrent "order" requests cannot charge twice for the same room.
+        lock (server)
+        {
+          var currentRoom = server.World.FindUserRoom(sender);
+          if (currentRoom == null ||
+              !Object.ReferenceEquals(currentRoom, this.userRoom) ||
+              currentRoom.IsPrioritized)
+          {
+            return Nothing.Resolved();
+          }
 
+          this.giftService.ChangeCurrency(sender.User, -300);
+          currentRoom.IsPrioritized = true;
+          prioritizedRoomIdentifier = currentRoom.Identifier;
+        }
       }
       catch (GiftsService.NotEnoughCurrencyException)
       {
-        Log.Warning("Failed to prioritize {identifier} room - not enough currency on {user}", this.userRoom.Identifier, sender.User.Username);
+        Log.Warning("Failed to prioritize room - not enough currency on {user}", sender.User.Username);
+        return Nothing.Resolved();
       }
 
-      return Nothing.Resolved();
+      Log.Information("User {username} prioritized room {identifier}", sender.User.Username, prioritizedRoomIdentifier);
+      return sender.Stream.Write(Responses.OrderOk());
     }
   }
 }

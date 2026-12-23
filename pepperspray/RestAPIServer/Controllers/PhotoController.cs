@@ -1,4 +1,5 @@
-﻿using System;
+using System;
+using System.Threading;
 using System.Collections.Generic;
 using System.Text.RegularExpressions;
 using System.Linq;
@@ -25,13 +26,17 @@ namespace pepperspray.RestAPIServer.Controllers
     private PhotoService photoService = DI.Get<PhotoService>();
     private PhotoStorage storage = DI.Get<PhotoStorage>();
     private LoginServerListener loginServer = DI.Get<LoginServerListener>();
+    // Watson has already materialized the request body by the time this
+    // handler runs. This gate bounds concurrent multipart parsing, image
+    // decoding, file writes and persistence work within the controller.
+    private readonly SemaphoreSlim uploadGate = new SemaphoreSlim(4, 4);
 
     internal PhotoController(Server s)
     {
       s.StaticRoutes.Add(HttpMethod.POST, "/upload2.php", this.Upload);
       s.StaticRoutes.Add(HttpMethod.POST, "/setavatar", this.SetAvatar);
       s.StaticRoutes.Add(HttpMethod.POST, "/deletephoto", this.DeletePhoto);
-      s.DynamicRoutes.Add(HttpMethod.GET, new Regex("^/photos/(.*?)\\.jpg$"), this.DownloadPhoto);
+      s.DynamicRoutes.Add(HttpMethod.GET, new Regex("^/photos/([a-fA-F0-9]{32})\\.jpg$"), this.DownloadPhoto);
     }
 
     internal HttpResponse DownloadPhoto(HttpRequest req)
@@ -47,17 +52,37 @@ namespace pepperspray.RestAPIServer.Controllers
         var imageFile = req.RawUrlWithoutQuery.Substring(prefix.Length, req.RawUrlWithoutQuery.Length - prefix.Length - suffix.Length);
         var filePath = Path.Combine("peppersprayData", "photos", imageFile + ".jpg");
 
-        if (!File.Exists(filePath))
+        // Do not rely on File.Exists before opening: the file can be
+        // removed between the check and ReadAllBytes (TOCTOU race).
+        try
+        {
+          using (var photoStream = new FileStream(filePath, FileMode.Open, FileAccess.Read, FileShare.Read))
+          using (var memoryStream = new MemoryStream())
+          {
+            photoStream.CopyTo(memoryStream);
+            return new HttpResponse(req, 200, null, "image/jpg", memoryStream.ToArray());
+          }
+        }
+        catch (FileNotFoundException)
         {
           return req.FailureResponse();
         }
-
-        return new HttpResponse(req, 200, null, "image/jpg", File.ReadAllBytes(filePath));
+        catch (DirectoryNotFoundException)
+        {
+          return req.FailureResponse();
+        }
       }
     }
 
     internal HttpResponse Upload(HttpRequest req)
     {
+      // Fail fast rather than allowing an unbounded number of uploads to
+      // perform expensive parsing and image work at the same time.
+      if (!this.uploadGate.Wait(0))
+      {
+        return new HttpResponse(req, 503, null);
+      }
+
       uint uid = 0;
       try
       {
@@ -91,7 +116,38 @@ namespace pepperspray.RestAPIServer.Controllers
         {
           Log.Information("Uploading photo for {uid}, slot {slot} from client {ip}:{port}", uid, slot, req.SourceIp, req.SourcePort);
           var hash = this.storage.Save(file.Data);
-          this.photoService.SetPhoto(token, uid, slot, hash);
+          string previousHash;
+          try
+          {
+            // Only a failed database mutation makes the newly written image
+            // an orphan. Once SetPhoto commits, never delete the new hash as
+            // compensation for a later, best-effort cleanup failure.
+            previousHash = this.photoService.SetPhoto(token, uid, slot, hash);
+          }
+          catch
+          {
+            this.storage.Delete(hash);
+            throw;
+          }
+
+          if (!String.IsNullOrWhiteSpace(previousHash) && !previousHash.Equals(hash, StringComparison.Ordinal))
+          {
+            try
+            {
+              if (!this.photoService.IsPhotoHashReferenced(previousHash))
+              {
+                this.storage.Delete(previousHash);
+              }
+            }
+            catch (Exception cleanupException)
+            {
+              // The replacement is already committed. Keep serving the new
+              // photo and leave the old asset for a later cleanup pass.
+              Log.Warning("Photo replacement committed but old asset cleanup failed ({exceptionType}).",
+                cleanupException.GetType().Name);
+            }
+          }
+
           return req.TextResponse("ok=" + hash);
         }
       }
@@ -101,14 +157,24 @@ namespace pepperspray.RestAPIServer.Controllers
         if (e is PhotoStorage.OversizeException)
         {
           return req.TextResponse("limit=" + this.storage.SizeLimit);
-        } else if (e is CharacterService.NotAuthorizedException || e is CharacterService.NotFoundException || e is FormatException)
+        } else if (e is PhotoService.SlotLimitException)
+        {
+          return req.TextResponse("limit=");
+        } else if (e is PhotoStorage.InvalidImageException || e is CharacterService.NotAuthorizedException || e is CharacterService.NotFoundException || e is FormatException)
         {
           return req.FailureResponse();
         }
         else
         {
-          return req.TextResponse("limit=1" + this.storage.SizeLimit);
+          // Do not turn storage, database, or image-decoding failures into
+          // a misleading upload-size response. Preserve the original failure
+          // so the server's request error boundary can report it accurately.
+          throw;
         }
+      }
+      finally
+      {
+        this.uploadGate.Release();
       }
     }
 
@@ -124,20 +190,23 @@ namespace pepperspray.RestAPIServer.Controllers
         var slot = this.photoService.GetPhoto(id, slotIdentifier);
 
         Log.Debug("Client {endpoint} deleting photo of {id} at {slot}", req.GetEndpoint(), id, slotIdentifier);
-        this.photoService.DeletePhoto(character, slot);
-        this.storage.Delete(slot.Hash);
+        var hashStillReferenced = this.photoService.DeletePhoto(token, character, slot);
+        if (!hashStillReferenced)
+        {
+          this.storage.Delete(slot.Hash);
+        }
         return req.TextResponse("ok");
       }
       catch (Exception e)
       {
         Request.HandleException(req, e);
-        if (e is CharacterService.NotAuthorizedException || e is CharacterService.NotFoundException || e is FormatException)
+        if (e is CharacterService.NotAuthorizedException || e is CharacterService.NotFoundException || e is Database.NotFoundException || e is FormatException)
         {
           return req.FailureResponse();
         }
         else
         {
-          throw e;
+          throw;
         }
       }
     }
@@ -150,20 +219,20 @@ namespace pepperspray.RestAPIServer.Controllers
         var id = Convert.ToUInt32(req.GetFormParameter("uid"));
         var slot = req.GetFormParameter("slot");
 
-        Log.Debug("Client {endpoint} setting avatar of {id} to {slot}", req.GetEndpoint(), req.GetEndpoint(), id, slot);
+        Log.Debug("Client {endpoint} setting avatar of {id} to {slot}", req.GetEndpoint(), id, slot);
         this.photoService.SetAvatar(token, id, slot);
         return req.TextResponse("ok");
       }
       catch (Exception e)
       {
         Request.HandleException(req, e);
-        if (e is CharacterService.NotAuthorizedException || e is CharacterService.NotFoundException || e is FormatException)
+        if (e is CharacterService.NotAuthorizedException || e is CharacterService.NotFoundException || e is Database.NotFoundException || e is FormatException)
         {
           return req.FailureResponse();
         }
         else
         {
-          throw e;
+          throw;
         }
       }
     }

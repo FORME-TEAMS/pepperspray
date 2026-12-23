@@ -46,9 +46,27 @@ namespace pepperspray.SharedServices
       connection.CreateTable<User>();
       connection.CreateTable<PhotoSlot>();
       connection.CreateTable<FriendLiaison>();
+      // Friend relationships are undirected: normalize legacy rows and keep
+      // the oldest row before enforcing one row per unordered character pair.
+      connection.Execute(
+        "DELETE FROM FriendLiaison WHERE Id NOT IN (SELECT MIN(Id) FROM FriendLiaison GROUP BY MIN(InitiatorId, ReceiverId), MAX(InitiatorId, ReceiverId));");
+      connection.Execute(
+        "UPDATE FriendLiaison SET InitiatorId = MIN(InitiatorId, ReceiverId), ReceiverId = MAX(InitiatorId, ReceiverId);");
+      connection.CreateIndex(
+        "UX_FriendLiaison_CharacterPair",
+        "FriendLiaison",
+        new[] { "InitiatorId", "ReceiverId" },
+        true);
       connection.CreateTable<Gift>();
       connection.CreateTable<OfflineMessage>();
       connection.CreateTable<BlacklistRecord>();
+      connection.Execute(
+        "DELETE FROM BlacklistRecord WHERE Id NOT IN (SELECT MIN(Id) FROM BlacklistRecord GROUP BY UserId, ViolatorId);");
+      connection.CreateIndex(
+        "IX_BlacklistRecord_UserId_ViolatorId",
+        "BlacklistRecord",
+        new[] { "UserId", "ViolatorId" },
+        true);
 
       this.enableMultithreading = SQLitePCL.raw.sqlite3_compileoption_used("THREADSAFE=3") == 1;
       if (!this.enableMultithreading)
@@ -347,6 +365,11 @@ namespace pepperspray.SharedServices
       return this.connection.Table<PhotoSlot>().Where(c => c.CharacterId == id && c.Identifier == slot).RetrieveFirst();
     }
 
+    internal bool PhotoSlotHashIsReferenced(string hash)
+    {
+      return this.connection.Table<PhotoSlot>().Count(c => c.Hash == hash) > 0;
+    }
+
     internal Gift GiftFindById(uint id)
     {
       return this.connection.Table<Gift>().Where(c => c.Id == id).RetrieveFirst();
@@ -409,12 +432,50 @@ namespace pepperspray.SharedServices
 
     internal IEnumerable<OfflineMessage> OfflineMessageFind(uint recipientId)
     {
-      return this.connection.Table<OfflineMessage>().Where(m => m.RecepientId == recipientId);
+      return this.connection.Table<OfflineMessage>()
+        .Where(m => m.RecepientId == recipientId)
+        .OrderBy(m => m.Id);
+    }
+
+    internal IEnumerable<OfflineMessageDelivery> OfflineMessageFindForDelivery(uint recipientId)
+    {
+      return this.connection.Query<OfflineMessageDelivery>(
+        @"SELECT m.SenderId, c.Name AS SenderName, m.Message
+          FROM OfflineMessage m
+          INNER JOIN Character c ON c.Id = m.SenderId
+          WHERE m.RecepientId = ?
+          ORDER BY m.Id ASC;",
+        recipientId);
     }
 
     internal void OfflineMessageDelete(uint recipientId)
     {
       this.connection.Table<OfflineMessage>().Where(m => m.RecepientId == recipientId).Delete();
+    }
+
+    internal HashSet<uint> OfflineMessageFindRecipients(IEnumerable<uint> recipientIds)
+    {
+      var ids = recipientIds.Distinct().ToArray();
+      if (ids.Length == 0)
+      {
+        return new HashSet<uint>();
+      }
+
+      // SQLite-net expands positional parameters, keeping the query bounded to
+      // the current account's character IDs and avoiding one query per player.
+      var placeholders = String.Join(",", Enumerable.Repeat("?", ids.Length));
+      return this.connection.Query<OfflineMessageRecipient>(
+        "SELECT DISTINCT RecepientId FROM OfflineMessage WHERE RecepientId IN (" + placeholders + ");",
+        ids.Cast<object>().ToArray())
+        .Select(message => message.RecepientId)
+        .ToHashSet();
+    }
+
+    internal void OfflineMessageDeleteByParticipant(uint characterId)
+    {
+      this.connection.Table<OfflineMessage>()
+        .Where(m => m.RecepientId == characterId || m.SenderId == characterId)
+        .Delete();
     }
 
     internal IEnumerable<Character> BlacklistFindById(uint userId)
@@ -432,14 +493,30 @@ namespace pepperspray.SharedServices
       return this.connection.Table<BlacklistRecord>().Where(i => i.UserId == userId && i.ViolatorId == characterId).RetrieveFirst();
     }
 
-    internal void BlacklistInsert(BlacklistRecord ch)
+    internal bool BlacklistInsertIfAbsent(BlacklistRecord record)
     {
-      this.connection.Insert(ch);
+      return this.connection.Execute(
+        "INSERT OR IGNORE INTO BlacklistRecord (UserId, ViolatorId) VALUES (?, ?);",
+        record.UserId, record.ViolatorId) == 1;
+    }
+
+    internal bool BlacklistDeleteIfExists(uint userId, uint characterId)
+    {
+      return this.connection.Execute(
+        "DELETE FROM BlacklistRecord WHERE UserId = ? AND ViolatorId = ?;",
+        userId, characterId) == 1;
     }
 
     internal void BlacklistDelete(BlacklistRecord ch)
     {
       this.connection.Delete(ch);
+    }
+
+    internal void BlacklistDeleteByViolator(uint characterId)
+    {
+      this.connection.Table<BlacklistRecord>()
+        .Where(record => record.ViolatorId == characterId)
+        .Delete();
     }
   }
 

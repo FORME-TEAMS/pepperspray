@@ -36,7 +36,10 @@ namespace pepperspray.ChatServer.Shell
       try
       {
         var playerName = arguments.ElementAt(0).Trim();
-        var amount = Convert.ToInt32(arguments.ElementAt(1).Trim());
+        if (!AdminCommandParsing.TryParseInt32(arguments.ElementAt(1).Trim(), out var amount))
+        {
+          return this.dispatcher.InvalidUsage(domain);
+        }
 
         PlayerHandle[] players;
 
@@ -72,21 +75,32 @@ namespace pepperspray.ChatServer.Shell
           return this.dispatcher.Error(domain, Strings.CURRENCY_IS_NOT_ENABLED);
         }
 
+        var creditedPlayers = new List<PlayerHandle>();
+        var failedCount = 0;
         foreach (var player in players)
         {
           try
           {
             this.giftService.ChangeCurrency(player.User, amount);
+            creditedPlayers.Add(player);
           }
-          catch (GiftsService.NotEnoughCurrencyException e)
+          catch (GiftsService.NotEnoughCurrencyException)
           {
-            Log.Warning("Failed to gift money as admin: {exception}", e);
+            failedCount++;
+            Log.Warning("Failed to adjust currency for player {player}: insufficient balance for requested amount {amount}", player.Digest, amount);
           }
         }
 
+        if (creditedPlayers.Count == 0)
+        {
+          return this.dispatcher.Error(domain, "Currency adjustment was not applied to any selected player.");
+        }
+
         var message = String.Format(Strings.YOU_HAVE_BEEN_GIFTED_COINS_FROM_ADMIN, amount);
-        return new CombinedPromise<Nothing>(players.Select(p => p.Stream.Write(Responses.ServerDirectMessage(this.manager, message))))
-          .Then(a => this.dispatcher.Output(domain, Strings.DONE));
+        return new CombinedPromise<Nothing>(creditedPlayers.Select(p => p.Stream.Write(Responses.ServerDirectMessage(this.manager, message))))
+          .Then(a => failedCount == 0
+            ? this.dispatcher.Output(domain, Strings.DONE)
+            : this.dispatcher.Error(domain, "Currency adjustment partially failed for {0} selected player(s).", failedCount));
       }
       catch (Exception e)
       {
@@ -96,7 +110,7 @@ namespace pepperspray.ChatServer.Shell
         }
         else
         {
-          throw e;
+          throw;
         }
       }
 

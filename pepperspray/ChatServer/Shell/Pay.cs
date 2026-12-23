@@ -94,7 +94,7 @@ namespace pepperspray.ChatServer.Shell
       }
       catch (Exception e)
       {
-        if (e is FormatException || e is ArgumentOutOfRangeException)
+        if (e is FormatException || e is OverflowException || e is ArgumentOutOfRangeException)
         {
           return this.dispatcher.Error(domain, Strings.INVALID_AMOUNT);
         }

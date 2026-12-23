@@ -16,6 +16,7 @@ using pepperspray.Utils;
 using pepperspray.ChatServer;
 using pepperspray.RestAPIServer;
 using pepperspray.LoginServer;
+using pepperspray.Management;
 using pepperspray.SharedServices;
 using System.Globalization;
 
@@ -29,6 +30,32 @@ namespace pepperspray
 
     public static int Main(String[] args)
     {
+      try
+      {
+        return Run(args);
+      }
+      catch (Exception exception)
+      {
+        // Keep the process boundary predictable even when configuration or DI
+        // initialization fails before listener shutdown coordination exists.
+        try
+        {
+          Log.Fatal("Pepperspray terminated unexpectedly ({exceptionType}).",
+            exception.GetType().Name);
+        }
+        catch
+        {
+          Console.Error.WriteLine("Pepperspray terminated unexpectedly (" +
+            exception.GetType().Name + ").");
+        }
+
+        return 1;
+      }
+    }
+
+    private static int Run(String[] args)
+    {
+      LegacyAssemblyResolver.Configure();
 #if DEBUG
         Utils.Logging.ConfigureLogger(LogEventLevel.Verbose);
 #else
@@ -59,7 +86,71 @@ namespace pepperspray
       var coreServer = DI.Get<ChatServerListener>();
       var externalServer = DI.Get<RestAPIServerListener>();
       var loginServer = DI.Get<LoginServerListener>();
-      Promise<Nothing>.Race(coreServer.Listen(), externalServer.Listen(), loginServer.Listen()).Join();
+      var managementWebServer = DI.Get<ManagementWebServer>();
+      var database = DI.Get<Database>();
+
+      // One idempotent coordinator owns process shutdown. Stop the management
+      // surface first so no new administrative work is admitted while game,
+      // login, and REST services are draining.
+      var shutdownStarted = 0;
+      Action stopListeners = () =>
+      {
+        if (Interlocked.Exchange(ref shutdownStarted, 1) != 0)
+        {
+          return;
+        }
+
+        Log.Information("Pepperspray coordinated shutdown started.");
+
+        // Stop every ingress before draining authenticated game sessions:
+        // management and REST HTTP first, then LoginServer, and CoreServer last.
+        // CoreServer remains available while existing players complete the
+        // normal logout/persistence path, but no new login can be admitted.
+        Action[] stopSteps =
+        {
+          managementWebServer.Stop,
+          externalServer.Stop,
+          loginServer.Stop,
+          coreServer.Stop,
+          database.StopAcceptingOperations
+        };
+
+        foreach (var stopStep in stopSteps)
+        {
+          try
+          {
+            stopStep();
+          }
+          catch (Exception exception)
+          {
+            // A failure in one listener must not prevent the remaining
+            // services from receiving their shutdown request.
+            Log.Error("A Pepperspray shutdown step failed ({exceptionType}).",
+              exception.GetType().Name);
+          }
+        }
+
+        Log.Information("Pepperspray coordinated shutdown sequence completed.");
+      };
+
+      Console.CancelKeyPress += (sender, eventArgs) => stopListeners();
+      AppDomain.CurrentDomain.ProcessExit += (sender, eventArgs) => stopListeners();
+
+      try
+      {
+        Promise<Nothing>.Race(
+          coreServer.Listen(),
+          externalServer.Listen(),
+          loginServer.Listen(),
+          managementWebServer.Listen()
+        ).Join();
+      }
+      finally
+      {
+        // Also cover listener startup failures and an unexpected completion
+        // of the main promise race, not only OS shutdown notifications.
+        stopListeners();
+      }
 
       return 0;
     }

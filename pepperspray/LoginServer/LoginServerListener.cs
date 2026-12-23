@@ -7,7 +7,6 @@ using System.Threading.Tasks;
 
 using Serilog;
 using RSG;
-using Newtonsoft.Json;
 using pepperspray.CIO;
 using pepperspray.SharedServices;
 using pepperspray.Utils;
@@ -20,8 +19,11 @@ namespace pepperspray.LoginServer
 
     private Configuration config;
     private LoginService loginService;
+    private CIO.CIOListener listener;
 
     private Dictionary<string, Client> loggedClients = new Dictionary<string, Client>();
+    private HashSet<Client> activeClients = new HashSet<Client>();
+    private bool stopping;
 
     public void Inject()
     {
@@ -29,20 +31,177 @@ namespace pepperspray.LoginServer
       this.config = DI.Get<Configuration>();
     }
 
+    internal void Stop()
+    {
+      Client[] clients;
+      lock (this)
+      {
+        if (this.stopping)
+        {
+          return;
+        }
+
+        // Block registration before stopping accepts so an already accepted
+        // socket cannot escape the shutdown snapshot.
+        this.stopping = true;
+      }
+
+      this.listener?.Stop();
+
+      lock (this)
+      {
+        clients = this.activeClients.ToArray();
+        this.activeClients.Clear();
+        this.loggedClients.Clear();
+      }
+
+      foreach (var client in clients)
+      {
+        try
+        {
+          client.Terminate();
+        }
+        catch (Exception exception)
+        {
+          Log.Warning("LoginServer client shutdown failed ({exceptionType}).",
+            exception.GetType().Name);
+        }
+      }
+
+      Log.Information("LoginServer shutdown requested for {clientCount} active client(s).",
+        clients.Length);
+    }
+
+    private bool RegisterClient(Client client)
+    {
+      lock (this)
+      {
+        if (this.stopping)
+        {
+          return false;
+        }
+
+        this.activeClients.Add(client);
+        return true;
+      }
+    }
+
+    private void RemoveActiveClient(Client client)
+    {
+      lock (this)
+      {
+        this.activeClients.Remove(client);
+      }
+    }
+
+    private bool TryRegisterToken(string token, Client client, bool inheritCharacter = false)
+    {
+      Client previousClient = null;
+      lock (this)
+      {
+        if (this.stopping || !this.activeClients.Contains(client))
+        {
+          return false;
+        }
+
+        this.loggedClients.TryGetValue(token, out previousClient);
+        if (inheritCharacter && previousClient != null)
+        {
+          client.LoggedCharacter = previousClient.LoggedCharacter;
+        }
+
+        this.loggedClients[token] = client;
+      }
+
+      // A token has exactly one active LoginServer socket. Terminate a
+      // superseded connection outside the listener lock so its completion
+      // callback can safely remove itself without blocking registration.
+      if (previousClient != null && !Object.ReferenceEquals(previousClient, client))
+      {
+        try
+        {
+          previousClient.Terminate();
+        }
+        catch (Exception exception)
+        {
+          // Registration has already moved to the new client. A failure to
+          // close the superseded socket must not make the new login appear
+          // unsuccessful or roll back the token owner.
+          Log.Warning("LoginServer could not immediately terminate a superseded client ({exceptionType}).",
+            exception.GetType().Name);
+        }
+      }
+
+      return true;
+    }
+
     internal IPromise<Nothing> Listen()
     {
       var address = this.config.LoginServerAddress;
       var port = this.config.LoginServerPort;
 
-      var task = new CIO.CIOListener("LoginServer")
+      var newListener = new CIO.CIOListener("LoginServer");
+      lock (this)
+      {
+        if (this.stopping)
+        {
+          return Nothing.Resolved();
+        }
+
+        this.listener = newListener;
+      }
+
+      var task = newListener
         .Bind(address, port)
         .Incoming()
-        .Map(connection => new Client(connection))
-        .Map(client =>
+        .Map(connection =>
         {
+          Client client;
+          try
+          {
+            client = new Client(connection);
+          }
+          catch (Exception exception)
+          {
+            // Accept has completed, but client initialization failed. Release
+            // the socket immediately rather than leaking an untracked client.
+            try
+            {
+              connection.Shutdown();
+            }
+            catch (Exception cleanupException)
+            {
+              Log.Warning("LoginServer failed-connection cleanup also failed ({exceptionType}).",
+                cleanupException.GetType().Name);
+            }
+
+            Log.Warning("LoginServer could not initialize an accepted connection ({exceptionType}).",
+              exception.GetType().Name);
+            throw;
+          }
+
+          if (!this.RegisterClient(client))
+          {
+            client.Terminate();
+            return (Client)null;
+          }
+
+          return client;
+        })
+        .Map<IPromise<Nothing>>(client =>
+        {
+          // A null client means shutdown rejected it after Accept. It must not
+          // enter command processing or attempt token registration.
+          if (client == null)
+          {
+            return Nothing.Resolved();
+          }
+
           return client.EventStream().Map(ev =>
           {
-            Log.Debug("LoginServer client {endpoint} processing command {cmd}", client.ConnectionEndpoint, JsonConvert.SerializeObject(ev));
+            var commandName = ev.First().ToString();
+            Log.Debug("LoginServer client {endpoint} processing command {cmd} with {argumentCount} arguments",
+              client.ConnectionEndpoint, commandName, Math.Max(0, ev.Count() - 1));
 
             switch (ev.First().ToString())
             {
@@ -63,15 +222,12 @@ namespace pepperspray.LoginServer
                 }
 
                 var token = ev.ElementAt(1).ToString();
-                try
+                client.Token = token;
+                if (!this.TryRegisterToken(token, client, true))
                 {
-                  var previousClient = this.FindClient(token);
-                  client.Token = token;
-                  client.LoggedCharacter = previousClient.LoggedCharacter;
+                  client.Terminate();
+                  break;
                 }
-                catch (NotFoundException) {}
-
-                this.loggedClients[token] = client;
                 break;
 
               case "login request":
@@ -89,9 +245,11 @@ namespace pepperspray.LoginServer
                   this.loginService.CheckProtocolVersion(protocolVersion);
 
                   var user = this.loginService.Login(client.ConnectionEndpoint, username, passwordHash);
-                  lock(this)
+                  client.Token = user.Token;
+                  if (!this.TryRegisterToken(user.Token, client))
                   {
-                    this.loggedClients[user.Token] = client;
+                    client.Terminate();
+                    break;
                   }
 
                   client.Emit("login response", this.loginService.GetLoginResponseText(user));
@@ -121,24 +279,46 @@ namespace pepperspray.LoginServer
 
             return Nothing.Resolved();
           })
+          // EventStream.Map wraps the returned promise; flatten it so the
+          // catch and cleanup handlers operate on IPromise<Nothing>.
+          .Then(commandPromise => commandPromise)
           .Catch(e =>
           {
-            Log.Warning("Caught exception during LoginServer: {exception}, terminating connection of {endpoint}/{token}", e, client.ConnectionEndpoint, client.Token);
-            if (client.Token != null && this.loggedClients.ContainsKey(client.Token))
-            {
-              this.loggedClients.Remove(client.Token);
-            }
+            Log.Warning("Caught exception during LoginServer ({exceptionType}), terminating connection of {endpoint}.",
+              e.GetType().Name, client.ConnectionEndpoint);
+            return new Nothing();
           })
-          .Then(() =>
+          .Then(_ =>
           {
+            this.RemoveClientIfCurrent(client);
+            this.RemoveActiveClient(client);
             if (client.IsConnectionAlive)
             {
               client.Terminate();
             }
+            return Nothing.Resolved();
           });
         });
 
       return task.Then(a => Nothing.Resolved());
+    }
+
+    private void RemoveClientIfCurrent(Client client)
+    {
+      if (client.Token == null)
+      {
+        return;
+      }
+
+      lock (this)
+      {
+        Client currentClient;
+        if (this.loggedClients.TryGetValue(client.Token, out currentClient)
+          && Object.ReferenceEquals(currentClient, client))
+        {
+          this.loggedClients.Remove(client.Token);
+        }
+      }
     }
 
     internal bool HasClient(string token)
@@ -165,15 +345,18 @@ namespace pepperspray.LoginServer
       }
     }
 
-    internal void AssociateCharacter(string token, Character character)
+    internal bool AssociateCharacter(string token, Character character)
     {
-      try
+      lock (this)
       {
-        var client = this.FindClient(token);
+        Client client;
+        if (!this.loggedClients.TryGetValue(token, out client))
+        {
+          return false;
+        }
+
         client.LoggedCharacter = character;
-      }
-      catch (NotFoundException)
-      { 
+        return true;
       }
     }
 
@@ -211,6 +394,11 @@ namespace pepperspray.LoginServer
     {
       lock (this)
       {
+        if (this.stopping)
+        {
+          throw new NotFoundException();
+        }
+
         Client client = null;
         if (this.loggedClients.TryGetValue(token, out client))
         {
@@ -235,16 +423,22 @@ namespace pepperspray.LoginServer
     internal IPromise<Nothing> Broadcast(params object[] data)
     {
       var promises = new List<IPromise<Nothing>>();
-      lock(this)
+      string[] tokens;
+
+      lock (this)
       {
-        foreach (var token in this.loggedClients.Keys)
+        // Snapshot the keys so a failed client can be removed while the
+        // broadcast is being dispatched without invalidating enumeration.
+        tokens = this.loggedClients.Keys.ToArray();
+      }
+
+      foreach (var token in tokens)
+      {
+        try
         {
-          try
-          {
-            this.Emit(token, data);
-          }
-          catch (NotFoundException) { }
+          promises.Add(this.Emit(token, data));
         }
+        catch (NotFoundException) { }
       }
 
       return Combined.Promise(promises);

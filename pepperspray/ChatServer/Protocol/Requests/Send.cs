@@ -18,6 +18,8 @@ namespace pepperspray.ChatServer.Protocol.Requests
 {
   internal abstract class Send: ARequest
   {
+    private const int MaximumMessageBytes = 8192;
+
     protected string contents;
 
     protected ShellDispatcher shellDispatcher = DI.Get<ShellDispatcher>();
@@ -34,13 +36,9 @@ namespace pepperspray.ChatServer.Protocol.Requests
       var command = Send.TextCommand(this.contents);
       if (command != "")
       {
-        return String.Format("msg (data = {0})",
-#if DEBUG
-          this.contents
-#else
-          command + "HIDDEN"
-#endif
-          );
+        // Chat text and action arguments may contain private messages or
+        // user-supplied data. Keep debug descriptions payload-free in every build.
+        return String.Format("msg (data = {0})", command + "HIDDEN");
       }
       else
       {
@@ -54,10 +52,13 @@ namespace pepperspray.ChatServer.Protocol.Requests
       {
         return false;
       }
-      else
+
+      if (this.contents == null || Encoding.UTF8.GetByteCount(this.contents) > MaximumMessageBytes)
       {
-        return true;
+        return false;
       }
+
+      return true;
     }
 
     internal bool WillServicesDispatch()
@@ -156,12 +157,12 @@ namespace pepperspray.ChatServer.Protocol.Requests
 
     internal static SendPM Parse(Message ev)
     {
-      if (!(ev.data is List<object>))
+      if (ev == null || !(ev.data is List<object>))
       {
         return null;
       }
       var arguments = ev.data as List<object>;
-      if (arguments.Count() < 2)
+      if (arguments.Count < 2 || arguments[0] == null || arguments[1] == null)
       {
         return null;
       }
@@ -222,6 +223,11 @@ namespace pepperspray.ChatServer.Protocol.Requests
   {
     internal static SendGroup Parse(Message ev)
     {
+      if (ev == null || ev.data == null)
+      {
+        return null;
+      }
+
       return new SendGroup
       {
         contents = ev.data.ToString()
@@ -251,6 +257,11 @@ namespace pepperspray.ChatServer.Protocol.Requests
   {
     internal static SendLocal Parse(Message ev)
     {
+      if (ev == null || ev.data == null)
+      {
+        return null;
+      }
+
       return new SendLocal
       {
         contents = ev.data.ToString()
@@ -303,6 +314,11 @@ namespace pepperspray.ChatServer.Protocol.Requests
 
     internal static SendWorld Parse(Message ev)
     {
+      if (ev == null || ev.data == null)
+      {
+        return null;
+      }
+
       return new SendWorld
       {
         contents = ev.data.ToString()

@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <Nullable>disable</Nullable>
+    <LangVersion>latest</LangVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="..\..\pepperspray\ChatServer\Protocol\Message.cs" Link="Message.cs" />
+    <Compile Include="..\..\pepperspray\ChatServer\Protocol\Parser.cs" Link="Parser.cs" />
+    <Compile Include="..\..\pepperspray\SharedServices\LegacyAssemblyResolver.cs" Link="LegacyAssemblyResolver.cs" />
+  </ItemGroup>
+  <ItemGroup>
+    <Reference Include="ThreeDXChat.Networking">
+      <HintPath>..\..\pepperspray\dlls\ThreeDXChat.Networking.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+    <Reference Include="UnityEngine">
+      <HintPath>..\..\pepperspray\dlls\UnityEngine.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+  </ItemGroup>
+</Project>

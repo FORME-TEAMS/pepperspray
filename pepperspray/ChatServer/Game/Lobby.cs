@@ -44,12 +44,27 @@ namespace pepperspray.ChatServer.Game
 
     internal void AddPlayer(PlayerHandle player)
     {
+      if (player == null)
+      {
+        return;
+      }
+
+      // Membership is a set logically, even though the legacy protocol model
+      // stores it in a List. Normalize any historical duplicate before adding.
+      this.Players.RemoveAll(existing => Object.ReferenceEquals(existing, player));
       this.Players.Add(player);
     }
 
     internal void RemovePlayer(PlayerHandle player)
     {
-      this.Players.Remove(player);
+      if (player == null)
+      {
+        return;
+      }
+
+      // Remove every occurrence so stale duplicate entries cannot survive a
+      // leave, expulsion, or room-close transition.
+      this.Players.RemoveAll(existing => Object.ReferenceEquals(existing, player));
     }
 
     internal static bool IsIdentifierFromDefaultPool(string identifier)

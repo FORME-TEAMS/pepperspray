@@ -154,7 +154,8 @@ try
         CREATE TEMPORARY TABLE `BlacklistRecord` (
             Id INT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
             UserId INT UNSIGNED NOT NULL, ViolatorId INT UNSIGNED NOT NULL,
-            KEY IX_BlacklistRecord_UserId (UserId), KEY IX_BlacklistRecord_ViolatorId (ViolatorId)
+            KEY IX_BlacklistRecord_UserId (UserId), KEY IX_BlacklistRecord_ViolatorId (ViolatorId),
+            UNIQUE KEY UX_BlacklistRecord_UserId_ViolatorId (UserId, ViolatorId)
         ) ENGINE=InnoDB;
         """
     ];
@@ -285,13 +286,48 @@ static void RunAllAdapterChecks(MariaDbDatabaseConnection db)
 
     // Blacklist lookups intentionally preserve the legacy join semantics.
     var blacklist = new BlacklistRecord { UserId = user.Id, ViolatorId = otherCharacter.Id };
-    db.BlacklistInsert(blacklist);
-    Check(blacklist.Id > 0, "BlacklistInsert sets auto-increment Id");
+    Check(db.BlacklistInsertIfAbsent(blacklist), "BlacklistInsertIfAbsent inserts a new pair");
+    Check(blacklist.Id > 0, "BlacklistInsertIfAbsent sets auto-increment Id");
+    Check(!db.BlacklistInsertIfAbsent(new BlacklistRecord
+    {
+        UserId = user.Id, ViolatorId = otherCharacter.Id
+    }), "BlacklistInsertIfAbsent ignores a duplicate pair");
     Check(db.BlacklistFind(user.Id, otherCharacter.Id).Id == blacklist.Id, "BlacklistFind");
     Check(db.BlacklistFindById(user.Id).Any(c => c.Id == otherCharacter.Id), "BlacklistFindById");
     Check(db.BlacklistFindByViolator(otherCharacter).Any(c => c.UserId == user.Id), "BlacklistFindByViolator");
-    db.BlacklistDelete(blacklist);
-    Check(!db.BlacklistFindById(user.Id).Any(), "BlacklistDelete");
+    Check(db.BlacklistDeleteIfExists(user.Id, otherCharacter.Id), "BlacklistDeleteIfExists removes an existing pair");
+    Check(!db.BlacklistDeleteIfExists(user.Id, otherCharacter.Id), "BlacklistDeleteIfExists reports a missing pair");
+    Check(!db.BlacklistFindById(user.Id).Any(), "BlacklistDeleteIfExists leaves no blacklist row");
+
+    // Verify that adapter commands participate in explicit InnoDB transactions.
+    // These records live only in the connection-local TEMPORARY Gift table.
+    var giftsBeforeTransaction = db.GiftsCount(0);
+    var rolledBackGift = new Gift
+    {
+        SenderId = character.Id, RecepientId = 0,
+        Identifier = "transaction-rollback", Message = Guid.NewGuid().ToString("N"),
+        Date = baseTicks
+    };
+
+    db.BeginTransaction();
+    db.GiftInsert(rolledBackGift);
+    db.RollbackTransaction();
+    Check(db.GiftsCount(0) == giftsBeforeTransaction,
+        "MariaDB adapter rolls back every write in a transaction");
+
+    var committedGift = new Gift
+    {
+        SenderId = character.Id, RecepientId = 0,
+        Identifier = "transaction-commit", Message = Guid.NewGuid().ToString("N"),
+        Date = baseTicks
+    };
+
+    db.BeginTransaction();
+    db.GiftInsert(committedGift);
+    db.CommitTransaction();
+    Check(db.GiftsCount(0) == giftsBeforeTransaction + 1,
+        "MariaDB adapter commits all writes in a transaction");
+    db.GiftDelete(committedGift);
 
     // Finish by removing all remaining test records from the TEMPORARY tables.
     db.CharacterDeleteById(character.Id);

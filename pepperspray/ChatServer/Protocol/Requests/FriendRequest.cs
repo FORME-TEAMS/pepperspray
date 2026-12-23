@@ -24,12 +24,7 @@ namespace pepperspray.ChatServer.Protocol.Requests
         return null;
       }
 
-      uint id;
-      try
-      {
-        id = Convert.ToUInt32(ev.data as string);
-      }
-      catch (FormatException)
+      if (!uint.TryParse(ev.data as string, out var id))
       {
         return null;
       }

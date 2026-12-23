@@ -25,7 +25,7 @@ namespace pepperspray.ChatServer.Services
 
       internal bool HasExpired()
       {
-        return DateTime.Now - this.UntilDate > TimeSpan.Zero;
+        return DateTime.UtcNow >= this.UntilDate;
       }
     }
 
@@ -54,7 +54,7 @@ namespace pepperspray.ChatServer.Services
         {
           foreach (var record in this.expelRecordsFor(player.User.Id))
           {
-            if (record.UserRoom.Equals(room) && !record.HasExpired())
+            if (Object.ReferenceEquals(record.UserRoom, room) && !record.HasExpired())
             {
               return false;
             }
@@ -78,13 +78,21 @@ namespace pepperspray.ChatServer.Services
             return false;
           }
         case UserRoom.AccessType.ForGroup:
-          var owner = this.server.World.FindPlayerById(room.OwnerId);
-          if (owner == null)
+          // Both group references must be live and identical. In particular,
+          // two null CurrentGroup values must never grant room access.
+          lock (this.server)
           {
-            return false;
-          }
+            if (!Object.ReferenceEquals(this.server.World.FindUserRoom(room.Identifier), room))
+            {
+              return false;
+            }
 
-          return player.CurrentGroup == owner.CurrentGroup;
+            var owner = this.server.World.FindPlayerById(room.OwnerId);
+            return owner != null &&
+              player.CurrentGroup != null &&
+              owner.CurrentGroup != null &&
+              Object.ReferenceEquals(player.CurrentGroup, owner.CurrentGroup);
+          }
         default:
           return false;
       }
@@ -107,10 +115,19 @@ namespace pepperspray.ChatServer.Services
       return name.Replace('=', ' ').Replace('|', ' ').Replace('+', ' ');
     }
 
-    internal IPromise<Nothing> OpenRoom(UserRoom room) 
+    internal IPromise<Nothing> OpenRoom(UserRoom room)
     {
-      lock(this.server)
+      lock (this.server)
       {
+        // Never replace a live room with the same identifier. Validation and
+        // processing are separate phases, so this check must be repeated here
+        // while holding the world lock.
+        if (this.server.World.FindUserRoom(room.Identifier) != null)
+        {
+          Log.Warning("Rejected duplicate user room identifier {identifier} from {owner}", room.Identifier, room.OwnerName);
+          return Nothing.Resolved();
+        }
+
         this.server.World.AddUserRoom(room);
       }
 
@@ -119,27 +136,101 @@ namespace pepperspray.ChatServer.Services
 
     internal IPromise<Nothing> CloseRoom(UserRoom room)
     {
+      PlayerHandle[] lobbyPlayers;
+      lock (this.server)
+      {
+        if (room == null ||
+            !Object.ReferenceEquals(this.server.World.FindUserRoom(room.Identifier), room))
+        {
+          Log.Warning("Ignoring stale close request for user room {identifier}", room != null ? room.Identifier : "INVALID");
+          return Nothing.Resolved();
+        }
+
+        lobbyPlayers = this.CloseRoomUnderWorldLock(room);
+      }
+
+      // Detach membership under the world lock, but never start socket writes
+      // while holding it.
+      return lobbyPlayers.Length > 0
+        ? new CombinedPromise<Nothing>(lobbyPlayers.Select(player =>
+            player.Stream.Write(Responses.UserRoomClosed(room))))
+        : Nothing.Resolved();
+    }
+
+    private PlayerHandle[] CloseRoomUnderWorldLock(UserRoom room)
+    {
+      var lobby = room.Lobby;
       PlayerHandle[] lobbyPlayers = new PlayerHandle[] { };
+
+      if (lobby != null)
+      {
+        lobbyPlayers = lobby.Players.ToArray();
+        foreach (var player in lobbyPlayers)
+        {
+          lobby.RemovePlayer(player);
+          if (Object.ReferenceEquals(player.CurrentLobby, lobby))
+          {
+            player.CurrentLobby = null;
+          }
+
+          this.lobbyService.InvalidateMembershipUnderWorldLock(player);
+        }
+
+        if (Object.ReferenceEquals(this.server.World.FindLobby(lobby.Identifier), lobby))
+        {
+          this.server.World.RemoveLobby(lobby);
+        }
+      }
+
+      this.server.World.RemoveUserRoom(room);
+      room.Lobby = null;
+      return lobbyPlayers;
+    }
+
+    internal bool TryCloseManagementRoom(string identifier, out string error, out IPromise<Nothing> notification)
+    {
+      return this.TryCloseRoom(identifier, true, out error, out notification);
+    }
+
+    internal bool TryCloseAdminRoom(string identifier, out string error, out IPromise<Nothing> notification)
+    {
+      return this.TryCloseRoom(identifier, false, out error, out notification);
+    }
+
+    private bool TryCloseRoom(string identifier, bool protectPermanent, out string error, out IPromise<Nothing> notification)
+    {
+      UserRoom room;
+      PlayerHandle[] lobbyPlayers;
 
       lock (this.server)
       {
-        var lobby = this.server.World.FindLobby(room.Identifier);
-        if (lobby != null)
+        room = this.server.World.FindUserRoom(identifier);
+        if (room == null)
         {
-          lobbyPlayers = lobby.Players.ToArray();
+          error = "room_not_found";
+          notification = Nothing.Resolved();
+          return false;
         }
 
-        this.server.World.RemoveUserRoom(room.Identifier);
+        if (protectPermanent && room.IsPermanent)
+        {
+          error = "permanent_room_protected";
+          notification = Nothing.Resolved();
+          return false;
+        }
+
+        lobbyPlayers = this.CloseRoomUnderWorldLock(room);
       }
 
-      if (lobbyPlayers.Count() > 0)
-      {
-        return new CombinedPromise<Nothing>(lobbyPlayers.Select(a => a.Stream.Write(Responses.UserRoomClosed(room))));
-      }
-      else
-      {
-        return Nothing.Resolved();
-      }
+      // Membership is detached atomically with room removal; socket writes
+      // remain outside the world lock.
+      notification = lobbyPlayers.Length > 0
+        ? new CombinedPromise<Nothing>(lobbyPlayers.Select(player =>
+            player.Stream.Write(Responses.UserRoomClosed(room))))
+        : Nothing.Resolved();
+
+      error = null;
+      return true;
     }
 
     internal IPromise<Nothing> ListRooms(PlayerHandle sender)
@@ -193,30 +284,45 @@ namespace pepperspray.ChatServer.Services
 
         if (permanentRoom != null && ownerCharacter != null)
         {
-          Log.Debug("Updating existing permanent user room {identifier}", existingRoom.Identifier);
-
-          pendingRooms.Remove(permanentRoom);
-          existingRoom.Name = permanentRoom.Name;
-          existingRoom.Identifier = permanentRoom.Identifier;
-          existingRoom.ModeratorNames = permanentRoom.Moderators;
-          existingRoom.OwnerName = permanentRoom.Owner;
-          existingRoom.OwnerId = ownerCharacter.Id;
-          existingRoom.RadioURL = permanentRoom.RadioURL;
-          existingRoom.Prompt = permanentRoom.Prompt;
-          existingRoom.IsPermanent = true;
-
-          if (existingRoom.Lobby != null)
+          bool updated = false;
+          lock (this.server)
           {
-            existingRoom.Lobby.RadioURL = permanentRoom.RadioURL;
+            // The room may have been closed/replaced since the initial snapshot.
+            // Only mutate the exact instance that is still registered.
+            if (Object.ReferenceEquals(
+                this.server.World.FindUserRoom(existingRoom.Identifier), existingRoom))
+            {
+              Log.Debug("Updating existing permanent user room {identifier}", existingRoom.Identifier);
+
+              existingRoom.Name = permanentRoom.Name;
+              existingRoom.Identifier = permanentRoom.Identifier;
+              existingRoom.ModeratorNames = permanentRoom.Moderators;
+              existingRoom.OwnerName = permanentRoom.Owner;
+              existingRoom.OwnerId = ownerCharacter.Id;
+              existingRoom.RadioURL = permanentRoom.RadioURL;
+              existingRoom.Prompt = permanentRoom.Prompt;
+              existingRoom.IsPermanent = true;
+
+              if (existingRoom.Lobby != null)
+              {
+                existingRoom.Lobby.RadioURL = permanentRoom.RadioURL;
+              }
+
+              updated = true;
+            }
+          }
+
+          if (updated)
+          {
+            pendingRooms.Remove(permanentRoom);
           }
         }
         else
         {
-          lock (this.server)
-          {
-            Log.Debug("Removing existing user room {identifier}", existingRoom.Identifier);
-            this.CloseRoom(existingRoom);
-          }
+          Log.Debug("Removing existing user room {identifier}", existingRoom.Identifier);
+          // CloseRoom owns the world-lock boundary and sends notifications only
+          // after releasing it. Wrapping it in an outer lock would defeat that.
+          this.server.Sink(this.CloseRoom(existingRoom));
         }
       }
 
@@ -275,35 +381,47 @@ namespace pepperspray.ChatServer.Services
 
     internal IPromise<Nothing> ExpelPlayer(PlayerHandle player, UserRoom userRoom, TimeSpan duration)
     {
-      lock (this.server)
+      // The expulsion list is protected by this service's lock, not the
+      // world lock. Keep it consistent with PlayerCanJoinRoom and cleanup.
+      lock (this)
       {
         this.expelRecordsFor(player.User.Id).Add(new ExpelRecord
         {
           UserId = player.User.Id,
           UserRoom = userRoom,
-          UntilDate = DateTime.Now + duration,
+          UntilDate = DateTime.UtcNow + duration,
         });
       }
 
+      PlayerHandle[] remainingPlayers = new PlayerHandle[] { };
+      bool wasRemoved = false;
       lock (this.server)
       {
-        if (player.CurrentLobby != null && player.CurrentLobby.Identifier == userRoom.Identifier)
+        var lobby = player.CurrentLobby;
+        if (lobby != null &&
+            Object.ReferenceEquals(lobby.UserRoom, userRoom) &&
+            Object.ReferenceEquals(this.server.World.FindUserRoom(userRoom.Identifier), userRoom) &&
+            Object.ReferenceEquals(this.server.World.FindLobby(lobby.Identifier), lobby))
         {
-          var lobby = player.CurrentLobby;
           player.CurrentLobby = null;
-
           lobby.RemovePlayer(player);
-
-          return this.lobbyService.NotifyLobbyAboutLeavingPlayer(player, lobby)
-            .Then((a) => player.Stream.Write(Responses.UserRoomClosed(userRoom)));
-        }
-        else
-        {
-          Log.Debug("Player {name} is not currently in the target lobby ({identifier}), only timer added", player.Digest, userRoom.Identifier);
+          this.lobbyService.InvalidateMembershipUnderWorldLock(player);
+          remainingPlayers = lobby.Players.ToArray();
+          wasRemoved = true;
         }
       }
 
-      return Nothing.Resolved();
+      if (!wasRemoved)
+      {
+        Log.Debug("Player {name} is not currently in the target room ({identifier}), only expulsion timer added", player.Digest, userRoom.Identifier);
+        return Nothing.Resolved();
+      }
+
+      var promises = remainingPlayers
+        .Select(other => other.Stream.Write(Responses.PlayerLeave(player)))
+        .ToList();
+      promises.Add(player.Stream.Write(Responses.UserRoomClosed(userRoom)));
+      return new CombinedPromise<Nothing>(promises);
     }
 
     public void PlayerLoggedIn(PlayerLoggedInEvent ev)
@@ -321,17 +439,19 @@ namespace pepperspray.ChatServer.Services
 
     public void PlayerLoggedOff(PlayerLoggedOffEvent ev)
     {
+      UserRoom room;
+      bool closeRoom = false;
       lock(this.server)
       {
-        var room = this.server.World.FindUserRoom(ev.Handle);
+        room = this.server.World.FindUserRoom(ev.Handle);
 
         if (room != null && !room.IsSemiPersistent && !room.IsPermanent)
         {
-          this.server.Sink(this.CloseRoom(room));
+          closeRoom = true;
         }
         else if (room != null)
         {
-          room.OwnerLastSeen = DateTime.Now;
+          room.OwnerLastSeen = DateTime.UtcNow;
           if (room.IsSemiPersistent)
           {
             Log.Information("Player {player} logged off and left his room {identifier} dangling", ev.Handle.Digest, room.Identifier);
@@ -339,13 +459,22 @@ namespace pepperspray.ChatServer.Services
           }
         }
       }
+
+      // CloseRoom takes the world lock and starts notifications after it has
+      // released that lock. Do not wrap it in the outer lifecycle lock.
+      if (closeRoom)
+      {
+        this.server.Sink(this.CloseRoom(room));
+      }
     }
 
     internal void CleanupExpelRecords()
     {
       lock(this)
       {
-        foreach (var entry in this.expelRecords)
+        // Iterate over a snapshot because empty per-account buckets are also
+        // removed. This keeps the cache bounded after many distinct expulsions.
+        foreach (var entry in this.expelRecords.ToArray())
         {
           foreach (var record in new List<ExpelRecord>(entry.Value))
           {
@@ -354,6 +483,11 @@ namespace pepperspray.ChatServer.Services
               Log.Verbose("Cleanup - removing expel record of {id} at {userroom} - expired", entry.Key, record.UserRoom.Identifier);
               entry.Value.Remove(record);
             }
+          }
+
+          if (entry.Value.Count == 0)
+          {
+            this.expelRecords.Remove(entry.Key);
           }
         }
       }
@@ -367,17 +501,46 @@ namespace pepperspray.ChatServer.Services
         userRooms = new List<UserRoom>(this.server.World.UserRooms);
       }
 
-      foreach (var userRoom in userRooms.Where((r) => r.IsDangling))
+      foreach (var userRoom in userRooms)
       {
-        if (DateTime.Now - userRoom.OwnerLastSeen > this.config.DanglingRoom.Timeout)
-        {
-          Log.Debug("Room {identifier} is danging and owner last seen on {date} ({ago} ago) - closing", userRoom.Identifier, userRoom.OwnerLastSeen, DateTime.Now - userRoom.OwnerLastSeen);
-          lock (this)
-          {
-            this.CloseRoom(userRoom);
-          }
-        }
+        // Re-check dangling state and expiry atomically with room removal.
+        // An owner may log back in after the initial snapshot was taken.
+        this.server.Sink(this.CloseDanglingRoomIfExpired(userRoom, DateTime.UtcNow));
       }
+    }
+
+    private IPromise<Nothing> CloseDanglingRoomIfExpired(UserRoom room, DateTime now)
+    {
+      PlayerHandle[] lobbyPlayers;
+      DateTime ownerLastSeen;
+      TimeSpan elapsed;
+
+      lock (this.server)
+      {
+        if (room == null ||
+            !Object.ReferenceEquals(this.server.World.FindUserRoom(room.Identifier), room) ||
+            !room.IsDangling)
+        {
+          return Nothing.Resolved();
+        }
+
+        ownerLastSeen = room.OwnerLastSeen;
+        elapsed = now - ownerLastSeen;
+        if (elapsed <= this.config.DanglingRoom.Timeout)
+        {
+          return Nothing.Resolved();
+        }
+
+        Log.Debug("Room {identifier} is dangling and owner last seen on {date} ({ago} ago) - closing",
+          room.Identifier, ownerLastSeen, elapsed);
+        lobbyPlayers = this.CloseRoomUnderWorldLock(room);
+      }
+
+      // Never start socket writes while holding the world lock.
+      return lobbyPlayers.Length > 0
+        ? new CombinedPromise<Nothing>(lobbyPlayers.Select(player =>
+            player.Stream.Write(Responses.UserRoomClosed(room))))
+        : Nothing.Resolved();
     }
 
     private List<ExpelRecord> expelRecordsFor(uint id)

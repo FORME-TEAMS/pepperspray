@@ -1,17 +1,36 @@
 name: Pepperspray .NET 8 server build
 
 on:
+  workflow_dispatch:
   push:
     branches:
       - recovery/direct-net8-mariadb
+      - feature/chat-runtime-reliability
     paths:
       - "pepperspray/**"
+      - "database/migrations/**"
       - "tools/Pepperspray.DatabaseAdapterTest/**"
+      - "tools/Pepperspray.LoginIntegrationTest/**"
+      - "tools/Pepperspray.ProtocolTest/**"
+      - "tools/Pepperspray.AdminCommandTest/**"
+      - "tools/Pepperspray.LegacyAssemblyTest/**"
+      - "tools/Pepperspray.DatabaseSmokeTest/**"
+      - "tools/Pepperspray.ManagementAuditTest/**"
+      - "recovery/scripts/**"
       - "global.json"
       - ".github/workflows/net8-server-build.yml"
   pull_request:
     paths:
       - "pepperspray/**"
+      - "database/migrations/**"
+      - "tools/Pepperspray.DatabaseAdapterTest/**"
+      - "tools/Pepperspray.LoginIntegrationTest/**"
+      - "tools/Pepperspray.ProtocolTest/**"
+      - "tools/Pepperspray.AdminCommandTest/**"
+      - "tools/Pepperspray.LegacyAssemblyTest/**"
+      - "tools/Pepperspray.DatabaseSmokeTest/**"
+      - "tools/Pepperspray.ManagementAuditTest/**"
+      - "recovery/scripts/**"
       - "global.json"
       - ".github/workflows/net8-server-build.yml"
 
@@ -34,6 +53,52 @@ jobs:
         shell: pwsh
         run: dotnet --info
 
+      - name: Validate Windows PowerShell script syntax
+        shell: pwsh
+        run: |
+          $scripts = Get-ChildItem -LiteralPath ".\recovery\scripts" -Filter "*.ps1" -File
+          foreach ($script in $scripts) {
+            $tokens = $null
+            $parseErrors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile(
+              $script.FullName,
+              [ref]$tokens,
+              [ref]$parseErrors
+            ) | Out-Null
+
+            if ($parseErrors.Count -gt 0) {
+              $parseErrors | ForEach-Object { Write-Error $_.Message }
+              throw "PowerShell syntax validation failed: $($script.Name)"
+            }
+            Write-Host "PowerShell syntax OK: $($script.Name)"
+          }
+
+      - name: Check authentication logs for secret leakage
+        shell: pwsh
+        run: |
+          $loginServer = Get-Content -LiteralPath ".\pepperspray\LoginServer\LoginServerListener.cs" -Raw
+          $clientModel = Get-Content -LiteralPath ".\pepperspray\SharedServices\Models\Client.cs" -Raw
+          $loginService = Get-Content -LiteralPath ".\pepperspray\SharedServices\LoginService.cs" -Raw
+          $protocolMessage = Get-Content -LiteralPath ".\pepperspray\ChatServer\Protocol\Message.cs" -Raw
+
+          if ($loginServer -match 'Log\.(?:Verbose|Debug|Information|Warning)\([^\r\n]*(?:SerializeObject\(ev\)|\{token\})') {
+            throw "LoginServerListener contains a raw request or session-token log."
+          }
+
+          if ($clientModel -match 'Log\.Verbose\([^\r\n]*\{json\}') {
+            throw "Login client model logs raw outbound response JSON."
+          }
+
+          if ($loginService -match '(?m)^\s*Log\.(?:Information|Debug|Verbose)\([^\r\n]*(?:passwordHash|newPasswordHash|\{token\})') {
+            throw "LoginService contains a password-hash or session-token log."
+          }
+
+          if ($protocolMessage -match 'Aggregate\("".*a\)' -or $protocolMessage -match 'this\.data\.ToString\(\)') {
+            throw "Chat protocol debug descriptions expose raw payload contents."
+          }
+
+          Write-Host "Authentication and chat payload log secret checks passed."
+
       - name: Restore .NET 8 server project
         shell: pwsh
         run: dotnet restore .\pepperspray\pepperspray.net8.csproj
@@ -45,3 +110,100 @@ jobs:
       - name: Build MariaDB adapter integration harness
         shell: pwsh
         run: dotnet build .\tools\Pepperspray.DatabaseAdapterTest\Pepperspray.DatabaseAdapterTest.csproj --configuration Debug
+
+      - name: Build main-process login integration harness
+        shell: pwsh
+        run: dotnet build .\tools\Pepperspray.LoginIntegrationTest\Pepperspray.LoginIntegrationTest.csproj --configuration Debug
+
+      - name: Build MariaDB connectivity smoke harness
+        shell: pwsh
+        run: dotnet build .\\tools\\Pepperspray.DatabaseSmokeTest\\Pepperspray.DatabaseSmokeTest.csproj --configuration Debug
+
+      - name: Build management audit test harness
+        shell: pwsh
+        run: dotnet build .\\tools\\Pepperspray.ManagementAuditTest\\Pepperspray.ManagementAuditTest.csproj --configuration Debug
+
+      - name: Run management audit rotation tests
+        shell: pwsh
+        run: dotnet run --project .\\tools\\Pepperspray.ManagementAuditTest\\Pepperspray.ManagementAuditTest.csproj --configuration Debug
+
+      - name: Build administrative command parsing tests
+        shell: pwsh
+        run: dotnet build .\tools\Pepperspray.AdminCommandTest\Pepperspray.AdminCommandTest.csproj --configuration Debug
+
+      - name: Run administrative command parsing tests
+        shell: pwsh
+        run: dotnet run --project .\tools\Pepperspray.AdminCommandTest\Pepperspray.AdminCommandTest.csproj --configuration Debug
+
+      - name: Run protocol payload redaction tests
+        shell: pwsh
+        run: dotnet run --project .\tools\Pepperspray.ProtocolTest\Pepperspray.ProtocolTest.csproj --configuration Debug
+
+      - name: Run legacy assembly binding and binary serialization compatibility probe
+        shell: pwsh
+        run: dotnet run --project .\tools\Pepperspray.LegacyAssemblyTest\Pepperspray.LegacyAssemblyTest.csproj --configuration Debug
+
+
+  mariadb-integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      PEPPERSPRAY_DB_HOST: 127.0.0.1
+      PEPPERSPRAY_DB_PORT: "3306"
+      PEPPERSPRAY_DB_NAME: pepperspray_dev
+      PEPPERSPRAY_DB_USER: pepperspray_ci
+      PEPPERSPRAY_DB_PASSWORD: pepperspray-ci-password
+      MARIADB_ROOT_PASSWORD: pepperspray-ci-root-password
+    services:
+      mariadb:
+        image: mariadb:10.11
+        env:
+          MARIADB_ROOT_PASSWORD: pepperspray-ci-root-password
+          MARIADB_DATABASE: pepperspray_dev
+          MARIADB_USER: pepperspray_ci
+          MARIADB_PASSWORD: pepperspray-ci-password
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=12
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.428"
+
+      - name: Install MariaDB client
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes mariadb-client
+
+      - name: Apply production MariaDB migrations to isolated CI database
+        shell: bash
+        run: |
+          set -euo pipefail
+          for migration in \
+            database/migrations/001_initial_schema.sql \
+            database/migrations/002_management_idempotency.sql \
+            database/migrations/003_blacklist_pair_uniqueness.sql \
+            database/migrations/004_friend_liaison_pair_uniqueness.sql
+          do
+            mariadb \
+              --host=127.0.0.1 \
+              --port=3306 \
+              --user=root \
+              --password="${MARIADB_ROOT_PASSWORD}" \
+              --skip-ssl \
+              pepperspray_dev < "${migration}"
+          done
+
+      - name: Run MariaDB adapter CRUD, locking and transaction integration tests
+        run: dotnet run --project tools/Pepperspray.DatabaseAdapterTest/Pepperspray.DatabaseAdapterTest.csproj --configuration Release
+
+      - name: Run MariaDB connectivity and schema smoke tests
+        run: dotnet run --project tools/Pepperspray.DatabaseSmokeTest/Pepperspray.DatabaseSmokeTest.csproj --configuration Release

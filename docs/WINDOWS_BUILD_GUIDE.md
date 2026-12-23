@@ -180,6 +180,14 @@ The launcher now runs `pepperspray\bin\Debug\net8.0-windows\pepperspray.dll` thr
 
 The launcher keeps the repository root as the process working directory because the legacy code resolves its configuration and SQLite paths relative to that directory. It runs in the foreground; press Ctrl+C to stop it. A Windows Service / automatic-start deployment will be designed only after the console startup and shutdown behaviour have been verified.
 
+With the server still running, open a third PowerShell window and run the loopback smoke test:
+
+```powershell
+.\recovery\scripts\Test-PeppersprayLocal.ps1
+```
+
+The smoke test refuses configurations whose Chat, REST or Login listener is not bound to `127.0.0.1`. It checks TCP reachability for Chat and Login and requires `GET /health` to return HTTP 200 with body `ok`. It does **not** authenticate a user, validate MariaDB CRUD, or prove room/chat protocol compatibility.
+
 ## 10. Plugin build
 
 The plugin references game-specific DLLs through absolute paths on the original author's machine. Do not attempt to build it until:

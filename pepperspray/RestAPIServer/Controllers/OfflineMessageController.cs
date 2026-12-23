@@ -16,7 +16,6 @@ namespace pepperspray.RestAPIServer.Controllers
   internal class OfflineMessageController
   {
     private OfflineMessageService offlineMessageService = DI.Get<OfflineMessageService>();
-    private CharacterService characterSerivce = DI.Get<CharacterService>();
 
     internal OfflineMessageController(Server s)
     {
@@ -51,7 +50,7 @@ namespace pepperspray.RestAPIServer.Controllers
         }
         else
         {
-          throw e;
+          throw;
         }
       }
     }
@@ -67,24 +66,16 @@ namespace pepperspray.RestAPIServer.Controllers
         var result = new List<Dictionary<string, object>>();
         foreach (var message in messages)
         {
-          try
+          result.Add(new Dictionary<string, object>
           {
-            var sender = this.characterSerivce.Find(message.SenderId);
-            result.Add(new Dictionary<string, object>
-            {
-              { "from", new Dictionary<string, string>
-                {
-                  { "id", sender.Id.ToString() },
-                  { "name", sender.Name }
-                }
-              },
-              { "msg", message.Message }
-            });
-          }
-          catch (CharacterService.NotFoundException)
-          {
-            continue;
-          }
+            { "from", new Dictionary<string, string>
+              {
+                { "id", message.SenderId.ToString() },
+                { "name", message.SenderName }
+              }
+            },
+            { "msg", message.Message }
+          });
         }
 
         return req.JsonResponse(result);
@@ -93,13 +84,17 @@ namespace pepperspray.RestAPIServer.Controllers
       {
         Request.HandleException(req, e);
 
-        if (e is CharacterService.NotFoundException || e is FormatException || e is CharacterService.NotAuthorizedException)
+        if (e is CharacterService.NotFoundException ||
+            e is FormatException ||
+            e is OverflowException ||
+            e is LoginService.InvalidTokenException ||
+            e is CharacterService.NotAuthorizedException)
         {
           return req.FailureResponse();
         }
         else
         {
-          throw e;
+          throw;
         }
       }
     }

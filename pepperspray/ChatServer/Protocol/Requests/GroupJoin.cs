@@ -22,9 +22,14 @@ namespace pepperspray.ChatServer.Protocol.Requests
 
     internal static GroupJoin Parse(Message ev)
     {
+      if (ev.data == null || !int.TryParse(ev.data.ToString(), out var identifier))
+      {
+        return null;
+      }
+
       return new GroupJoin
       {
-        identifier =  Convert.ToInt32(ev.data.ToString())
+        identifier = identifier
       };
     }
 

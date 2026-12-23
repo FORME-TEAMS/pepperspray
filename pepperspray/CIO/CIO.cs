@@ -39,7 +39,7 @@ namespace pepperspray.CIO
             this.Resolve(new Nothing());
           }
           catch (Exception e) {
-            Log.Error("Thread {id} crashed with following exception: {ex}", this.ManagedThread.ManagedThreadId, e);
+            Log.Error("Thread {id} crashed ({exceptionType})", this.ManagedThread.ManagedThreadId, e.GetType().Name);
             this.Reject(e);
           }
         }));

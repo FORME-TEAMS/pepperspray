@@ -32,37 +32,51 @@ namespace pepperspray.ChatServer.Protocol
       this.data = data;
     }
 
-    internal string DebugDescription() {
+    internal string DebugDescription()
+    {
       if (this.Type == MessageType.Ping)
       {
         return "PING";
       }
 
-      string description = null;
-      if (this.data is List<object>)
+      // Protocol payloads can contain session tokens, private messages and
+      // other user data. Log only the payload shape, never its contents.
+      var description = this.data == null ? "no payload" : this.data.GetType().Name;
+      if (this.data is List<object> objectList)
       {
-        description = (this.data as List<object>).Aggregate("", (i, a) => i + " " + a);
-      } else if (this.data is List<string>)
+        description += ", items=" + objectList.Count;
+      }
+      else if (this.data is List<string> stringList)
       {
-        description = (this.data as List<string>).Aggregate("", (i, a) => i + " " + a);
-      } else if (this.data is Dictionary<string, string>)
+        description += ", items=" + stringList.Count;
+      }
+      else if (this.data is Dictionary<string, string> stringDictionary)
       {
-        description = (this.data as Dictionary<string, string>).Aggregate("", (i, a) => i + " " + a.Key + "=" + a.Value);
-      } else if (this.data is Dictionary<string, object>)
+        description += ", fields=" + stringDictionary.Count;
+      }
+      else if (this.data is Dictionary<string, object> objectDictionary)
       {
-        description = (this.data as Dictionary<string, object>).Aggregate("", (i, a) => i + " " + a.Key + "=" + a.Value);
-      } else if (this.data is Dictionary<String, object>)
-      {
-        description = (this.data as Dictionary<String, object>).Aggregate("", (i, a) => i + " " + a.Key + "=" + a.Value);
-      } else if (this.data is Dictionary<String, String>)
-      {
-        description = (this.data as Dictionary<String, String>).Aggregate("", (i, a) => i + " " + a.Key + "=" + a.Value);
-      } else if (this.data != null)
-      {
-        description = this.data.ToString();
+        description += ", fields=" + objectDictionary.Count;
       }
 
-      return String.Format("{0} ({1})", this.name, description);
+      // Event names are peer-controlled protocol data. Keep diagnostics bounded
+      // and single-line so malformed clients cannot inject log lines or create
+      // oversized log entries through an arbitrary event name.
+      var eventName = this.name ?? "unknown";
+      var safeName = new StringBuilder(Math.Min(eventName.Length, 64));
+      var nameLength = Math.Min(eventName.Length, 64);
+      for (var i = 0; i < nameLength; i++)
+      {
+        var character = eventName[i];
+        safeName.Append(Char.IsControl(character) ? '?' : character);
+      }
+
+      if (eventName.Length > 64)
+      {
+        safeName.Append("...");
+      }
+
+      return String.Format("{0} ({1})", safeName, description);
     }
   }
 }

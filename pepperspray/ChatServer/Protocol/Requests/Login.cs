@@ -34,32 +34,40 @@ namespace pepperspray.ChatServer.Protocol.Requests
         return null;
       }
 
-      try
-      {
-        var arguments = ev.data as Dictionary<string, object>;
-        string name = CharacterService.StripCharacterName(arguments["name"].ToString());
-        var id = Convert.ToUInt32(arguments["id"].ToString());
-        string sex = arguments["sex"].ToString();
-        string token = arguments["token"].ToString();
-
-        if (name != null && sex != null && token != null)
-        {
-          return new Login
-          {
-            name = name,
-            id = id,
-            sex = sex,
-            token = token
-          };
-        } else
-        {
-          return null;
-        }
-      }
-      catch (FormatException)
+      var arguments = ev.data as Dictionary<string, object>;
+      if (!arguments.TryGetValue("name", out var nameValue) || nameValue == null ||
+        !arguments.TryGetValue("id", out var idValue) || idValue == null ||
+        !arguments.TryGetValue("sex", out var sexValue) || sexValue == null ||
+        !arguments.TryGetValue("token", out var tokenValue) || tokenValue == null)
       {
         return null;
       }
+
+      var name = CharacterService.StripCharacterName(nameValue.ToString());
+      if (string.IsNullOrWhiteSpace(name))
+      {
+        return null;
+      }
+
+      if (!uint.TryParse(idValue.ToString(), out var id))
+      {
+        return null;
+      }
+
+      var sex = sexValue.ToString();
+      var token = tokenValue.ToString();
+      if (string.IsNullOrWhiteSpace(sex) || string.IsNullOrWhiteSpace(token))
+      {
+        return null;
+      }
+
+      return new Login
+      {
+        name = name,
+        id = id,
+        sex = sex,
+        token = token
+      };
     }
 
     internal override bool Validate(PlayerHandle sender, ChatManager server)
@@ -110,18 +118,18 @@ namespace pepperspray.ChatServer.Protocol.Requests
       }
       catch (Exception e)
       {
-        Log.Warning("Failed to login character {name}/{token}: {exception}", this.name, this.token, e);
+        Log.Warning("Failed to login character {name} ({exceptionType}).", this.name, e.GetType().Name);
         exception = new ErrorException("internal", Strings.INTERNAL_SERVER_ERROR);
       }
 
       if (exception != null)
       {
-        Log.Information("Kicking connection of {name}/{id} from {hash}/{address} - {message}, terminating shortly after",
+        Log.Information("Kicking connection of {name}/{id} from {hash}/{address} ({reasonType}), terminating shortly after",
           this.name,
           this.id,
           sender.Stream.ConnectionHash,
           sender.Stream.ConnectionEndpoint,
-          exception.Message);
+          exception.GetType().Name);
 
         sender.Terminate(exception);
         return false;
@@ -137,16 +145,39 @@ namespace pepperspray.ChatServer.Protocol.Requests
       sender.Name = this.name;
       sender.Id = this.id;
       sender.Sex = this.sex;
-      sender.IsLoggedIn = true;
       sender.Character = this.character;
       sender.User = this.user;
       sender.AdminOptions = new PlayerHandle.AdminOptionsConfiguration(this.user.AdminFlags);
       sender.Token = this.token;
 
-      this.loginServer.AssociateCharacter(this.token, this.character);
+      if (!sender.MarkLoggedIn())
+      {
+        this.characterService.CancelLogin(this.character);
+        return Nothing.Resolved();
+      }
 
       lock (server)
       {
+        // The socket may close after MarkLoggedIn but before character
+        // association. Recheck under the same lock used by PlayerLoggedOff
+        // so a cancelled login cannot publish a stale token-to-character map.
+        if (!sender.IsLoginActive())
+        {
+          this.characterService.CancelLogin(this.character);
+          return Nothing.Resolved();
+        }
+
+        if (!this.loginServer.AssociateCharacter(this.token, this.character))
+        {
+          // The login-server socket may have disappeared or been replaced
+          // while this chat login was being processed. Do not publish a
+          // player whose authentication token no longer has a live client.
+          this.characterService.CancelLogin(this.character);
+          server.PlayerLoggedOff(sender);
+          sender.Terminate(new ErrorException("terminated", "The login session is no longer available."));
+          return Nothing.Resolved();
+        }
+
         server.PlayerLoggedIn(sender);
       }
 

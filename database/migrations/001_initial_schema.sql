@@ -1,7 +1,7 @@
 -- Pepperspray Remastered — initial MariaDB schema
 -- Source: original SharedServices.Models and DatabaseConnection methods.
--- Target: MariaDB 10.11.x, database pepperspray_dev.
--- Run only against the dedicated development database.
+-- Target: MariaDB 10.11.x. Select the target schema in the client command.
+-- The selected schema must match PEPPERSPRAY_DB_NAME used by the server.
 --
 -- Compatibility notes:
 -- * uint fields map to INT UNSIGNED; int maps to INT; double maps to DOUBLE.
@@ -14,7 +14,6 @@
 --   CharacterFindByNameIgnoreCase must use an explicit case-insensitive comparison.
 -- * Original property spelling RecepientId is intentionally preserved.
 
-USE `pepperspray_dev`;
 
 CREATE TABLE IF NOT EXISTS `Character` (
     `Id` INT UNSIGNED NOT NULL AUTO_INCREMENT,

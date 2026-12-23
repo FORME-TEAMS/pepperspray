@@ -30,6 +30,7 @@
     <Compile Include="ChatServer\Services\ServerPromptService.cs" />
     <Compile Include="ChatServer\Shell\AdminConfigReload.cs" />
     <Compile Include="ChatServer\Shell\AdminMoney.cs" />
+    <Compile Include="ChatServer\Shell\AdminCommandParsing.cs" />
     <Compile Include="ChatServer\Shell\AdminPlayer.cs" />
     <Compile Include="ChatServer\Shell\AdminRoom.cs" />
     <Compile Include="ChatServer\Shell\Dice.cs" />
@@ -86,6 +87,8 @@
     <Compile Include="SharedServices\FriendsService.cs" />
     <Compile Include="SharedServices\Models\Client.cs" />
     <Compile Include="LoginServer\LoginServerListener.cs" />
+    <Compile Include="Management\ManagementWebServer.cs" />
+    <Compile Include="Management\ManagementAuditLog.cs" />
     <Compile Include="SharedServices\LoginService.cs" />
     <Compile Include="RestAPIServer\Services\RequestHelpers.cs" />
     <Compile Include="RestAPIServer\Storage\WorldStorage.cs" />
@@ -124,6 +127,7 @@
     <Compile Include="ChatServer\Protocol\Requests\Send.cs" />
     <Compile Include="ChatServer\Protocol\Responses.cs" />
     <Compile Include="SharedServices\DI.cs" />
+    <Compile Include="SharedServices\LegacyAssemblyResolver.cs" />
     <Compile Include="Utils\ErrorException.cs" />
     <Compile Include="Utils\Hashing.cs" />
     <Compile Include="SharedServices\NameValidator.cs" />
@@ -133,6 +137,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <PackageReference Include="BitArmory.ReCaptcha" Version="5.0.0" />
     <PackageReference Include="ChunkDecoder" Version="1.0.3" />
     <PackageReference Include="DotNetCross.Memory.Unsafe" Version="0.3.0" />

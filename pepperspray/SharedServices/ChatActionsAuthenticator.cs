@@ -231,7 +231,8 @@ namespace pepperspray.SharedServices
       }
       else
       {
-        Log.Warning("Failed to authenticate message {message} from {sender}", message, sender.Digest);
+        Log.Warning("Failed to authenticate chat action {command} from {sender} ({result}).",
+          command.Name, sender.Digest, authenticationResult);
         return authenticationResult;
       }
     }

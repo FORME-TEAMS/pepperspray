@@ -26,26 +26,32 @@ namespace pepperspray.SharedServices
     {
       lock (DI.sync)
       {
-        if (!DI.registeredServices.ContainsKey(typeof(T)))
+        if (DI.registeredServices.TryGetValue(typeof(T), out var registered))
         {
-          var instance = new T();
-          DI.registeredServices[typeof(T)] = instance;
+          return (T)registered;
+        }
 
-          instance.Inject();
-          return instance;
-        }
-        else
-        {
-          return DI.registeredServices[typeof(T)] as T;
-        }
+        // Do not publish a partially injected service. If Inject throws,
+        // a later request must be able to retry construction cleanly.
+        var instance = new T();
+        instance.Inject();
+        DI.registeredServices.Add(typeof(T), instance);
+        return instance;
       }
     }
 
     internal static void Register<T>(T service) where T : class, IDIService {
+      if (service == null)
+      {
+        throw new ArgumentNullException(nameof(service));
+      }
+
       lock (DI.sync)
       {
-        DI.registeredServices[typeof(T)] = service;
+        // Injection must succeed before the new instance replaces the current
+        // registration; failed replacement leaves the previous service intact.
         service.Inject();
+        DI.registeredServices[typeof(T)] = service;
       }
     }
   }

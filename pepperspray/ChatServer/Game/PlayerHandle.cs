@@ -53,6 +53,8 @@ namespace pepperspray.ChatServer.Game
     }
 
     internal bool IsLoggedIn = false;
+    private readonly object lifecycleSync = new object();
+    private bool logoutStarted;
 
     internal uint Id;
     internal string Name;
@@ -70,6 +72,12 @@ namespace pepperspray.ChatServer.Game
     internal Lobby CurrentLobby;
 
     internal EventStream Stream;
+
+    private const double GameplayEventRatePerSecond = 60.0;
+    private const double GameplayEventBurstCapacity = 120.0;
+    private readonly object eventRateSync = new object();
+    private double availableGameplayEventTokens = GameplayEventBurstCapacity;
+    private long lastGameplayEventTimestamp = Stopwatch.GetTimestamp();
 
     internal string Digest
     {
@@ -100,14 +108,78 @@ namespace pepperspray.ChatServer.Game
       this.Stream = stream;
     }
 
+    internal bool TryAcceptGameplayEvent()
+    {
+      lock (this.eventRateSync)
+      {
+        var now = Stopwatch.GetTimestamp();
+        var elapsedSeconds = (now - this.lastGameplayEventTimestamp) / (double)Stopwatch.Frequency;
+        this.lastGameplayEventTimestamp = now;
+
+        this.availableGameplayEventTokens = Math.Min(
+          GameplayEventBurstCapacity,
+          this.availableGameplayEventTokens + Math.Max(0.0, elapsedSeconds) * GameplayEventRatePerSecond);
+
+        if (this.availableGameplayEventTokens < 1.0)
+        {
+          return false;
+        }
+
+        this.availableGameplayEventTokens -= 1.0;
+        return true;
+      }
+    }
+
     public bool Equals(PlayerHandle other)
     {
       return this.Id == other.Id;
     }
 
+    internal bool MarkLoggedIn()
+    {
+      lock (this.lifecycleSync)
+      {
+        if (this.logoutStarted)
+        {
+          return false;
+        }
+
+        this.IsLoggedIn = true;
+        return true;
+      }
+    }
+
+    internal bool IsLoginActive()
+    {
+      lock (this.lifecycleSync)
+      {
+        return this.IsLoggedIn && !this.logoutStarted;
+      }
+    }
+
+    internal bool TryMarkLoggedOff()
+    {
+      lock (this.lifecycleSync)
+      {
+        if (!this.IsLoggedIn)
+        {
+          return false;
+        }
+
+        this.IsLoggedIn = false;
+        this.logoutStarted = true;
+        return true;
+      }
+    }
+
     internal IPromise<Nothing> Terminate(ErrorException exception)
     {
-      this.IsLoggedIn = false;
+      lock (this.lifecycleSync)
+      {
+        this.IsLoggedIn = false;
+        this.logoutStarted = true;
+      }
+
       this.ErrorAlert(exception);
 
       return WaitPromise.FromTimeSpan(TimeSpan.FromSeconds(10)).Then(a => this.Stream.Terminate());

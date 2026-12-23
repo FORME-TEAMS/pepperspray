@@ -19,18 +19,18 @@ namespace pepperspray.CoreServer.Protocol.Requests
 
     internal static CreateLobby Parse(NodeServerEvent ev)
     {
-      if (ev.data is List<string> == false)
+      if (ev == null || !(ev.data is List<string>))
       {
         return null;
       }
       var arguments = ev.data as List<string>;
-      if (arguments.Count() < 2)
+      if (arguments.Count < 2 || String.IsNullOrWhiteSpace(arguments[0]) || arguments[1] == null)
       {
         return null;
       }
 
-      var recepient = arguments[0].ToString();
-      var message = arguments[1].ToString();
+      var recepient = arguments[0];
+      var message = arguments[1];
 
       if (!message.StartsWith("~ask/runchat"))
       {
