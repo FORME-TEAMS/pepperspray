@@ -433,7 +433,7 @@ namespace pepperspray.SharedServices
       // SQLite-net expands positional parameters, keeping the query bounded to
       // the current account's character IDs and avoiding one query per player.
       var placeholders = String.Join(",", Enumerable.Repeat("?", ids.Length));
-      return this.connection.Query<OfflineMessage>(
+      return this.connection.Query<OfflineMessageRecipient>(
         "SELECT DISTINCT RecepientId FROM OfflineMessage WHERE RecepientId IN (" + placeholders + ");",
         ids.Cast<object>().ToArray())
         .Select(message => message.RecepientId)

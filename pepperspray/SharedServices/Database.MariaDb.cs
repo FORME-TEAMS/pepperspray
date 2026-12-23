@@ -659,7 +659,7 @@ namespace pepperspray.SharedServices
                 return new HashSet<uint>();
             }
 
-            return this.Query<OfflineMessage>(
+            return this.Query<OfflineMessageRecipient>(
                 "SELECT DISTINCT RecepientId FROM `OfflineMessage` WHERE RecepientId IN @RecipientIds;",
                 new { RecipientIds = ids })
                 .Select(message => message.RecepientId)
