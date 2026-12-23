@@ -166,7 +166,7 @@ namespace pepperspray.RestAPIServer
       {
         try
         {
-          createdServer.Stop();
+          createdServer.Dispose();
         }
         catch (Exception cleanupException)
         {

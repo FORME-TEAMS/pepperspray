@@ -14,6 +14,7 @@ using pepperspray.Utils;
 using pepperspray.ChatServer;
 using pepperspray.RestAPIServer;
 using pepperspray.SharedServices;
+using pepperspray.ChatServer.Game;
 
 namespace pepperspray.ChatServer
 {

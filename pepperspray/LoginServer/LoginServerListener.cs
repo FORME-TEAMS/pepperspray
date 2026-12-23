@@ -188,7 +188,7 @@ namespace pepperspray.LoginServer
 
           return client;
         })
-        .Map(client =>
+        .Map<IPromise<Nothing>>(client =>
         {
           // A null client means shutdown rejected it after Accept. It must not
           // enter command processing or attempt token registration.

@@ -49,3 +49,18 @@ Workflow: https://github.com/FORME-TEAMS/pepperspray/actions/runs/51260503287
 
 - Push workflow: https://github.com/FORME-TEAMS/pepperspray/actions/runs/51262105981
 - Pull-request workflow: https://github.com/FORME-TEAMS/pepperspray/actions/runs/51262113809
+
+
+## Run 51262592665
+
+- Date: 2026-12-23
+- Branch: `feature/chat-runtime-reliability`
+- Commit tested: `243dfb6b7514bac2a0713394ff88ab9e58abc807`
+- Workflow: `Pepperspray .NET 8 server build`
+- Result: **Failed** during the main server build.
+- Passed: checkout, .NET SDK setup (8.0.428), PowerShell script syntax validation, authentication/chat log secret checks, and dependency restore.
+- Failed compiler diagnostics (4 errors): LoginServerListener.cs(191) generic type inference for `IMultiPromise<Client>.Map<B>`; RestAPIServerListener.cs(169) called unavailable Watson 2.1.7 `Server.Stop`; ChatServerListener.cs(133) could not resolve `PlayerHandle`; ChatServerListener.cs(167) lambda return type mismatch, cascading from the unresolved player type.
+- Not run: MariaDB adapter integration harness build, main-process login integration harness build, protocol payload redaction checks, and legacy assembly compatibility probe. These were skipped after the server build failure.
+- Diagnosis and follow-up: explicitly declare the LoginServer map result as `IPromise<Nothing>`, use Watson 2.1.7 `Dispose()` in the REST startup-failure cleanup path, and import `pepperspray.ChatServer.Game` for `PlayerHandle`. No test is marked passed based on this failed run.
+
+Workflow: https://github.com/FORME-TEAMS/pepperspray/actions/runs/51262592665
