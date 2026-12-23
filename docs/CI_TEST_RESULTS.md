@@ -203,3 +203,12 @@ Workflow: https://github.com/FORME-TEAMS/pepperspray/actions/runs/51264687129
 - Expanded `tools/Pepperspray.ProtocolTest` from message-log redaction checks to link and exercise the production protocol parser and legacy assembly resolver.
 - New assertions cover valid serialize/parse round-trip, event name and payload preservation, consumed-frame length, incomplete TCP frame retention, null input, negative offsets and offsets beyond the buffer.
 - Result: **PENDING CI**. These assertions are not counted as passed until the Windows workflow completes successfully.
+
+
+## Administrative currency parser regression coverage added — 2026-12-23
+
+- Source fix: `/amoney` now uses `Int32.TryParse` through the shared `AdminCommandParsing` helper, returning invalid usage for malformed or overflowing values. The catch path now uses `throw;` to preserve the original stack when unexpected errors propagate.
+- New test project: `tools/Pepperspray.AdminCommandTest`.
+- Assertions cover zero, Int32 min/max, whitespace and explicit sign compatibility, positive/negative overflow, malformed input and null input.
+- CI workflow now builds and runs this harness on Windows and includes it in both push and pull-request path filters.
+- Result: **PENDING CI**. These assertions are not counted as passed yet.
