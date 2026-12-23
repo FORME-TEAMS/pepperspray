@@ -16,6 +16,8 @@
 
 - [x] Store lobby transition versions with weak PlayerHandle keys so the stale-completion guard does not itself retain disconnected player objects; version access remains serialized by the world lock.
 
+- [x] Invalidate lobby leave generations when room closure or player expulsion detaches members, preventing delayed leave completions from sending stale out-of-lobby responses after those external transitions.
+
 - [x] Close user rooms atomically with lobby membership cleanup: detach occupants and clear CurrentLobby before notifying clients, including management-triggered closure; expulsion now revalidates room/lobby identity and performs socket writes after releasing the world lock.
 
 - [x] Preserve login-time private-group publication: allow the newly initialized group to pass identity validation before the player is inserted into the world registry; make group lookup tolerate the logout transition's temporary null group, and observe lifecycle notification promises through ChatManager.Sink.

@@ -240,6 +240,17 @@ namespace pepperspray.ChatServer.Services
       return this.membershipVersions.TryGetValue(player, out version) ? version.Value : 0;
     }
 
+    // Room lifecycle operations also detach lobby members. They must advance
+    // the same generation so an older asynchronous Leave cannot publish a
+    // stale out-of-lobby response after a room close or expulsion.
+    internal void InvalidateMembershipUnderWorldLock(PlayerHandle player)
+    {
+      if (player != null)
+      {
+        this.AdvanceMembershipVersionUnderWorldLock(player);
+      }
+    }
+
     internal IPromise<Nothing> NotifyLobbyAboutLeavingPlayer(PlayerHandle player, Lobby lobby)
     {
       PlayerHandle[] lobbyPlayers = new PlayerHandle[] { };

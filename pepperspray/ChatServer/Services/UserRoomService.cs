@@ -172,6 +172,8 @@ namespace pepperspray.ChatServer.Services
           {
             player.CurrentLobby = null;
           }
+
+          this.lobbyService.InvalidateMembershipUnderWorldLock(player);
         }
 
         if (Object.ReferenceEquals(this.server.World.FindLobby(lobby.Identifier), lobby))
@@ -378,6 +380,7 @@ namespace pepperspray.ChatServer.Services
         {
           player.CurrentLobby = null;
           lobby.RemovePlayer(player);
+          this.lobbyService.InvalidateMembershipUnderWorldLock(player);
           remainingPlayers = lobby.Players.ToArray();
           wasRemoved = true;
         }
