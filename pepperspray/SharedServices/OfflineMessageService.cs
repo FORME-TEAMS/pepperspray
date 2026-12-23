@@ -115,10 +115,12 @@ namespace pepperspray.SharedServices
       {
         var user = this.loginService.AuthorizeUser(token);
         var characters = this.db.Read((c) => c.CharactersFindByUser(user).ToList());
+        var recipientsWithMessages = this.db.Read((c) =>
+          c.OfflineMessageFindRecipients(characters.Select(character => character.Id)));
 
         foreach (var character in characters)
         {
-          result[character.Id] = this.db.Read((c) => c.OfflineMessageFind(character.Id).Any());
+          result[character.Id] = recipientsWithMessages.Contains(character.Id);
         }
       });
 

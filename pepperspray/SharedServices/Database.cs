@@ -422,6 +422,24 @@ namespace pepperspray.SharedServices
       this.connection.Table<OfflineMessage>().Where(m => m.RecepientId == recipientId).Delete();
     }
 
+    internal HashSet<uint> OfflineMessageFindRecipients(IEnumerable<uint> recipientIds)
+    {
+      var ids = recipientIds.Distinct().ToArray();
+      if (ids.Length == 0)
+      {
+        return new HashSet<uint>();
+      }
+
+      // SQLite-net expands positional parameters, keeping the query bounded to
+      // the current account's character IDs and avoiding one query per player.
+      var placeholders = String.Join(",", Enumerable.Repeat("?", ids.Length));
+      return this.connection.Query<OfflineMessage>(
+        "SELECT DISTINCT RecepientId FROM OfflineMessage WHERE RecepientId IN (" + placeholders + ");",
+        ids.Cast<object>().ToArray())
+        .Select(message => message.RecepientId)
+        .ToHashSet();
+    }
+
     internal void OfflineMessageDeleteByParticipant(uint characterId)
     {
       this.connection.Table<OfflineMessage>()

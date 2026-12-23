@@ -651,6 +651,21 @@ namespace pepperspray.SharedServices
                 new { RecipientId = recipientId });
         }
 
+        internal HashSet<uint> OfflineMessageFindRecipients(IEnumerable<uint> recipientIds)
+        {
+            var ids = recipientIds.Distinct().ToArray();
+            if (ids.Length == 0)
+            {
+                return new HashSet<uint>();
+            }
+
+            return this.Query<OfflineMessage>(
+                "SELECT DISTINCT RecepientId FROM `OfflineMessage` WHERE RecepientId IN @RecipientIds;",
+                new { RecipientIds = ids })
+                .Select(message => message.RecepientId)
+                .ToHashSet();
+        }
+
         internal void OfflineMessageDeleteByParticipant(uint characterId)
         {
             this.Execute(
