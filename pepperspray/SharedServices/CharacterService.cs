@@ -49,15 +49,18 @@ namespace pepperspray.SharedServices
     internal Character LoginCharacter(User user, uint id, string name, string sex)
     {
       Log.Debug("Logging in character {id}/{name}/{sex} of {user}", id, name, sex, user.Username);
-      var character = this.FindAndAuthorize(user.Token, id);
-      if (!character.Name.Equals(name) || !character.Sex.Equals(sex))
+      lock (this.loggedCharacters)
       {
-        Log.Verbose("LoginCharacter FindAndAuthorize invalid name");
-        throw new InvalidNameException();
-      }
+        var character = this.FindAndAuthorize(user.Token, id);
+        if (!character.Name.Equals(name) || !character.Sex.Equals(sex))
+        {
+          Log.Verbose("LoginCharacter FindAndAuthorize invalid name");
+          throw new InvalidNameException();
+        }
 
-      this.loggedCharacters[id] = character;
-      return character;
+        this.loggedCharacters[id] = character;
+        return character;
+      }
     }
 
     public void PlayerLoggedIn(PlayerLoggedInEvent ev)
@@ -70,8 +73,11 @@ namespace pepperspray.SharedServices
     {
       if (ev.Handle.Character != null)
       {
-        Character ch = null;
-        this.loggedCharacters.TryRemove(ev.Handle.Character.Id, out ch);
+        lock (this.loggedCharacters)
+        {
+          Character ch = null;
+          this.loggedCharacters.TryRemove(ev.Handle.Character.Id, out ch);
+        }
       }
     }
 
@@ -79,8 +85,11 @@ namespace pepperspray.SharedServices
     {
       if (character != null)
       {
-        Character ignored;
-        this.loggedCharacters.TryRemove(character.Id, out ignored);
+        lock (this.loggedCharacters)
+        {
+          Character ignored;
+          this.loggedCharacters.TryRemove(character.Id, out ignored);
+        }
       }
     }
 
@@ -313,6 +322,12 @@ namespace pepperspray.SharedServices
     {
       Log.Debug("Client deleting character {uid}", id);
 
+      // Serialize deletion with login/cache publication for this service.
+      // Otherwise a concurrent LoginCharacter can repopulate the cache after
+      // the database row has been deleted.
+      lock (this.loggedCharacters)
+      {
+
       var character = this.FindAndAuthorize(token, id);
       uint previousSpouseId = 0;
       bool clearedSpouse = false;
@@ -364,6 +379,7 @@ namespace pepperspray.SharedServices
           this.Find(previousSpouseId).SpouseId = 0;
         }
         catch (NotFoundException) { }
+      }
       }
     }
 

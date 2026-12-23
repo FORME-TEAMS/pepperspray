@@ -734,3 +734,7 @@ The token owner is committed before the superseded socket is terminated. Wrapped
 ### Evict deleted characters from the in-memory character index
 
 After the MariaDB transaction successfully removes a character and its dependent photo-slot and liaison records, CharacterService now evicts that character ID from the in-memory logged-character index. This prevents subsequent character lookups from returning a cached object for a record that no longer exists in MariaDB. Cache eviction occurs only after the transaction succeeds, so a failed database deletion does not discard the still-valid cached character. Source-only change; build and tests remain deferred.
+
+### Serialize character deletion against login-cache publication
+
+CharacterService now uses the logged-character cache lock to serialize LoginCharacter cache publication, login cancellation/logout eviction, and the complete character deletion transaction. A concurrent login can no longer repopulate the in-memory cache between a successful MariaDB deletion and cache eviction. The same lock also prevents a login from publishing a cached character while deletion is in progress. Source-only change; build and tests remain deferred.
