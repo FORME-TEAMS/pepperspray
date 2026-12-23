@@ -82,6 +82,11 @@ The authenticated management endpoint `GET /api/database/schema` reports the sel
 The schema readiness response also includes the MariaDB server version and checks that every required game/idempotency table uses InnoDB. Missing tables, missing idempotency columns, or a non-InnoDB engine cause `ready` to be false. Transactional administrative writes must not be enabled against non-transactional versions of these tables.
 
 
+## Friend-link uniqueness
+
+Migration `004_friend_liaison_pair_uniqueness.sql` removes duplicate undirected character pairs, normalizes each surviving row so `InitiatorId` is the lower ID and `ReceiverId` is the higher ID, then adds a unique composite index. The service writes new relationships in the same canonical order. Apply migration 004 after migration 003 to the schema selected by `PEPPERSPRAY_DB_NAME`. The legacy SQLite adapter performs equivalent deduplication, normalization, and unique-index creation when opening its database. Apply this migration during a maintenance window so no older server process can insert relationships while normalization is in progress.
+
+
 ## Blacklist uniqueness
 
 Migration `003_blacklist_pair_uniqueness.sql` removes duplicate account/character ignore pairs while retaining the oldest row, then adds a unique composite index. Apply it after migrations 001 and 002 to the same schema selected by `PEPPERSPRAY_DB_NAME`. The legacy SQLite adapter performs the equivalent deduplication and unique-index creation when opening its database.
