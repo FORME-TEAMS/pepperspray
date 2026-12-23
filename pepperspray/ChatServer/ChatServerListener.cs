@@ -159,7 +159,7 @@ namespace pepperspray.ChatServer
             throw;
           }
         })
-         .Map(session =>
+         .Map<IPromise<Nothing>>(session =>
          {
            // A null player represents a connection rejected by the shutdown
            // gate; it must not enter the player stream or logout lifecycle.
@@ -184,6 +184,8 @@ namespace pepperspray.ChatServer
             {
               Log.Debug("Input stream of {player} ended on rejected state ({exceptionType}); already terminated.", session.Player.Digest, ex.GetType().Name);
             }
+
+            return new Nothing();
           })
           .Then(() =>
           {

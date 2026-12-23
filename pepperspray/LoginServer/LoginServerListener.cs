@@ -283,6 +283,7 @@ namespace pepperspray.LoginServer
           {
             Log.Warning("Caught exception during LoginServer ({exceptionType}), terminating connection of {endpoint}.",
               e.GetType().Name, client.ConnectionEndpoint);
+            return new Nothing();
           })
           .Then(() =>
           {

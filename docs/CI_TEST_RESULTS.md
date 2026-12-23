@@ -64,3 +64,19 @@ Workflow: https://github.com/FORME-TEAMS/pepperspray/actions/runs/51260503287
 - Diagnosis and follow-up: explicitly declare the LoginServer map result as `IPromise<Nothing>`, use Watson 2.1.7 `Dispose()` in the REST startup-failure cleanup path, and import `pepperspray.ChatServer.Game` for `PlayerHandle`. No test is marked passed based on this failed run.
 
 Workflow: https://github.com/FORME-TEAMS/pepperspray/actions/runs/51262592665
+
+
+## Runs 51263009720 and 51263017113
+
+- Date: 2026-12-23
+- Branch: `feature/chat-runtime-reliability`
+- Commit tested: `55ddca5f527ff3fc9db13dd770e52b5dc8063735`
+- Workflow: `Pepperspray .NET 8 server build`
+- Result: **Failed** during the main server build for both push and pull-request events.
+- Passed: checkout, .NET SDK setup (8.0.428), PowerShell script syntax validation, authentication/chat log secret checks, and dependency restore.
+- Failed compiler diagnostics (3 errors): ChatServerListener.cs(162) could not infer the result type for the nested multi-promise Map; LoginServerListener.cs(200) and (201) returned non-generic `IPromise` from the exception handler where `IPromise<Nothing>` was required.
+- Not run: MariaDB adapter integration harness build, main-process login integration harness build, protocol payload redaction checks, and legacy assembly compatibility probe. These were skipped after the server build failure.
+- Diagnosis and follow-up: explicitly set the ChatServer nested Map result to `IPromise<Nothing>`; use the value-returning `Catch(Func<Exception, Nothing>)` overload in both LoginServer and ChatServer so the promise chain retains its generic result type. No test is marked passed based on these failed runs.
+
+- Push workflow: https://github.com/FORME-TEAMS/pepperspray/actions/runs/51263009720
+- Pull-request workflow: https://github.com/FORME-TEAMS/pepperspray/actions/runs/51263017113
