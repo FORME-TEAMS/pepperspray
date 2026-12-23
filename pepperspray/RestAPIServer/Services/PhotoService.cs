@@ -24,41 +24,43 @@ namespace pepperspray.SharedServices
     internal string SetPhoto(string token, uint id, string slot, string hash)
     {
       Log.Debug("Setting photo for character {id}, slot {slot}, to hash {hash}", id, slot, hash);
-      this.characterService.FindAndAuthorize(token, id);
       string previousHash = null;
 
-      this.db.Write((c) =>
+      this.characterService.ExecuteWithCharacterCacheLock(() =>
       {
-        var account = c.UserFindByToken(token);
-        var character = c.CharacterFindById(id);
-        if (character.UserId != account.Id)
+        this.db.Write((c) =>
         {
-          throw new CharacterService.NotAuthorizedException();
-        }
-
-        PhotoSlot photoSlot = null;
-        try
-        {
-          photoSlot = c.PhotoSlotGet(character, slot);
-        }
-        catch (Database.NotFoundException) { }
-
-        if (photoSlot == null)
-        {
-          photoSlot = new PhotoSlot
+          var account = c.UserFindByToken(token);
+          var character = c.CharacterFindById(id);
+          if (character.UserId != account.Id)
           {
-            CharacterId = character.Id,
-            Identifier = slot,
-            Hash = hash,
-          };
-          c.PhotoSlotInsert(photoSlot);
-        }
-        else
-        {
-          previousHash = photoSlot.Hash;
-          photoSlot.Hash = hash;
-          c.PhotoSlotUpdate(photoSlot);
-        }
+            throw new CharacterService.NotAuthorizedException();
+          }
+
+          PhotoSlot photoSlot = null;
+          try
+          {
+            photoSlot = c.PhotoSlotGet(character, slot);
+          }
+          catch (Database.NotFoundException) { }
+
+          if (photoSlot == null)
+          {
+            photoSlot = new PhotoSlot
+            {
+              CharacterId = character.Id,
+              Identifier = slot,
+              Hash = hash,
+            };
+            c.PhotoSlotInsert(photoSlot);
+          }
+          else
+          {
+            previousHash = photoSlot.Hash;
+            photoSlot.Hash = hash;
+            c.PhotoSlotUpdate(photoSlot);
+          }
+        });
       });
 
       return previousHash;
@@ -67,33 +69,36 @@ namespace pepperspray.SharedServices
     internal bool DeletePhoto(string token, Character character, PhotoSlot slot)
     {
       bool hashStillReferenced = false;
-      this.db.Write((c) =>
+      this.characterService.ExecuteWithCharacterCacheLock(() =>
       {
-        var account = c.UserFindByToken(token);
-        var storedCharacter = c.CharacterFindById(character.Id);
-        var storedSlot = c.PhotoSlotFind(character.Id, slot.Identifier);
-        if (storedCharacter.UserId != account.Id ||
-            storedCharacter.UserId != character.UserId ||
-            storedSlot.Id != slot.Id ||
-            !String.Equals(storedSlot.Hash, slot.Hash, StringComparison.Ordinal))
+        this.db.Write((c) =>
         {
-          throw new Database.NotFoundException();
-        }
+          var account = c.UserFindByToken(token);
+          var storedCharacter = c.CharacterFindById(character.Id);
+          var storedSlot = c.PhotoSlotFind(character.Id, slot.Identifier);
+          if (storedCharacter.UserId != account.Id ||
+              storedCharacter.UserId != character.UserId ||
+              storedSlot.Id != slot.Id ||
+              !String.Equals(storedSlot.Hash, slot.Hash, StringComparison.Ordinal))
+          {
+            throw new Database.NotFoundException();
+          }
 
-        if (storedCharacter.AvatarSlot == storedSlot.Identifier)
+          if (storedCharacter.AvatarSlot == storedSlot.Identifier)
+          {
+            storedCharacter.AvatarSlot = null;
+            c.CharacterUpdate(storedCharacter);
+          }
+
+          c.PhotoSlotDelete(storedSlot);
+          hashStillReferenced = c.PhotoSlotHashIsReferenced(storedSlot.Hash);
+        });
+
+        if (character.AvatarSlot == slot.Identifier)
         {
-          storedCharacter.AvatarSlot = null;
-          c.CharacterUpdate(storedCharacter);
+          character.AvatarSlot = null;
         }
-
-        c.PhotoSlotDelete(storedSlot);
-        hashStillReferenced = c.PhotoSlotHashIsReferenced(storedSlot.Hash);
       });
-
-      if (character.AvatarSlot == slot.Identifier)
-      {
-        character.AvatarSlot = null;
-      }
 
       return hashStillReferenced;
     }
@@ -110,23 +115,26 @@ namespace pepperspray.SharedServices
 
     internal void SetAvatar(string token, uint id, string slot)
     {
-      var character = this.characterService.FindAndAuthorize(token, id);
-      this.db.Write((c) =>
+      this.characterService.ExecuteWithCharacterCacheLock(() =>
       {
-        var account = c.UserFindByToken(token);
-        var storedCharacter = c.CharacterFindById(id);
-        if (storedCharacter.UserId != account.Id)
+        this.db.Write((c) =>
         {
-          throw new CharacterService.NotAuthorizedException();
-        }
+          var account = c.UserFindByToken(token);
+          var storedCharacter = c.CharacterFindById(id);
+          if (storedCharacter.UserId != account.Id)
+          {
+            throw new CharacterService.NotAuthorizedException();
+          }
 
-        // Do not persist an avatar pointer to a missing photo slot.
-        c.PhotoSlotFind(id, slot);
-        storedCharacter.AvatarSlot = slot;
-        c.CharacterUpdate(storedCharacter);
+          // Do not persist an avatar pointer to a missing photo slot.
+          c.PhotoSlotFind(id, slot);
+          storedCharacter.AvatarSlot = slot;
+          c.CharacterUpdate(storedCharacter);
+        });
+
+        var character = this.characterService.Find(id);
+        character.AvatarSlot = slot;
       });
-
-      character.AvatarSlot = slot;
     }
   }
 }

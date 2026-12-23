@@ -13,6 +13,8 @@
 
 # Pepperspray Remastered — Roadmap
 
+- [x] Serialize photo-slot replacement/deletion and avatar selection with character login-cache mutations; revalidate ownership in the MariaDB transaction and update cached avatar state only after commit.
+
 - [x] Serialize marriage and divorce with character login-cache mutations; marriage now verifies that the names authorized by the agreement still match the transaction's stored records, and both cached spouse links are updated only after MariaDB commits.
 
 - [x] Serialize character name/sex changes with login-cache publication; revalidate account ownership and case-insensitive name uniqueness inside the MariaDB write transaction, then refresh cached name, sex, and appearance only after commit.

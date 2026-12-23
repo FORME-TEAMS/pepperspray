@@ -43,6 +43,16 @@ namespace pepperspray.SharedServices
       this.runIfCharacterOffline = guard;
     }
 
+    // Serialize photo-slot and avatar persistence with login publication,
+    // character deletion, and other character-cache mutations.
+    internal void ExecuteWithCharacterCacheLock(Action operation)
+    {
+      lock (this.loggedCharacters)
+      {
+        operation();
+      }
+    }
+
     public void Inject()
     {
       this.config = DI.Get<Configuration>();
