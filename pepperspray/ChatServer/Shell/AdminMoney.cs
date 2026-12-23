@@ -36,7 +36,10 @@ namespace pepperspray.ChatServer.Shell
       try
       {
         var playerName = arguments.ElementAt(0).Trim();
-        var amount = Convert.ToInt32(arguments.ElementAt(1).Trim());
+        if (!AdminCommandParsing.TryParseInt32(arguments.ElementAt(1).Trim(), out var amount))
+        {
+          return this.dispatcher.InvalidUsage(domain);
+        }
 
         PlayerHandle[] players;
 
@@ -107,7 +110,7 @@ namespace pepperspray.ChatServer.Shell
         }
         else
         {
-          throw e;
+          throw;
         }
       }
 
