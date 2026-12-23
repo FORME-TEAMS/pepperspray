@@ -820,62 +820,16 @@ CharacterService now uses the logged-character cache lock to serialize LoginChar
 - Gift/animation/appearance content in 3.4 is not a reason to alter the server protocol blindly. Keep transactional gift/currency correctness and client-dependent content separate.
 - Functional readiness remains approximately 83%; this competitive review changes priorities, not the implementation percentage.
 
-## Cross-platform Pepperspray client and unified game platform — 2026-12-23
+## First-party Pepperspray client gateway — server scope
 
-**Product direction approved by the owner:** Pepperspray is an independent social 3D platform. It will not depend on the original 3DXChat client, its production servers, private assets, or closed source code. 3DXChat may be used as a feature and quality reference only. Implement original client/server contracts and use properly licensed or original content.
+The standalone Windows/macOS game client is maintained in the separate FORME-TEAMS/FORME.3DX repository. This server roadmap tracks only backend work required to support that client; client engine, UI, rendering, avatar presentation and desktop packaging belong to the client repository.
 
-**Platform decision update:** This section supersedes the earlier *client strategy* statement that a standalone client is only a later workstream. It also clarifies the earlier Windows-only platform policy: Windows remains the current server development/hosting target, while the *game client* is to support both Windows and macOS. This does not claim that the server currently runs on macOS. Revisit the server runtime support lifecycle before public production deployment.
+- [ ] Define and version first-party HTTPS account/session and room-discovery contracts.
+- [ ] Define and implement a documented realtime gateway for room membership, presence, player state and chat; do not expose or reproduce the legacy ThreeDXChat.Networking wire protocol.
+- [ ] Implement revocable session lifecycle, expiry, logout, reconnect and compatibility negotiation.
+- [ ] Enforce authorization, payload limits, movement validation, rate limits and moderation on the server.
+- [ ] Add server contract tests for valid, invalid, expired-session and unauthorized requests.
+- [ ] Add two-client integration tests for room join/leave, presence, movement/state and chat.
+- [ ] Publish protocol versioning, deployment and operational documentation for the gateway.
 
-### Target architecture
-
-- [ ] Establish a documented, versioned Pepperspray game protocol shared by Windows and macOS clients and the server. Define authentication/session lifecycle, heartbeats, reconnect/resume, room/world transitions, player presence, chat, gameplay events, error codes, compatibility negotiation and payload limits.
-- [ ] Keep transport and protocol serialization behind client-side abstractions so the client UI/game layer is not coupled to a particular socket implementation.
-- [ ] Use one account identity and authoritative server-side state across both desktop platforms; clients must not become trusted authorities for currency, inventory, permissions, room access or ownership.
-- [ ] Keep the existing server services and database as the initial backend foundation; evolve them incrementally rather than creating a parallel server implementation.
-- [ ] Define asset delivery, versioning, integrity checks, caching and update manifests for both platforms.
-- [ ] Keep platform-specific packaging, filesystem paths, permissions, graphics/input integration and crash reporting isolated behind platform adapters.
-
-### Client workstream — Windows and macOS
-
-- [ ] Select and record the client engine/runtime after a short technical spike covering Windows + Apple Silicon/Intel macOS builds, networking, animation/avatars, asset pipeline, UI, performance, licensing and long-term maintenance. Do not assume the engine until the spike is documented.
-- [ ] Create a reproducible Windows client build and a reproducible macOS client build, with shared gameplay code and platform-specific packaging.
-- [ ] Implement account login, secure session storage, logout, reconnect and server compatibility negotiation.
-- [ ] Implement avatar creation/customization, appearance persistence and asset validation.
-- [ ] Implement world/room browser, room entry/exit, spawn and scene loading.
-- [ ] Implement player presence, movement/state synchronization, interpolation and disconnect cleanup.
-- [ ] Implement private, local, room and world chat with server-side authorization and message limits.
-- [ ] Implement emotes/animations and interaction events with server-authoritative validation.
-- [ ] Implement accessibility, input remapping, graphics settings and platform-appropriate UI.
-- [ ] Implement signed/reliable update delivery and version rollback/recovery.
-- [ ] Verify macOS Apple Silicon and Intel support separately where the selected engine/toolchain permits; document minimum OS and hardware requirements.
-
-### Server and protocol workstream
-
-- [ ] Complete the existing server security/reliability audit, including the outstanding HTTP request-body size limit before body materialization, gameplay message validation, protocol serialization and malformed-input handling.
-- [ ] Specify and implement a stable protocol contract with explicit versioning and backward-compatibility rules.
-- [ ] Verify end-to-end authentication from the game client through LoginServer to ChatServer/CoreServer, including expired tokens, reconnect, duplicate sessions and disconnect races.
-- [ ] Verify two or more real clients can join the same room and observe consistent presence, movement/state, chat and room lifecycle.
-- [ ] Add persistent recent World/Local chat replay and end-to-end reconnect/resume verification, already identified as P0 in the competitive feature-gap review.
-- [ ] Add integration/load tests for concurrent rooms, reconnect storms, malformed frames, rate limits, slow clients and bounded queues.
-- [ ] Document deployment, database migrations, backup/restore, monitoring, log redaction and incident recovery.
-
-### Build, QA and release gates
-
-- [ ] Add CI build lanes for the Windows client, macOS client and server; keep platform-specific failures distinguishable.
-- [ ] Add protocol contract tests that run against the production serializer/parser and both client implementations.
-- [ ] Add automated smoke tests for login, character selection, room entry, two-client presence, chat, reconnect and clean shutdown.
-- [ ] Require successful Windows and macOS packaging checks before marking a client milestone complete.
-- [ ] Maintain a tested compatibility matrix: client version × protocol version × server version × operating system.
-- [ ] Mark roadmap items complete only after the relevant build/test evidence is recorded; source changes alone are not a pass.
-
-### Milestones and completion accounting
-
-1. **M0 — Architecture and protocol baseline:** engine decision, protocol specification, platform support matrix and threat model.
-2. **M1 — Cross-platform client shell:** Windows/macOS builds, login screen, settings, secure session handling and connection diagnostics.
-3. **M2 — First playable shared room:** character spawn, presence and basic movement/state synchronization between two clients.
-4. **M3 — Social foundation:** room browser, room lifecycle, private/local/room/world chat, reconnect and persistent chat replay.
-5. **M4 — Avatar and interaction:** customization, appearance persistence, emotes and interaction events.
-6. **M5 — Production readiness:** signed installers/updates, performance/load testing, security review, deployment/backup runbooks and release compatibility matrix.
-
-**Status at adoption (2026-12-23):** The server roadmap's latest recorded functional-readiness estimate remains approximately **83% for the existing server workstream**; this is not an overall Pepperspray completion percentage. The cross-platform client workstream is newly approved and has not yet been assessed or implemented in this roadmap update. No Windows/macOS client build, client/server end-to-end test, or release readiness is claimed by this decision. The next implementation step is M0: inspect the actual repository/client assets and server protocol boundaries, then write the engine/protocol decision record before committing to a client framework.
-
+No Windows/macOS client build or client completion percentage is tracked in this server roadmap. The existing server functional-readiness estimate remains separate and must be supported by its own server test evidence.
