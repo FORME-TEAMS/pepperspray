@@ -13,6 +13,8 @@
 
 # Pepperspray Remastered — Roadmap
 
+- [x] Separate photo upload commit failure cleanup from post-commit old-file garbage collection; a failed reference-count read can no longer delete the newly committed photo, and cleanup failures leave the old asset for later collection.
+
 - [x] Serialize photo-slot replacement/deletion and avatar selection with character login-cache mutations; revalidate ownership in the MariaDB transaction and update cached avatar state only after commit.
 
 - [x] Serialize marriage and divorce with character login-cache mutations; marriage now verifies that the names authorized by the agreement still match the transaction's stored records, and both cached spouse links are updated only after MariaDB commits.

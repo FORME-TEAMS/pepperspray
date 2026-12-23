@@ -116,25 +116,39 @@ namespace pepperspray.RestAPIServer.Controllers
         {
           Log.Information("Uploading photo for {uid}, slot {slot} from client {ip}:{port}", uid, slot, req.SourceIp, req.SourcePort);
           var hash = this.storage.Save(file.Data);
+          string previousHash;
           try
           {
-            var previousHash = this.photoService.SetPhoto(token, uid, slot, hash);
-            if (!String.IsNullOrWhiteSpace(previousHash) && !previousHash.Equals(hash, StringComparison.Ordinal)
-                && !this.photoService.IsPhotoHashReferenced(previousHash))
-            {
-              this.storage.Delete(previousHash);
-            }
-
-            return req.TextResponse("ok=" + hash);
+            // Only a failed database mutation makes the newly written image
+            // an orphan. Once SetPhoto commits, never delete the new hash as
+            // compensation for a later, best-effort cleanup failure.
+            previousHash = this.photoService.SetPhoto(token, uid, slot, hash);
           }
           catch
           {
-            // The image is not referenced by a character if the database
-            // update fails; remove the newly uploaded files instead of
-            // leaving an orphan on disk.
             this.storage.Delete(hash);
             throw;
           }
+
+          if (!String.IsNullOrWhiteSpace(previousHash) && !previousHash.Equals(hash, StringComparison.Ordinal))
+          {
+            try
+            {
+              if (!this.photoService.IsPhotoHashReferenced(previousHash))
+              {
+                this.storage.Delete(previousHash);
+              }
+            }
+            catch (Exception cleanupException)
+            {
+              // The replacement is already committed. Keep serving the new
+              // photo and leave the old asset for a later cleanup pass.
+              Log.Warning("Photo replacement committed but old asset cleanup failed ({exceptionType}).",
+                cleanupException.GetType().Name);
+            }
+          }
+
+          return req.TextResponse("ok=" + hash);
         }
       }
       catch (Exception e)
