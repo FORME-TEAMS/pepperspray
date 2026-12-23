@@ -30,6 +30,7 @@
 - [x] Make group membership mutations remove all duplicate entries for a character identity; reject delayed join/leave requests after logout and always run the locked logout detach path.
 
 - [x] Version group membership responses: delayed MyGroup/GroupList replies are suppressed after a newer join/leave transition, and private-group leave replies are sent only while that private group remains current.
+- [x] Make permanent-room reload updates identity-checked under the world lock; close stale permanent rooms through the normal lifecycle boundary so notifications are not initiated while an outer world lock is held.
 
 - [x] Revalidate lobby access and world-object identity during join processing; reject stale room/lobby references, make same-lobby joins idempotent, and prevent duplicate player entries before notification snapshots. Build and runtime validation remain deferred to the planned test phase.
 

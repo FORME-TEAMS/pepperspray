@@ -274,30 +274,45 @@ namespace pepperspray.ChatServer.Services
 
         if (permanentRoom != null && ownerCharacter != null)
         {
-          Log.Debug("Updating existing permanent user room {identifier}", existingRoom.Identifier);
-
-          pendingRooms.Remove(permanentRoom);
-          existingRoom.Name = permanentRoom.Name;
-          existingRoom.Identifier = permanentRoom.Identifier;
-          existingRoom.ModeratorNames = permanentRoom.Moderators;
-          existingRoom.OwnerName = permanentRoom.Owner;
-          existingRoom.OwnerId = ownerCharacter.Id;
-          existingRoom.RadioURL = permanentRoom.RadioURL;
-          existingRoom.Prompt = permanentRoom.Prompt;
-          existingRoom.IsPermanent = true;
-
-          if (existingRoom.Lobby != null)
+          bool updated = false;
+          lock (this.server)
           {
-            existingRoom.Lobby.RadioURL = permanentRoom.RadioURL;
+            // The room may have been closed/replaced since the initial snapshot.
+            // Only mutate the exact instance that is still registered.
+            if (Object.ReferenceEquals(
+                this.server.World.FindUserRoom(existingRoom.Identifier), existingRoom))
+            {
+              Log.Debug("Updating existing permanent user room {identifier}", existingRoom.Identifier);
+
+              existingRoom.Name = permanentRoom.Name;
+              existingRoom.Identifier = permanentRoom.Identifier;
+              existingRoom.ModeratorNames = permanentRoom.Moderators;
+              existingRoom.OwnerName = permanentRoom.Owner;
+              existingRoom.OwnerId = ownerCharacter.Id;
+              existingRoom.RadioURL = permanentRoom.RadioURL;
+              existingRoom.Prompt = permanentRoom.Prompt;
+              existingRoom.IsPermanent = true;
+
+              if (existingRoom.Lobby != null)
+              {
+                existingRoom.Lobby.RadioURL = permanentRoom.RadioURL;
+              }
+
+              updated = true;
+            }
+          }
+
+          if (updated)
+          {
+            pendingRooms.Remove(permanentRoom);
           }
         }
         else
         {
-          lock (this.server)
-          {
-            Log.Debug("Removing existing user room {identifier}", existingRoom.Identifier);
-            this.CloseRoom(existingRoom);
-          }
+          Log.Debug("Removing existing user room {identifier}", existingRoom.Identifier);
+          // CloseRoom owns the world-lock boundary and sends notifications only
+          // after releasing it. Wrapping it in an outer lock would defeat that.
+          this.server.Sink(this.CloseRoom(existingRoom));
         }
       }
 
