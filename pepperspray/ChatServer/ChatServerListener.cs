@@ -130,7 +130,7 @@ namespace pepperspray.ChatServer
                 exception.GetType().Name);
             }
 
-            return null;
+            return new { Connection = connection, Player = (PlayerHandle)null };
           }
 
           try
@@ -160,9 +160,9 @@ namespace pepperspray.ChatServer
         })
          .Map(session =>
          {
-           // A null session represents a connection rejected by the shutdown
+           // A null player represents a connection rejected by the shutdown
            // gate; it must not enter the player stream or logout lifecycle.
-           if (session == null)
+           if (session.Player == null)
            {
              return Nothing.Resolved();
            }

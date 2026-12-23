@@ -183,7 +183,7 @@ namespace pepperspray.LoginServer
           if (!this.RegisterClient(client))
           {
             client.Terminate();
-            return null;
+            return (Client)null;
           }
 
           return client;

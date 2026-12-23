@@ -33,3 +33,19 @@ Workflow: https://github.com/FORME-TEAMS/pepperspray/actions/runs/51260156722
 - Follow-up: add the missing `using pepperspray.CIO;` and rerun CI. No test is marked passed based on this failed run.
 
 Workflow: https://github.com/FORME-TEAMS/pepperspray/actions/runs/51260503287
+
+## Runs 51262105981 and 51262113809
+
+- Date: 2026-12-23
+- Branch: `feature/chat-runtime-reliability`
+- Commit tested: `3fe4234f00f6f69ceb6fb13be179e233187a2e85`
+- Workflow: `Pepperspray .NET 8 server build`
+- Result: **Failed** in the main server build for both push and pull-request events.
+- Passed: checkout, .NET SDK setup (8.0.428), PowerShell script syntax validation, authentication/chat log secret checks, and dependency restore.
+- Failed compiler diagnostics (10 errors): `WebApplication.Dispose` unavailable at two sites; `Server.Stop` unavailable at three sites for Watson 2.1.7; generic type inference failed in ChatServerListener and LoginServerListener due to null branches; missing LINQ extension imports in Database.MariaDb.Service.cs (`Select` twice, `Any` once).
+- Not run: MariaDB adapter integration harness build, main-process login integration harness build, protocol payload redaction checks, and legacy assembly compatibility probe. These were skipped after the server build failure.
+- Diagnosis: lifecycle code called synchronous disposal APIs that the referenced ASP.NET host / Watson package do not expose; the two promise pipelines returned null without a concrete result type; the MariaDB service omitted `System.Linq`.
+- Follow-up: use `WebApplication.DisposeAsync`, dispose Watson 2.1.7 servers through `IDisposable`, return explicitly typed null sentinels in both promise pipelines, and import LINQ. No test is marked passed based on these failed runs.
+
+- Push workflow: https://github.com/FORME-TEAMS/pepperspray/actions/runs/51262105981
+- Pull-request workflow: https://github.com/FORME-TEAMS/pepperspray/actions/runs/51262113809

@@ -55,8 +55,8 @@ namespace pepperspray.RestAPIServer
 
       try
       {
-        // Watson 2.x exposes Stop() to terminate its HttpListener accept loop.
-        current.Stop();
+        // Watson 2.1.7 exposes IDisposable; disposal stops its HttpListener.
+        current.Dispose();
         Log.Information("REST API server stop requested.");
       }
       catch (Exception exception)
@@ -102,7 +102,7 @@ namespace pepperspray.RestAPIServer
       {
         try
         {
-          createdServer.Stop();
+          createdServer.Dispose();
         }
         catch (Exception cleanupException)
         {

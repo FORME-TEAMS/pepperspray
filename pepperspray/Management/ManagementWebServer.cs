@@ -77,7 +77,7 @@ namespace pepperspray.Management
             {
                 try
                 {
-                    host.Dispose();
+                    host.DisposeAsync().AsTask().GetAwaiter().GetResult();
                 }
                 catch (Exception exception)
                 {
@@ -688,7 +688,10 @@ namespace pepperspray.Management
                 this.application = null;
                 try
                 {
-                    failedHost?.Dispose();
+                    if (failedHost != null)
+                    {
+                        failedHost.DisposeAsync().AsTask().GetAwaiter().GetResult();
+                    }
                 }
                 catch (Exception disposalException)
                 {
