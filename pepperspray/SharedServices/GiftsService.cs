@@ -128,7 +128,7 @@ namespace pepperspray.SharedServices
       }
       catch (Database.NotFoundException)
       {
-        Log.Warning("Client {token} from {sender}: failed to send gift - not found", token, senderId);
+        Log.Warning("Gift send failed for character {sender}: account or character not found", senderId);
         throw new NotFoundException();
       }
     }
@@ -171,7 +171,7 @@ namespace pepperspray.SharedServices
       }
       catch (Database.NotFoundException)
       {
-        Log.Warning("Client {token} from {sender}: failed to delete gift - {id} not found", token, characterId, giftIdentifier);
+        Log.Warning("Gift deletion failed for character {characterId}: gift {id} or account not found", characterId, giftIdentifier);
         throw new NotFoundException();
       }
     }
@@ -232,7 +232,7 @@ namespace pepperspray.SharedServices
           }
           catch (LoginServerListener.NotFoundException)
           {
-            Log.Warning("Failed to notify {token} about failed buy slot operation - not found on login server!", token);
+            Log.Warning("Failed to notify character {sender} about rejected photo-slot purchase - login server session not found", fromId);
           }
 
           throw new SlotsAmountExceeded();
@@ -246,7 +246,7 @@ namespace pepperspray.SharedServices
           }
           catch (LoginServerListener.NotFoundException)
           {
-            Log.Warning("Failed to notify {token} about failed buy slot operation - not found on login server!", token);
+            Log.Warning("Failed to notify character {sender} about rejected photo-slot purchase - login server session not found", fromId);
           }
 
           throw new NotEnoughCurrencyException();
@@ -254,7 +254,7 @@ namespace pepperspray.SharedServices
       }
       catch (Database.NotFoundException)
       {
-        Log.Warning("Client {token} from {sender}: failed to buy slot - character or user not found", token, fromId);
+        Log.Warning("Photo-slot purchase failed for character {sender}: account or character not found", fromId);
         throw new NotFoundException();
       }
     }
