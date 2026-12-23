@@ -1,3 +1,5 @@
+- [x] Make World.RemovePlayer session-identity-safe: a delayed logout from an older PlayerHandle cannot remove a newer connection registered under the same player name; null and empty-name removals are ignored.
+
 # Pepperspray Remastered — Roadmap
 
 - [x] Make room access checks identity-safe: expulsion records apply only to the exact room instance, group-only access requires a live shared group, and dangling-room timestamps use UTC. Logout and dangling cleanup now close rooms outside the outer world lock and observe notification promises through ChatManager.Sink.

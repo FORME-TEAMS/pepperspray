@@ -276,7 +276,23 @@ namespace pepperspray.ChatServer.Game
 
     internal void RemovePlayer(PlayerHandle player)
     {
-      this.players.Remove(player.Name);
+      if (player == null || String.IsNullOrEmpty(player.Name))
+      {
+        return;
+      }
+
+      PlayerHandle current;
+      if (this.players.TryGetValue(player.Name, out current) &&
+          Object.ReferenceEquals(current, player))
+      {
+        this.players.Remove(player.Name);
+      }
+      else
+      {
+        // A delayed logout from an older connection must not remove a newer
+        // PlayerHandle that has since been registered under the same name.
+        Log.Warning("Ignoring stale player removal for {name}; the registered session is missing or has been replaced.", player.Name);
+      }
     }
   }
 }
