@@ -106,17 +106,21 @@ namespace pepperspray.SharedServices
 
     internal Dictionary<uint, bool> CheckMessages(string token)
     {
-      var user = this.loginService.AuthorizeUser(token);
-      IEnumerable<Character> characters = this.db.Read((c) => c.CharactersFindByUser(user));
-
       var result = new Dictionary<uint, bool>();
-      foreach (var character in characters)
+
+      // Keep the account/character snapshot and all queue checks consistent
+      // with queue insertion, consumption and character deletion. Locking the
+      // Database object itself does not coordinate with Database.Read/Write.
+      this.characterService.ExecuteWithCharacterCacheLock(() =>
       {
-        lock(this.db)
+        var user = this.loginService.AuthorizeUser(token);
+        var characters = this.db.Read((c) => c.CharactersFindByUser(user).ToList());
+
+        foreach (var character in characters)
         {
           result[character.Id] = this.db.Read((c) => c.OfflineMessageFind(character.Id).Any());
         }
-      }
+      });
 
       return result;
     }
