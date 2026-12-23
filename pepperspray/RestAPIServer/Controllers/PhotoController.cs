@@ -173,7 +173,7 @@ namespace pepperspray.RestAPIServer.Controllers
         var slot = this.photoService.GetPhoto(id, slotIdentifier);
 
         Log.Debug("Client {endpoint} deleting photo of {id} at {slot}", req.GetEndpoint(), id, slotIdentifier);
-        var hashStillReferenced = this.photoService.DeletePhoto(character, slot);
+        var hashStillReferenced = this.photoService.DeletePhoto(token, character, slot);
         if (!hashStillReferenced)
         {
           this.storage.Delete(slot.Hash);

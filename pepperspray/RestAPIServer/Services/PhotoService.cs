@@ -64,14 +64,16 @@ namespace pepperspray.SharedServices
       return previousHash;
     }
 
-    internal bool DeletePhoto(Character character, PhotoSlot slot)
+    internal bool DeletePhoto(string token, Character character, PhotoSlot slot)
     {
       bool hashStillReferenced = false;
       this.db.Write((c) =>
       {
+        var account = c.UserFindByToken(token);
         var storedCharacter = c.CharacterFindById(character.Id);
         var storedSlot = c.PhotoSlotFind(character.Id, slot.Identifier);
-        if (storedCharacter.UserId != character.UserId ||
+        if (storedCharacter.UserId != account.Id ||
+            storedCharacter.UserId != character.UserId ||
             storedSlot.Id != slot.Id ||
             !String.Equals(storedSlot.Hash, slot.Hash, StringComparison.Ordinal))
         {
@@ -121,6 +123,7 @@ namespace pepperspray.SharedServices
         // Do not persist an avatar pointer to a missing photo slot.
         c.PhotoSlotFind(id, slot);
         storedCharacter.AvatarSlot = slot;
+        c.CharacterUpdate(storedCharacter);
       });
 
       character.AvatarSlot = slot;
