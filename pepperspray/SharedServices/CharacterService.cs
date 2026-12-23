@@ -154,22 +154,55 @@ namespace pepperspray.SharedServices
     {
       Log.Debug("Client updating character {uid} - new {name}/{sex}", id, newName, newSex);
 
-      var character = this.FindAndAuthorize(token, id);
-      if (character.Name.ToLower() != newName.ToLower())
+      lock (this.loggedCharacters)
       {
-        this.CheckName(newName);
+        Character updatedCharacter = null;
+        this.db.Write((c) =>
+        {
+          var account = c.UserFindByToken(token);
+          updatedCharacter = c.CharacterFindById(id);
+          if (updatedCharacter.UserId != account.Id)
+          {
+            throw new NotAuthorizedException();
+          }
+
+          if (!this.nameValidator.Validate(newName))
+          {
+            throw new InvalidNameException();
+          }
+
+          if (!String.Equals(updatedCharacter.Name, newName, StringComparison.OrdinalIgnoreCase))
+          {
+            try
+            {
+              var existing = c.CharacterFindByNameIgnoreCase(newName);
+              if (existing.Id != id)
+              {
+                throw new NameTakenException();
+              }
+            }
+            catch (Database.NotFoundException) { }
+          }
+
+          if (!String.Equals(updatedCharacter.Sex, newSex, StringComparison.Ordinal))
+          {
+            Log.Debug("Character sex of {uid} has changed; resetting appearance to default.", id);
+            updatedCharacter.Appearance = this.GetDefaultAppearance(newSex);
+          }
+
+          updatedCharacter.Name = newName;
+          updatedCharacter.Sex = newSex;
+          c.CharacterUpdate(updatedCharacter);
+        });
+
+        Character cachedCharacter;
+        if (this.loggedCharacters.TryGetValue(id, out cachedCharacter))
+        {
+          cachedCharacter.Name = updatedCharacter.Name;
+          cachedCharacter.Sex = updatedCharacter.Sex;
+          cachedCharacter.Appearance = updatedCharacter.Appearance;
+        }
       }
-
-      if (character.Sex != newSex)
-      {
-        Log.Debug("Character sex of {uid} has changed; resetting appearance to default.", id);
-        character.Appearance = this.GetDefaultAppearance(newSex);
-      }
-
-      character.Name = newName;
-      character.Sex = newSex;
-
-      this.db.Write((c) => c.CharacterUpdate(character));
     }
 
     private void UpdateOwnedCharacter(string token, uint id, Action<Character> update)
