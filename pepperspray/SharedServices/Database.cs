@@ -49,6 +49,13 @@ namespace pepperspray.SharedServices
       connection.CreateTable<Gift>();
       connection.CreateTable<OfflineMessage>();
       connection.CreateTable<BlacklistRecord>();
+      connection.Execute(
+        "DELETE FROM BlacklistRecord WHERE Id NOT IN (SELECT MIN(Id) FROM BlacklistRecord GROUP BY UserId, ViolatorId);");
+      connection.CreateIndex(
+        "IX_BlacklistRecord_UserId_ViolatorId",
+        "BlacklistRecord",
+        new[] { "UserId", "ViolatorId" },
+        true);
 
       this.enableMultithreading = SQLitePCL.raw.sqlite3_compileoption_used("THREADSAFE=3") == 1;
       if (!this.enableMultithreading)
@@ -475,9 +482,11 @@ namespace pepperspray.SharedServices
       return this.connection.Table<BlacklistRecord>().Where(i => i.UserId == userId && i.ViolatorId == characterId).RetrieveFirst();
     }
 
-    internal void BlacklistInsert(BlacklistRecord ch)
+    internal bool BlacklistInsertIfAbsent(BlacklistRecord record)
     {
-      this.connection.Insert(ch);
+      return this.connection.Execute(
+        "INSERT OR IGNORE INTO BlacklistRecord (UserId, ViolatorId) VALUES (?, ?);",
+        record.UserId, record.ViolatorId) == 1;
     }
 
     internal void BlacklistDelete(BlacklistRecord ch)

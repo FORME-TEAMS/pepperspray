@@ -719,12 +719,18 @@ namespace pepperspray.SharedServices
                 """, new { UserId = userId, ViolatorId = characterId });
         }
 
-        internal void BlacklistInsert(BlacklistRecord record)
+        internal bool BlacklistInsertIfAbsent(BlacklistRecord record)
         {
-            this.Execute(
-                "INSERT INTO `BlacklistRecord` (UserId, ViolatorId) VALUES (@UserId, @ViolatorId);",
+            var affected = this.Execute(
+                "INSERT IGNORE INTO `BlacklistRecord` (UserId, ViolatorId) VALUES (@UserId, @ViolatorId);",
                 record);
-            record.Id = this.LastInsertedId();
+            if (affected == 1)
+            {
+                record.Id = this.LastInsertedId();
+                return true;
+            }
+
+            return false;
         }
 
         internal void BlacklistDelete(BlacklistRecord record)

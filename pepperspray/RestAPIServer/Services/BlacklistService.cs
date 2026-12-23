@@ -46,21 +46,22 @@ namespace pepperspray.RestAPIServer.Services
       try
       {
         var user = this.loginService.AuthorizeUser(token);
-        try
+        this.characterService.ExecuteWithCharacterCacheLock(() =>
         {
-          this.db.Read((c) => c.BlacklistFind(user.Id, id));
-          throw new AlreadySubmittedException();
-        }
-        catch (Database.NotFoundException) { }
+          var character = this.characterService.Find(id);
+          var ignoredCharacter = new BlacklistRecord
+          {
+            UserId = user.Id,
+            ViolatorId = character.Id
+          };
 
-        var character = this.characterService.Find(id);
-        var ignoredCharacter = new BlacklistRecord
-        {
-          UserId = user.Id,
-          ViolatorId = character.Id
-        };
-
-        this.db.Write((c) => c.BlacklistInsert(ignoredCharacter));
+          var inserted = false;
+          this.db.Write((c) => inserted = c.BlacklistInsertIfAbsent(ignoredCharacter));
+          if (!inserted)
+          {
+            throw new AlreadySubmittedException();
+          }
+        });
       }
       catch (CharacterService.NotFoundException)
       {

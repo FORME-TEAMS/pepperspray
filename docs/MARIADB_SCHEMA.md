@@ -12,7 +12,7 @@ This schema is derived from the original classes in `pepperspray/SharedServices/
 | `FriendLiaison` | `FriendLiaison` | `Id` | `InitiatorId`, `ReceiverId` |
 | `Gift` | `Gift` | `Id` | `SenderId`, `RecepientId` |
 | `OfflineMessage` | `OfflineMessage` | `Id` | `SenderId`, `RecepientId` |
-| `BlacklistRecord` | `BlacklistRecord` | `Id` | `UserId`, `ViolatorId` |
+| `BlacklistRecord` | `BlacklistRecord` | `Id` | `UserId`, `ViolatorId`; unique pair `(UserId, ViolatorId)` after migration 003 |
 
 ## Type mapping
 
@@ -80,3 +80,8 @@ The authenticated management endpoint `GET /api/database/schema` reports the sel
 
 
 The schema readiness response also includes the MariaDB server version and checks that every required game/idempotency table uses InnoDB. Missing tables, missing idempotency columns, or a non-InnoDB engine cause `ready` to be false. Transactional administrative writes must not be enabled against non-transactional versions of these tables.
+
+
+## Blacklist uniqueness
+
+Migration `003_blacklist_pair_uniqueness.sql` removes duplicate account/character ignore pairs while retaining the oldest row, then adds a unique composite index. Apply it after migrations 001 and 002 to the same schema selected by `PEPPERSPRAY_DB_NAME`. The legacy SQLite adapter performs the equivalent deduplication and unique-index creation when opening its database.
