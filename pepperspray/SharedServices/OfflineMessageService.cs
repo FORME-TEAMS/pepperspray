@@ -75,15 +75,30 @@ namespace pepperspray.SharedServices
 
     internal IEnumerable<OfflineMessage> PopMessages(string token, uint recipientId)
     {
-      var character = this.characterService.FindAndAuthorize(token, recipientId);
-
       List<OfflineMessage> messages = new List<OfflineMessage>();
-      this.db.Write((c) =>
+
+      // Serialize authorization and queue consumption with character deletion.
+      // Revalidate the account and ownership inside the same transaction as
+      // the destructive read so a stale pre-transaction authorization cannot
+      // consume messages for a deleted or no-longer-owned character.
+      this.characterService.ExecuteWithCharacterCacheLock(() =>
       {
-        // Fetch and remove the queue in one transaction so concurrent polls
-        // cannot both receive the same offline messages.
-        messages = c.OfflineMessageFind(character.Id).ToList();
-        c.OfflineMessageDelete(character.Id);
+        this.characterService.FindAndAuthorize(token, recipientId);
+
+        this.db.Write((c) =>
+        {
+          var account = c.UserFindByToken(token);
+          var character = c.CharacterFindById(recipientId);
+          if (character.UserId != account.Id)
+          {
+            throw new CharacterService.NotAuthorizedException();
+          }
+
+          // Fetch and remove the queue in one transaction so concurrent polls
+          // cannot both receive the same offline messages.
+          messages = c.OfflineMessageFind(character.Id).ToList();
+          c.OfflineMessageDelete(character.Id);
+        });
       });
 
       return messages;
