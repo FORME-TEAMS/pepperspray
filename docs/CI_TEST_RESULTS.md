@@ -167,3 +167,18 @@ Workflow: https://github.com/FORME-TEAMS/pepperspray/actions/runs/51264687129
 - The database is ephemeral to the GitHub Actions job. It uses synthetic CI credentials and does not connect to any developer, shared, or production database.
 - Added migration files and the login integration harness to the appropriate path filters so changes to them trigger validation.
 - Result: pending CI for the commit that introduces this job. No MariaDB runtime result is marked passed until that job completes.
+
+
+## Run 51268670175 — MariaDB migration client TLS mismatch
+
+- Date: 2026-12-23
+- Branch: `feature/chat-runtime-reliability`
+- Commit tested: `7fc1cde83b20139b5c3450ffbea13089433925ac`
+- Result: **Failed** in the isolated `mariadb-integration` job. The Windows `build-server` job completed successfully.
+- Passed on this run: Windows .NET 8 restore and server build; MariaDB adapter, login, and smoke harness builds; management audit harness build and execution; protocol redaction tests; legacy compatibility probe; PowerShell syntax validation; authentication/chat secret-leak checks; MariaDB service container initialization and client installation.
+- Failed: applying the production migrations to the disposable MariaDB 10.11 service. The MariaDB CLI reported `ERROR 2026 (HY000): TLS/SSL error: SSL is required, but the server does not support it`.
+- Not run: MariaDB adapter CRUD/locking/transaction runtime tests and MariaDB connectivity/schema smoke tests; both were skipped because migration setup failed.
+- Diagnosis: the hosted MariaDB client attempted TLS against the ephemeral CI service, which is intentionally configured without TLS. This is a CI client/server transport configuration mismatch, not evidence of a migration SQL failure.
+- Fix queued in the follow-up commit: explicitly pass `--skip-ssl` to the migration client for this isolated, non-production service. Also add `database/migrations/**` to pull-request path filters so migration changes trigger PR validation.
+- Workflow: https://github.com/FORME-TEAMS/pepperspray/actions/runs/51268670175
+- No MariaDB runtime test is marked passed by this run.

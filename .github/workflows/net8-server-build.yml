@@ -21,6 +21,7 @@ on:
   pull_request:
     paths:
       - "pepperspray/**"
+      - "database/migrations/**"
       - "tools/Pepperspray.DatabaseAdapterTest/**"
       - "tools/Pepperspray.LoginIntegrationTest/**"
       - "tools/Pepperspray.ProtocolTest/**"
@@ -187,6 +188,7 @@ jobs:
               --port=3306 \
               --user=root \
               --password="${MARIADB_ROOT_PASSWORD}" \
+              --skip-ssl \
               pepperspray_dev < "${migration}"
           done
 
