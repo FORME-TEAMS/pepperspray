@@ -414,7 +414,9 @@ namespace pepperspray.SharedServices
 
     internal IEnumerable<OfflineMessage> OfflineMessageFind(uint recipientId)
     {
-      return this.connection.Table<OfflineMessage>().Where(m => m.RecepientId == recipientId);
+      return this.connection.Table<OfflineMessage>()
+        .Where(m => m.RecepientId == recipientId)
+        .OrderBy(m => m.Id);
     }
 
     internal void OfflineMessageDelete(uint recipientId)

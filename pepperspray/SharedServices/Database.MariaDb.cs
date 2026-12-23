@@ -640,7 +640,7 @@ namespace pepperspray.SharedServices
         internal IEnumerable<OfflineMessage> OfflineMessageFind(uint recipientId)
         {
             return this.Query<OfflineMessage>(
-                "SELECT * FROM `OfflineMessage` WHERE RecepientId=@RecipientId;",
+                "SELECT * FROM `OfflineMessage` WHERE RecepientId=@RecipientId ORDER BY Id ASC;",
                 new { RecipientId = recipientId }).AsList();
         }
 
