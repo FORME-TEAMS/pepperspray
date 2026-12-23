@@ -220,3 +220,10 @@ Workflow: https://github.com/FORME-TEAMS/pepperspray/actions/runs/51264687129
 - The operation now rejects empty/oversized identifiers and reports a missing room without mutating a stale or replacement room instance.
 - `/aroom close` now returns the standard usage response when its room identifier is omitted, rather than throwing from `ElementAt(1)`.
 - This is a source change; Windows CI validation is pending. No runtime test is claimed yet.
+
+
+## Administrative room identifier validation — 2026-12-23
+
+- Extended the shared side-effect-free admin argument parser with room-identifier normalization and a 128-character limit.
+- Both `/aroom priority` and `/aroom close` now reject missing, blank, and oversized identifiers before world lookup. The priority mutation itself remains protected by the ChatManager lock.
+- Extended the Windows admin parser harness with trim, maximum-length, oversized, blank and null identifier cases. CI validation is pending.

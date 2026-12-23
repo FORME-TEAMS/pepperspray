@@ -11,5 +11,11 @@ namespace pepperspray.ChatServer.Shell
     {
       return Int32.TryParse(value, out result);
     }
+
+    internal static bool TryParseRoomIdentifier(string value, out string identifier)
+    {
+      identifier = value == null ? null : value.Trim();
+      return !String.IsNullOrWhiteSpace(identifier) && identifier.Length <= 128;
+    }
   }
 }

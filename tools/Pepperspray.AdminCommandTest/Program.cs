@@ -26,4 +26,15 @@ Check(!AdminCommandParsing.TryParseInt32("not-a-number", out _),
 Check(!AdminCommandParsing.TryParseInt32(null, out _),
     "missing currency amount is rejected");
 
-Console.WriteLine("RESULT: PASS — administrative currency amount parsing boundaries.");
+Check(AdminCommandParsing.TryParseRoomIdentifier(" room-123 ", out var roomId) && roomId == "room-123",
+    "room identifier is trimmed before lookup");
+Check(AdminCommandParsing.TryParseRoomIdentifier(new string('r', 128), out _),
+    "maximum-length room identifier is accepted");
+Check(!AdminCommandParsing.TryParseRoomIdentifier(new string('r', 129), out _),
+    "oversized room identifier is rejected");
+Check(!AdminCommandParsing.TryParseRoomIdentifier("   ", out _),
+    "blank room identifier is rejected");
+Check(!AdminCommandParsing.TryParseRoomIdentifier(null, out _),
+    "missing room identifier is rejected");
+
+Console.WriteLine("RESULT: PASS — administrative currency and room identifier parsing boundaries.");

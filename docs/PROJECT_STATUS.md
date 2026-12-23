@@ -235,7 +235,14 @@ At the end of each work session, update completed tasks and evidence, blockers, 
 
 ## 2026-12-23 — Administrative room operation hardening
 
-- CI run [51272812320](https://github.com/FORME-TEAMS/pepperspray/actions/runs/51272812320), run #524, completed successfully: Windows build/test job and isolated MariaDB integration job both passed. The administrative command parsing harness build and execution passed; protocol parser/redaction, management audit, legacy compatibility, database adapter CRUD/locking/transactions and schema smoke checks also passed.
+- CI run [51272812320](https://github.com/FORME-TEAMS/pepperspray/actions/runs/51272812320), run #526, completed successfully: Windows build/test job and isolated MariaDB integration job both passed. The administrative command parsing harness build and execution passed; protocol parser/redaction, management audit, legacy compatibility, database adapter CRUD/locking/transactions and schema smoke checks also passed.
 - New follow-up source change makes `/aroom priority` lookup+toggle atomic under the ChatManager world lock and validates missing `/aroom close` arguments. Its CI result is pending.
 - Login integration harness remains build-only in hosted Windows CI; live LoginServer/MariaDB and real game-client sessions remain unverified.
 - Functional implementation readiness remains approximately **83%**; test completion is tracked separately.
+
+
+## Administrative room identifier validation — 2026-12-23
+
+- Extended the shared side-effect-free admin argument parser with room-identifier normalization and a 128-character limit.
+- Both `/aroom priority` and `/aroom close` now reject missing, blank, and oversized identifiers before world lookup. The priority mutation itself remains protected by the ChatManager lock.
+- Extended the Windows admin parser harness with trim, maximum-length, oversized, blank and null identifier cases. CI validation is pending.

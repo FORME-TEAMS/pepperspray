@@ -43,8 +43,7 @@ namespace pepperspray.ChatServer.Shell
       var command = arguments.ElementAt(0);
       if (command.Equals("priority"))
       {
-        var id = arguments.ElementAt(1).Trim();
-        if (String.IsNullOrWhiteSpace(id))
+        if (!AdminCommandParsing.TryParseRoomIdentifier(arguments.ElementAt(1), out var id))
         {
           return this.dispatcher.InvalidUsage(domain);
         }
@@ -62,7 +61,11 @@ namespace pepperspray.ChatServer.Shell
       }
       else if (command.Equals("close"))
       {
-        var id = arguments.ElementAt(1).Trim();
+        if (!AdminCommandParsing.TryParseRoomIdentifier(arguments.ElementAt(1), out var id))
+        {
+          return this.dispatcher.InvalidUsage(domain);
+        }
+
         var room = this.manager.World.FindUserRoom(id);
         if (room == null)
         {
