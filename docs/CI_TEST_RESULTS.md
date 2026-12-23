@@ -145,3 +145,25 @@ Workflow: https://github.com/FORME-TEAMS/pepperspray/actions/runs/51264687129
 
 - Push workflow: https://github.com/FORME-TEAMS/pepperspray/actions/runs/51265142622
 - Pull-request workflow: https://github.com/FORME-TEAMS/pepperspray/actions/runs/51265149469
+
+
+## Runs 51267659104 and 51267665328 — full Windows CI success
+
+- Date: 2026-12-23
+- Branch: `feature/chat-runtime-reliability`
+- Commit tested: `ba076a15342d14f2c7d158d5a597cbecab67c6ee`
+- Result: **Success** for both push and pull-request workflows.
+- Passed on both runs: dependency restore; main .NET 8 server build; MariaDB adapter harness build; main-process login harness build; MariaDB connectivity smoke harness build; management audit harness build and execution; protocol payload redaction tests; legacy assembly binding/binary serialization compatibility probe; PowerShell syntax validation; authentication/chat secret-leak checks.
+- Important scope: the adapter and login harnesses were only compiled in these Windows runs. The MariaDB smoke harness was also only compiled. They were not runtime integration passes in these two runs.
+- Push workflow: https://github.com/FORME-TEAMS/pepperspray/actions/runs/51267659104
+- Pull-request workflow: https://github.com/FORME-TEAMS/pepperspray/actions/runs/51267665328
+
+## MariaDB runtime integration coverage added
+
+- Date: 2026-12-23
+- Starting commit: `ba076a15342d14f2c7d158d5a597cbecab67c6ee`
+- Added a separate Ubuntu CI job with a disposable MariaDB 10.11 service and the actual production migrations applied to a fresh `pepperspray_dev` schema.
+- The job is designed to execute (not merely compile) the adapter integration harness, including CRUD, duplicate blacklist protection, transaction commit/rollback, pooled Database.Read/Write lifecycle and serialized writer checks, then execute the MariaDB schema/connectivity/Dapper smoke test.
+- The database is ephemeral to the GitHub Actions job. It uses synthetic CI credentials and does not connect to any developer, shared, or production database.
+- Added migration files and the login integration harness to the appropriate path filters so changes to them trigger validation.
+- Result: pending CI for the commit that introduces this job. No MariaDB runtime result is marked passed until that job completes.

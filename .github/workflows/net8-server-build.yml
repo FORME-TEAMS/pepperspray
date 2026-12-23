@@ -8,10 +8,10 @@ on:
       - feature/chat-runtime-reliability
     paths:
       - "pepperspray/**"
+      - "database/migrations/**"
       - "tools/Pepperspray.DatabaseAdapterTest/**"
       - "tools/Pepperspray.LoginIntegrationTest/**"
       - "tools/Pepperspray.ProtocolTest/**"
-      - "tools/Pepperspray.LoginIntegrationTest/**"
       - "tools/Pepperspray.LegacyAssemblyTest/**"
       - "tools/Pepperspray.DatabaseSmokeTest/**"
       - "tools/Pepperspray.ManagementAuditTest/**"
@@ -22,6 +22,7 @@ on:
     paths:
       - "pepperspray/**"
       - "tools/Pepperspray.DatabaseAdapterTest/**"
+      - "tools/Pepperspray.LoginIntegrationTest/**"
       - "tools/Pepperspray.ProtocolTest/**"
       - "tools/Pepperspray.LegacyAssemblyTest/**"
       - "tools/Pepperspray.DatabaseSmokeTest/**"
@@ -130,3 +131,67 @@ jobs:
       - name: Run legacy assembly binding and binary serialization compatibility probe
         shell: pwsh
         run: dotnet run --project .\tools\Pepperspray.LegacyAssemblyTest\Pepperspray.LegacyAssemblyTest.csproj --configuration Debug
+
+
+  mariadb-integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      PEPPERSPRAY_DB_HOST: 127.0.0.1
+      PEPPERSPRAY_DB_PORT: "3306"
+      PEPPERSPRAY_DB_NAME: pepperspray_dev
+      PEPPERSPRAY_DB_USER: pepperspray_ci
+      PEPPERSPRAY_DB_PASSWORD: pepperspray-ci-password
+      MARIADB_ROOT_PASSWORD: pepperspray-ci-root-password
+    services:
+      mariadb:
+        image: mariadb:10.11
+        env:
+          MARIADB_ROOT_PASSWORD: pepperspray-ci-root-password
+          MARIADB_DATABASE: pepperspray_dev
+          MARIADB_USER: pepperspray_ci
+          MARIADB_PASSWORD: pepperspray-ci-password
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=12
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up .NET SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.428"
+
+      - name: Install MariaDB client
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes mariadb-client
+
+      - name: Apply production MariaDB migrations to isolated CI database
+        shell: bash
+        run: |
+          set -euo pipefail
+          for migration in \
+            database/migrations/001_initial_schema.sql \
+            database/migrations/002_management_idempotency.sql \
+            database/migrations/003_blacklist_pair_uniqueness.sql \
+            database/migrations/004_friend_liaison_pair_uniqueness.sql
+          do
+            mariadb \
+              --host=127.0.0.1 \
+              --port=3306 \
+              --user=root \
+              --password="${MARIADB_ROOT_PASSWORD}" \
+              pepperspray_dev < "${migration}"
+          done
+
+      - name: Run MariaDB adapter CRUD, locking and transaction integration tests
+        run: dotnet run --project tools/Pepperspray.DatabaseAdapterTest/Pepperspray.DatabaseAdapterTest.csproj --configuration Release
+
+      - name: Run MariaDB connectivity and schema smoke tests
+        run: dotnet run --project tools/Pepperspray.DatabaseSmokeTest/Pepperspray.DatabaseSmokeTest.csproj --configuration Release
