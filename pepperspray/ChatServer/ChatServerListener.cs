@@ -169,10 +169,14 @@ namespace pepperspray.ChatServer
            }
 
            return session.Player.Stream.Stream()
+          // Stream.Map produces a promise whose value is the message-processing
+          // promise; flatten it before attaching completion and error handlers.
           .Map(ev => this.coreServer.ProcessMessage(session.Player, ev))
+          .Then(messagePromise => messagePromise)
           .Then(_ =>
           {
             Log.Information("Input stream of {player} finished", session.Player.Digest);
+            return Nothing.Resolved();
           })
           .Catch(ex =>
           {
@@ -187,7 +191,7 @@ namespace pepperspray.ChatServer
 
             return new Nothing();
           })
-          .Then(() =>
+          .Then(_ =>
           {
             // Always run the idempotent logout transition, including when the
             // peer has already closed the socket. Remote EOF must not leave a
@@ -201,6 +205,7 @@ namespace pepperspray.ChatServer
             }
 
             this.RemoveConnection(session.Connection);
+            return Nothing.Resolved();
           });
          }).Then(a => Nothing.Resolved());
     }

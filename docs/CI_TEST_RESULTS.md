@@ -94,3 +94,18 @@ Workflow: https://github.com/FORME-TEAMS/pepperspray/actions/runs/51262592665
 - The MariaDB adapter and main-process login harnesses remain build-only in hosted CI because they require a running dedicated MariaDB/server runtime. The workflow does not claim these runtime integrations passed.
 - The management audit test is isolated in a temporary directory and runs without a database.
 - New CI run will provide actual pass/fail evidence; no results are pre-marked as passed.
+
+
+## Run 51264092822
+
+- Date: 2026-12-23
+- Branch: `feature/chat-runtime-reliability`
+- Commit tested: `75e78701485eccd96b24c9b1b71b7b0d272a9fb5`
+- Workflow: `Pepperspray .NET 8 server build`
+- Result: **Failed** during the main server build.
+- Passed: checkout, .NET SDK setup (8.0.428), PowerShell script syntax validation, authentication/chat log secret checks, and dependency restore.
+- Failed compiler diagnostics (4 errors): `ChatServer/ChatServerListener.cs(188)` returned a value from a void-returning Catch handler; `LoginServer/LoginServerListener.cs(286)` returned `Nothing` where the wrapped event-stream promise required `IPromise<Nothing>`, producing two additional lambda conversion errors.
+- Not run: MariaDB adapter harness build, main-process login harness build, MariaDB connectivity smoke harness build, management audit harness build/run, protocol redaction tests, and legacy compatibility probe. All were skipped after the server build failed.
+- Diagnosis and follow-up: the event-stream `Map` callbacks wrap promises as values. Explicitly flatten those nested promises before attaching typed Catch/Then handlers, and keep the message-processing completion chain typed as `IPromise<Nothing>`. No test is marked passed based on this failed run.
+
+Workflow: https://github.com/FORME-TEAMS/pepperspray/actions/runs/51264092822

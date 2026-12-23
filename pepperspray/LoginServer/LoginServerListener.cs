@@ -279,13 +279,16 @@ namespace pepperspray.LoginServer
 
             return Nothing.Resolved();
           })
+          // EventStream.Map wraps the returned promise; flatten it so the
+          // catch and cleanup handlers operate on IPromise<Nothing>.
+          .Then(commandPromise => commandPromise)
           .Catch(e =>
           {
             Log.Warning("Caught exception during LoginServer ({exceptionType}), terminating connection of {endpoint}.",
               e.GetType().Name, client.ConnectionEndpoint);
             return new Nothing();
           })
-          .Then(() =>
+          .Then(_ =>
           {
             this.RemoveClientIfCurrent(client);
             this.RemoveActiveClient(client);
@@ -293,6 +296,7 @@ namespace pepperspray.LoginServer
             {
               client.Terminate();
             }
+            return Nothing.Resolved();
           });
         });
 
