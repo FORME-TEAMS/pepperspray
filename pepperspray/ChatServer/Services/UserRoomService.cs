@@ -189,6 +189,16 @@ namespace pepperspray.ChatServer.Services
 
     internal bool TryCloseManagementRoom(string identifier, out string error, out IPromise<Nothing> notification)
     {
+      return this.TryCloseRoom(identifier, true, out error, out notification);
+    }
+
+    internal bool TryCloseAdminRoom(string identifier, out string error, out IPromise<Nothing> notification)
+    {
+      return this.TryCloseRoom(identifier, false, out error, out notification);
+    }
+
+    private bool TryCloseRoom(string identifier, bool protectPermanent, out string error, out IPromise<Nothing> notification)
+    {
       UserRoom room;
       PlayerHandle[] lobbyPlayers;
 
@@ -202,7 +212,7 @@ namespace pepperspray.ChatServer.Services
           return false;
         }
 
-        if (room.IsPermanent)
+        if (protectPermanent && room.IsPermanent)
         {
           error = "permanent_room_protected";
           notification = Nothing.Resolved();

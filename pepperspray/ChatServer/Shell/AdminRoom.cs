@@ -66,13 +66,14 @@ namespace pepperspray.ChatServer.Shell
           return this.dispatcher.InvalidUsage(domain);
         }
 
-        var room = this.manager.World.FindUserRoom(id);
-        if (room == null)
+        if (!this.userRoomService.TryCloseAdminRoom(id, out var error, out var closePromise))
         {
-          return this.dispatcher.Error(domain, Strings.ROOM_HAS_NOT_BEEN_FOUND, id);
+          return error == "room_not_found"
+            ? this.dispatcher.Error(domain, Strings.ROOM_HAS_NOT_BEEN_FOUND, id)
+            : this.dispatcher.InvalidUsage(domain);
         }
 
-        return this.userRoomService.CloseRoom(room).Then(a => this.dispatcher.Output(domain, Strings.ROOM_CLOSED));
+        return closePromise.Then(a => this.dispatcher.Output(domain, Strings.ROOM_CLOSED));
       }
       else
       {

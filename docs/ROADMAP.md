@@ -802,3 +802,11 @@ CharacterService now uses the logged-character cache lock to serialize LoginChar
 - Extended the shared side-effect-free admin argument parser with room-identifier normalization and a 128-character limit.
 - Both `/aroom priority` and `/aroom close` now reject missing, blank, and oversized identifiers before world lookup. The priority mutation itself remains protected by the ChatManager lock.
 - Extended the Windows admin parser harness with trim, maximum-length, oversized, blank and null identifier cases. CI validation is pending.
+
+
+## Atomic administrative room closure — 2026-12-23
+
+- Replaced the `/aroom close` unlocked world-dictionary lookup followed by a later close call with `UserRoomService.TryCloseAdminRoom`.
+- Room lookup, instance selection, lobby membership detachment and registry removal now happen under the same ChatManager lock. Notification writes are still created after releasing that lock.
+- The service shares the close implementation with management API closure while preserving the existing policy distinction: management API protects permanent rooms; the explicit admin shell command retains its previous ability to close them.
+- This closes the stale-ID/replacement race and avoids concurrent unsynchronized dictionary reads. CI validation is pending.
