@@ -86,20 +86,31 @@ namespace pepperspray.SharedServices
           Date = DateTime.Now
         };
 
-        // Charge the sender and create the gift in one transaction. If either
-        // write fails, Database.Write rolls the whole operation back.
+        // Revalidate both character records and the token owner inside the
+        // same transaction as the charge and gift insert. The earlier cached
+        // authorization alone is not sufficient if a character was deleted
+        // between authorization and persistence.
         this.db.Write((c) =>
         {
+          var authenticatedUser = c.UserFindByToken(token);
+          var storedSender = c.CharacterFindById(senderId);
+          c.CharacterFindById(recipientId);
+
+          if (storedSender.UserId != authenticatedUser.Id ||
+              storedSender.UserId != character.UserId)
+          {
+            throw new NotFoundException();
+          }
+
           if (this.config.Currency.Enabled)
           {
-            var senderUser = c.UserFind(character.UserId);
-            if (senderUser.Currency < 300)
+            if (authenticatedUser.Currency < 300)
             {
               throw new NotEnoughCurrencyException();
             }
 
-            senderUser.Currency -= 300;
-            c.UserUpdate(senderUser);
+            authenticatedUser.Currency -= 300;
+            c.UserUpdate(authenticatedUser);
           }
 
           c.GiftInsert(gift);

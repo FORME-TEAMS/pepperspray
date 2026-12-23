@@ -1,3 +1,4 @@
+- [x] Revalidate the gift sender's token ownership and both character records inside the gift transaction before charging currency or inserting the gift; stale/deleted recipients can no longer consume currency.
 - [x] Make lifecycle event dispatch continue across failing listeners, aggregate failures, roll back partially initialized login sessions, and always remove offline handles even when logout persistence/listeners fail.
 - [x] Make World.FindPlayer tolerate null/empty names, use a single TryGetValue lookup, and safely skip null registry entries during character-ID fallback.
 - [x] Harden World account lookup and registration: FindPlayerByUser tolerates null users/handles, and AddPlayer rejects a second active session for the same character ID even when a different name key is supplied.
