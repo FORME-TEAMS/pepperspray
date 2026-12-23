@@ -733,6 +733,13 @@ namespace pepperspray.SharedServices
             return false;
         }
 
+        internal bool BlacklistDeleteIfExists(uint userId, uint characterId)
+        {
+            return this.Execute(
+                "DELETE FROM `BlacklistRecord` WHERE UserId=@UserId AND ViolatorId=@ViolatorId;",
+                new { UserId = userId, ViolatorId = characterId }) == 1;
+        }
+
         internal void BlacklistDelete(BlacklistRecord record)
         {
             this.Execute("DELETE FROM `BlacklistRecord` WHERE Id=@Id;", new { record.Id });

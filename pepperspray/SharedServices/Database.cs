@@ -489,6 +489,13 @@ namespace pepperspray.SharedServices
         record.UserId, record.ViolatorId) == 1;
     }
 
+    internal bool BlacklistDeleteIfExists(uint userId, uint characterId)
+    {
+      return this.connection.Execute(
+        "DELETE FROM BlacklistRecord WHERE UserId = ? AND ViolatorId = ?;",
+        userId, characterId) == 1;
+    }
+
     internal void BlacklistDelete(BlacklistRecord ch)
     {
       this.connection.Delete(ch);
