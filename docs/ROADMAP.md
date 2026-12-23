@@ -13,6 +13,8 @@
 
 # Pepperspray Remastered — Roadmap
 
+- [x] Serialize character appearance/profile writes with the login cache and revalidate token ownership inside MariaDB write transactions; bulk appearance reset is committed as one transaction and refreshes any cached online character instances.
+
 - [x] Guard character deletion against active gameplay sessions: perform the online-session check and the complete MariaDB deletion under ChatManager's lifecycle lock, preventing a concurrent login from publishing the character between the check and commit; active characters receive the existing failure response.
 
 - [x] Serialize character lookup cache reads and database fallback with login publication and deletion, preventing a concurrent lookup from observing a cached character during its removal transaction.

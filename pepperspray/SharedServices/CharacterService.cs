@@ -172,28 +172,74 @@ namespace pepperspray.SharedServices
       this.db.Write((c) => c.CharacterUpdate(character));
     }
 
+    private void UpdateOwnedCharacter(string token, uint id, Action<Character> update)
+    {
+      // Serialize writes with login-cache publication and deletion. Re-read the
+      // account and character inside the write transaction so a stale token or
+      // ownership change cannot authorize a mutation based on an earlier read.
+      lock (this.loggedCharacters)
+      {
+        Character updatedCharacter = null;
+        this.db.Write((c) =>
+        {
+          var account = c.UserFindByToken(token);
+          updatedCharacter = c.CharacterFindById(id);
+          if (updatedCharacter.UserId != account.Id)
+          {
+            throw new NotAuthorizedException();
+          }
+
+          update(updatedCharacter);
+          c.CharacterUpdate(updatedCharacter);
+        });
+
+        Character cachedCharacter;
+        if (this.loggedCharacters.TryGetValue(id, out cachedCharacter))
+        {
+          update(cachedCharacter);
+        }
+      }
+    }
+
     internal void UpdateCharacterAppearance(string token, uint id, string data)
     {
       Log.Debug("Client updating character appearance of {uid}", id);
-
-      var character = this.FindAndAuthorize(token, id);
-      if (!character.Appearance.Equals(data))
+      this.UpdateOwnedCharacter(token, id, character =>
       {
-        character.Appearance = data;
-        this.db.Write((c) => c.CharacterUpdate(character));
-      }
+        if (!String.Equals(character.Appearance, data, StringComparison.Ordinal))
+        {
+          character.Appearance = data;
+        }
+      });
     }
 
     internal void ResetCharacterAppearances(string token)
     {
       Log.Debug("Client resetting character appearances");
 
-      var user = this.db.Read((c) => c.UserFindByToken(token));
-      var characters = this.db.Read((c) => c.CharactersFindByUser(user));
-      foreach (var character in characters)
+      lock (this.loggedCharacters)
       {
-        character.Appearance = this.GetDefaultAppearance(character.Sex);
-        this.db.Write((c) => c.CharacterUpdate(character));
+        var updatedCharacters = new List<Character>();
+        this.db.Write((c) =>
+        {
+          var user = c.UserFindByToken(token);
+          var characters = c.CharactersFindByUser(user);
+          foreach (var character in characters)
+          {
+            character.Appearance = this.GetDefaultAppearance(character.Sex);
+            c.CharacterUpdate(character);
+            updatedCharacters.Add(character);
+          }
+        });
+
+        foreach (var character in updatedCharacters)
+        {
+          Character cachedCharacter;
+          if (this.loggedCharacters.TryGetValue(character.Id, out cachedCharacter))
+          {
+            cachedCharacter.Appearance = character.Appearance;
+          }
+        }
       }
     }
 
@@ -451,11 +497,7 @@ namespace pepperspray.SharedServices
     internal void UpdateCharacterProfile(string token, uint id, string json)
     {
       Log.Debug("Client updating character profile of {uid}", id);
-
-      var character = this.FindAndAuthorize(token, id);
-      character.ProfileJSON = json;
-
-      this.db.Write((c) => c.CharacterUpdate(character));
+      this.UpdateOwnedCharacter(token, id, character => character.ProfileJSON = json);
     }
 
     internal string GetDefaultAppearance(string sex)
