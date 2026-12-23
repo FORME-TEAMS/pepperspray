@@ -622,22 +622,28 @@ namespace pepperspray.SharedServices
 
     internal Character Find(string name)
     {
-      var matching = this.loggedCharacters.Where(c => c.Value.Name.Equals(name));
-
-      if (matching.Count() == 0)
+      // Character names are unique without regard to case. Apply the same
+      // comparison to the login cache and database fallback, and serialize
+      // both paths with cache publication/deletion so a rename cannot make
+      // this lookup return a stale or differently-cased result.
+      lock (this.loggedCharacters)
       {
+        var matching = this.loggedCharacters.Values.FirstOrDefault(
+          character => String.Equals(character.Name, name, StringComparison.OrdinalIgnoreCase));
+
+        if (matching != null)
+        {
+          return matching;
+        }
+
         try
         {
-          return this.db.Read((c) => c.CharacterFindByName(name));
+          return this.db.Read((c) => c.CharacterFindByNameIgnoreCase(name));
         }
         catch (Database.NotFoundException)
         {
           throw new NotFoundException();
         }
-      }
-      else
-      {
-        return matching.First().Value;
       }
     }
 
