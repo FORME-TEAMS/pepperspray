@@ -269,9 +269,33 @@ namespace pepperspray.ChatServer.Game
       return null;
     }
 
-    internal void AddPlayer(PlayerHandle player)
+    internal bool AddPlayer(PlayerHandle player)
     {
+      if (player == null || String.IsNullOrWhiteSpace(player.Name))
+      {
+        Log.Warning("Rejected player registration with an empty name.");
+        return false;
+      }
+
+      PlayerHandle current;
+      if (this.players.TryGetValue(player.Name, out current))
+      {
+        if (Object.ReferenceEquals(current, player))
+        {
+          return true;
+        }
+
+        // A second authenticated session must not silently replace the first.
+        // An inactive stale entry may be replaced after its logout transition.
+        if (current.IsLoginActive())
+        {
+          Log.Warning("Rejected duplicate active player registration for {name}.", player.Name);
+          return false;
+        }
+      }
+
       this.players[player.Name] = player;
+      return true;
     }
 
     internal void RemovePlayer(PlayerHandle player)

@@ -1,3 +1,5 @@
+- [x] Reject duplicate active character-name sessions during World registration and before login event dispatch; only an inactive stale registry entry may be replaced, and registration is serialized with logout by ChatManager's lifecycle lock.
+
 - [x] Make World.RemovePlayer session-identity-safe: a delayed logout from an older PlayerHandle cannot remove a newer connection registered under the same player name; null and empty-name removals are ignored.
 
 # Pepperspray Remastered — Roadmap

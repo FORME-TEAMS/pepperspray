@@ -320,9 +320,24 @@ namespace pepperspray.ChatServer
           return;
         }
 
+        // Do not dispatch login side effects for a second active session
+        // using the same character name. Registration is serialized by this
+        // manager lock with logout and all other login publications.
+        var existing = this.World.FindPlayer(player.Name);
+        if (existing != null && !Object.ReferenceEquals(existing, player) &&
+            existing.IsLoginActive())
+        {
+          Log.Warning("Rejected login publication for {player}: another active session already owns this name.", player.Name);
+          return;
+        }
+
+        if (!this.World.AddPlayer(player))
+        {
+          return;
+        }
+
         Log.Information("Player {player} logged in, connection {hash}/{endpoint}", player.Digest, player.Stream.ConnectionHash, player.Stream.ConnectionEndpoint);
         this.DispatchEvent(new PlayerLoggedInEvent { Handle = player });
-        this.World.AddPlayer(player);
       }
     }
 
