@@ -13,6 +13,8 @@
 
 # Pepperspray Remastered — Roadmap
 
+- [x] Revalidate gift recipient ownership, session token and gift record inside one MariaDB transaction before deletion; malformed gift identifiers fail closed without a pre-transaction authorization/read race.
+
 - [x] Separate photo upload commit failure cleanup from post-commit old-file garbage collection; a failed reference-count read can no longer delete the newly committed photo, and cleanup failures leave the old asset for later collection.
 
 - [x] Serialize photo-slot replacement/deletion and avatar selection with character login-cache mutations; revalidate ownership in the MariaDB transaction and update cached avatar state only after commit.

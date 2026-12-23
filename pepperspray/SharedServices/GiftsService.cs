@@ -139,20 +139,39 @@ namespace pepperspray.SharedServices
 
       try
       {
-        var giftId = Convert.ToUInt32(giftIdentifier.Substring(this.giftIdPrefix().Length));
-        var character = this.characterService.FindAndAuthorize(token, characterId);
-        Gift gift = this.db.Read((c) => c.GiftFindById(giftId));
-
-        if (gift.RecepientId != character.Id)
+        var prefix = this.giftIdPrefix();
+        if (String.IsNullOrWhiteSpace(giftIdentifier)
+            || !giftIdentifier.StartsWith(prefix, StringComparison.Ordinal))
         {
           throw new NotFoundException();
         }
 
-        this.db.Write((c) => c.GiftDelete(gift));
+        var giftId = Convert.ToUInt32(giftIdentifier.Substring(prefix.Length));
+        this.db.Write((c) =>
+        {
+          // Resolve the session owner, character and gift again in the same
+          // transaction as deletion. A gift read before the write transaction
+          // could otherwise be deleted after ownership or recipient state changed.
+          var account = c.UserFindByToken(token);
+          var character = c.CharacterFindById(characterId);
+          var gift = c.GiftFindById(giftId);
+
+          if (character.UserId != account.Id)
+          {
+            throw new CharacterService.NotAuthorizedException();
+          }
+
+          if (gift.RecepientId != character.Id)
+          {
+            throw new NotFoundException();
+          }
+
+          c.GiftDelete(gift);
+        });
       }
       catch (Database.NotFoundException)
       {
-        Log.Warning("Client {token} from {sender}: failed to send gift - {id} not found", token, characterId, giftIdentifier);
+        Log.Warning("Client {token} from {sender}: failed to delete gift - {id} not found", token, characterId, giftIdentifier);
         throw new NotFoundException();
       }
     }
