@@ -1,3 +1,4 @@
+- [x] Make photo-slot replacement/deletion and avatar selection transactionally revalidate the account, character, and slot; calculate shared-hash references before committing deletion.
 - [x] Revalidate account ownership and both character records inside friend-link accept/delete transactions before mutating relationships.
 - [x] Revalidate token ownership inside MariaDB transactions for photo-slot purchases, divorce, and character deletion; authorization cannot go stale between the preliminary check and the write.
 - [x] Revalidate the gift sender's token ownership and both character records inside the gift transaction before charging currency or inserting the gift; stale/deleted recipients can no longer consume currency.
