@@ -182,3 +182,16 @@ Workflow: https://github.com/FORME-TEAMS/pepperspray/actions/runs/51264687129
 - Fix queued in the follow-up commit: explicitly pass `--skip-ssl` to the migration client for this isolated, non-production service. Also add `database/migrations/**` to pull-request path filters so migration changes trigger PR validation.
 - Workflow: https://github.com/FORME-TEAMS/pepperspray/actions/runs/51268670175
 - No MariaDB runtime test is marked passed by this run.
+
+
+## Successful validation on 078ef383 — 2026-12-23
+
+- Commit: `078ef3831487fd90fb21cc1d28fc96f4d58c6aa0`
+- Push run **51269445340**: success — https://github.com/FORME-TEAMS/pepperspray/actions/runs/51269445340
+- Pull request run **51269453515**: success — https://github.com/FORME-TEAMS/pepperspray/actions/runs/51269453515
+- Both runs completed with both `build-server` and `mariadb-integration` jobs successful.
+- Windows build job passed: .NET restore and server build; adapter, login, MariaDB smoke, and management-audit harness builds; management audit rotation tests; protocol payload redaction tests; legacy assembly binding/binary serialization compatibility probe; PowerShell syntax validation; authentication/chat secret-leak checks.
+- Isolated MariaDB runtime job passed: MariaDB 10.11 service initialization; all four production SQL migrations applied; MariaDB adapter CRUD, locking, and transaction integration tests executed successfully; MariaDB connectivity and schema smoke tests executed successfully.
+- The MariaDB integration job used a disposable CI service database and synthetic CI credentials; no developer, shared, or production database was used.
+- This successful run supersedes the earlier TLS setup failure recorded under run 51268670175. That failure remains in the history and is not counted as a passing test.
+- Scope limitation: the login integration harness was built, not run as an end-to-end live server login test. A Windows server runtime session and its complete live login path remain unverified.
