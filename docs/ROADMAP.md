@@ -771,3 +771,11 @@ After the MariaDB transaction successfully removes a character and its dependent
 ### Serialize character deletion against login-cache publication
 
 CharacterService now uses the logged-character cache lock to serialize LoginCharacter cache publication, login cancellation/logout eviction, and the complete character deletion transaction. A concurrent login can no longer repopulate the in-memory cache between a successful MariaDB deletion and cache eviction. The same lock also prevents a login from publishing a cached character while deletion is in progress. Source-only change; build and tests remain deferred.
+
+
+## Protocol parser regression coverage — 2026-12-23
+
+- Expanded `tools/Pepperspray.ProtocolTest` to compile the production `Parser.cs`, `Message.cs`, and `LegacyAssemblyResolver.cs` directly, using the same app-local legacy networking assemblies as the server.
+- Added deterministic checks for production serialize/parse round-trip, event name and payload preservation, exact consumed-frame length, incomplete TCP frame retention, null input, negative offset, and offset beyond the input buffer.
+- Existing payload-redaction assertions remain in the same harness.
+- This is source/test coverage added, not a passing test result. Windows CI must compile and execute the harness before any checks are marked PASS.
