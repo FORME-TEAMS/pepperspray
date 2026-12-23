@@ -191,7 +191,7 @@ namespace pepperspray.RestAPIServer.Controllers
       catch (Exception e)
       {
         Request.HandleException(req, e);
-        if (e is FormatException || e is ArgumentException || e is CharacterService.NotAuthorizedException || e is CharacterService.NotFoundException)
+        if (e is FormatException || e is ArgumentException || e is CharacterService.NotAuthorizedException || e is CharacterService.NotFoundException || e is CharacterService.CharacterInUseException)
         {
           return req.FailureResponse();
         }

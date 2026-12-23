@@ -53,6 +53,7 @@ namespace pepperspray.ChatServer
 
       this.dispatcher = DI.Get<EventDispatcher>();
 
+      var characterService = DI.Get<CharacterService>();
       this.services = new IDIService[]
       {
         this.userRoomService,
@@ -64,11 +65,12 @@ namespace pepperspray.ChatServer
         DI.Get<LobbyService>(),
 
         DI.Get<LoginService>(),
-        DI.Get<CharacterService>(),
+        characterService,
       };
 
       this.nameValidator.ServerName = this.Monogram;
       this.World = new World();
+      characterService.SetSessionDeletionGuard(this.ExecuteIfCharacterOffline);
       
       Log.Information("Loading permanent rooms ({count} total)", this.config.PermanentRooms.Count);
       this.userRoomService.LoadPermanentRooms();
@@ -306,6 +308,29 @@ namespace pepperspray.ChatServer
 
     internal void DispatchEvent(ServerEvent ev) {
       ServerEvent.Dispatch(ev, this.services);
+    }
+
+    // Serialize destructive character operations with login/logout publication.
+    // The callback executes while holding the same manager lock used by both
+    // lifecycle transitions, closing the check-then-delete race.
+    internal bool ExecuteIfCharacterOffline(uint characterId, Action operation)
+    {
+      if (operation == null)
+      {
+        return false;
+      }
+
+      lock (this)
+      {
+        var player = this.World.FindPlayerById(characterId);
+        if (player != null && player.IsLoginActive())
+        {
+          return false;
+        }
+
+        operation();
+        return true;
+      }
     }
 
     internal void PlayerLoggedIn(PlayerHandle player)

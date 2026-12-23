@@ -13,6 +13,8 @@
 
 # Pepperspray Remastered — Roadmap
 
+- [x] Guard character deletion against active gameplay sessions: perform the online-session check and the complete MariaDB deletion under ChatManager's lifecycle lock, preventing a concurrent login from publishing the character between the check and commit; active characters receive the existing failure response.
+
 - [x] Serialize character lookup cache reads and database fallback with login publication and deletion, preventing a concurrent lookup from observing a cached character during its removal transaction.
 
 - [x] Make room access checks identity-safe: expulsion records apply only to the exact room instance, group-only access requires a live shared group, and dangling-room timestamps use UTC. Logout and dangling cleanup now close rooms outside the outer world lock and observe notification promises through ChatManager.Sink.

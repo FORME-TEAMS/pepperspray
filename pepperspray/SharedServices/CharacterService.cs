@@ -23,6 +23,7 @@ namespace pepperspray.SharedServices
 
     internal class NotFoundException: Exception { }
     internal class NotAuthorizedException: Exception { }
+    internal class CharacterInUseException: Exception { }
     internal class NotEnoughCurrencyException : Exception { }
 
     internal static string characterPresetsDirectoryPath = Path.Combine("peppersprayData", "presets");
@@ -35,6 +36,12 @@ namespace pepperspray.SharedServices
     private LoginServerListener loginServer;
     private ChatActionsAuthenticator actionsAuthenticator;
     private GiftsService giftService;
+    private Func<uint, Action, bool> runIfCharacterOffline;
+
+    internal void SetSessionDeletionGuard(Func<uint, Action, bool> guard)
+    {
+      this.runIfCharacterOffline = guard;
+    }
 
     public void Inject()
     {
@@ -322,9 +329,18 @@ namespace pepperspray.SharedServices
     {
       Log.Debug("Client deleting character {uid}", id);
 
-      // Serialize deletion with login/cache publication for this service.
-      // Otherwise a concurrent LoginCharacter can repopulate the cache after
-      // the database row has been deleted.
+      // The manager owns the session lifecycle lock. Run the entire database
+      // deletion while holding it so a login cannot publish this character
+      // between the online check and the commit.
+      var guard = this.runIfCharacterOffline;
+      if (guard == null || !guard(id, () => this.DeleteCharacterWhenOffline(token, id)))
+      {
+        throw new CharacterInUseException();
+      }
+    }
+
+    private void DeleteCharacterWhenOffline(string token, uint id)
+    {
       lock (this.loggedCharacters)
       {
 
@@ -381,6 +397,9 @@ namespace pepperspray.SharedServices
         catch (NotFoundException) { }
       }
       }
+    }
+
+
     }
 
     internal string GetCharacterProfile(uint id)
