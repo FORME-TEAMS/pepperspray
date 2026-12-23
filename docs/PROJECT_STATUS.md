@@ -254,3 +254,12 @@ At the end of each work session, update completed tasks and evidence, blockers, 
 - Room lookup, instance selection, lobby membership detachment and registry removal now happen under the same ChatManager lock. Notification writes are still created after releasing that lock.
 - The service shares the close implementation with management API closure while preserving the existing policy distinction: management API protects permanent rooms; the explicit admin shell command retains its previous ability to close them.
 - This closes the stale-ID/replacement race and avoids concurrent unsynchronized dictionary reads. CI validation is pending.
+
+
+## Competitive feature review — 2026-12-23
+
+- Reviewed the public 3DXChat 3.4 announcement and the accessible 3.3 release notes. The public 3.4 landing summary does not expose detailed backend/protocol changes; detailed beta notes direct readers to Discord and could not be verified here.
+- Added `docs/COMPETITIVE_FEATURE_GAP.md` with evidence, server/client classification, current Pepperspray comparison and prioritized work.
+- Server-relevant gaps highlighted: end-to-end reconnect/resume verification and persistent recent World/Local chat history. Existing LoginServer token handoff and offline-message queue are not equivalent to those complete user-facing features.
+- CI run [51273623315](https://github.com/FORME-TEAMS/pepperspray/actions/runs/51273623315), run #535, completed successfully for the administrative room-close race fix; PR companion run #536 also passed. Both Windows and isolated MariaDB jobs succeeded.
+- Functional implementation readiness remains approximately **83%**; competitor research does not itself increase implementation completion.

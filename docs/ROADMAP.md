@@ -810,3 +810,12 @@ CharacterService now uses the logged-character cache lock to serialize LoginChar
 - Room lookup, instance selection, lobby membership detachment and registry removal now happen under the same ChatManager lock. Notification writes are still created after releasing that lock.
 - The service shares the close implementation with management API closure while preserving the existing policy distinction: management API protects permanent rooms; the explicit admin shell command retains its previous ability to close them.
 - This closes the stale-ID/replacement race and avoids concurrent unsynchronized dictionary reads. CI validation is pending.
+
+
+## Competitive update review — 3DXChat 3.3 / 3.4 — 2026-12-23
+
+- Added [COMPETITIVE_FEATURE_GAP.md](COMPETITIVE_FEATURE_GAP.md), separating server features from client/rendering/content work and recording source limitations.
+- P0 priorities now include full reconnect/resume verification and persistent recent World/Local chat replay. Existing LoginServer token handoff is a foundation, not proof of end-to-end client reconnection.
+- Location-load optimization is a measurement task first; the published 2x claim is attributed to avatar-loading optimization and must not be misrepresented as a server-side gain.
+- Gift/animation/appearance content in 3.4 is not a reason to alter the server protocol blindly. Keep transactional gift/currency correctness and client-dependent content separate.
+- Functional readiness remains approximately 83%; this competitive review changes priorities, not the implementation percentage.

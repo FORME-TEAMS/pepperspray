@@ -235,3 +235,16 @@ Workflow: https://github.com/FORME-TEAMS/pepperspray/actions/runs/51264687129
 - Room lookup, instance selection, lobby membership detachment and registry removal now happen under the same ChatManager lock. Notification writes are still created after releasing that lock.
 - The service shares the close implementation with management API closure while preserving the existing policy distinction: management API protects permanent rooms; the explicit admin shell command retains its previous ability to close them.
 - This closes the stale-ID/replacement race and avoids concurrent unsynchronized dictionary reads. CI validation is pending.
+
+
+## Administrative room-close race fix — 2026-12-23
+
+- Commit: `8424b41114f58d21457e3b7e74de3d3dd4c56f0c`.
+- Moved administrative room lookup and removal into `UserRoomService.TryCloseAdminRoom`, sharing the atomic close implementation while preserving the management API's permanent-room protection policy.
+- Result: **PASS** in push CI run [51273623315](https://github.com/FORME-TEAMS/pepperspray/actions/runs/51273623315), run #535, and PR run [51273633381](https://github.com/FORME-TEAMS/pepperspray/actions/runs/51273633381), run #536. Both Windows build/test and isolated MariaDB integration jobs completed successfully.
+
+## Competitive feature review — 2026-12-23
+
+- Added `docs/COMPETITIVE_FEATURE_GAP.md` based on the publicly accessible 3DXChat 3.4 announcement, 3.3 release notes and update highlights.
+- Server-relevant comparison: reconnect/resume, recent World/Local chat replay, chat-history durability, room-entry performance measurement, group/room stale-state handling and transactional gift economy.
+- No test result is implied by this documentation-only research entry. The 3.4 detailed patch notes were not accessible beyond the announcement summary.
