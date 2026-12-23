@@ -778,7 +778,7 @@ CharacterService now uses the logged-character cache lock to serialize LoginChar
 - Expanded `tools/Pepperspray.ProtocolTest` to compile the production `Parser.cs`, `Message.cs`, and `LegacyAssemblyResolver.cs` directly, using the same app-local legacy networking assemblies as the server.
 - Added deterministic checks for production serialize/parse round-trip, event name and payload preservation, exact consumed-frame length, incomplete TCP frame retention, null input, negative offset, and offset beyond the input buffer.
 - Existing payload-redaction assertions remain in the same harness.
-- This is source/test coverage added, not a passing test result. Windows CI must compile and execute the harness before any checks are marked PASS.
+- Windows CI run [51272600975](https://github.com/FORME-TEAMS/pepperspray/actions/runs/51272600975), run #519, completed successfully for commit `8d54c71253348f68776b09ef35efa54f2180a769`. The `build-server` job executed the expanded protocol harness successfully.
 
 
 ## Administrative currency input hardening — 2026-12-23
