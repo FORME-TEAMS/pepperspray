@@ -220,3 +220,14 @@ At the end of each work session, update completed tasks and evidence, blockers, 
 - Verified Windows GitHub Actions run [49559076242](https://github.com/FORME-TEAMS/pepperspray/actions/runs/49559076242) for that exact commit: the single `build-server` job and all listed steps completed successfully.
 - PR #3 remains open and draft; no merge was performed.
 - The next uncompleted owner-side gate remains `dotnet run --project .\\tools\\Pepperspray.LoginIntegrationTest\\Pepperspray.LoginIntegrationTest.csproj` while the Debug server is running and bound to loopback. This is required to prove the main server process actually reads/writes MariaDB. Do not treat CI harness compilation as a live integration pass.
+
+
+## Automated verification refresh — 2026-12-23
+
+- Active work remains on `feature/chat-runtime-reliability`; PR #3 remains draft. Historical `master` is unchanged.
+- Windows CI run [51272600975](https://github.com/FORME-TEAMS/pepperspray/actions/runs/51272600975), run #519, completed successfully for commit `8d54c71253348f68776b09ef35efa54f2180a769`. In addition to the prior server build and checks, the protocol harness now executes the production parser round-trip and malformed/incomplete input assertions.
+- The follow-up work adds a pure administrative integer parser used by `/amoney`, so values beyond the signed 32-bit range are rejected as invalid command input rather than escaping as `OverflowException`.
+- New `tools/Pepperspray.AdminCommandTest` covers zero, Int32 boundaries, whitespace/sign compatibility, positive and negative overflow, malformed and missing input. The Windows CI workflow builds and runs this harness; its result is pending.
+- The corresponding CI workflow also continues to run the disposable MariaDB 10.11 integration job. Run #519 passed both jobs; the later run for administrative parser changes is being validated separately.
+- No live server or game client was started for these source-only tests. The main-process login harness remains build-only in CI; live LoginServer/CoreServer/client compatibility is still a separate runtime gate.
+- Progress estimate: approximately **83% functional implementation**. This is not a test-pass percentage; the percentage is unchanged by regression-test additions and small input-hardening changes.
