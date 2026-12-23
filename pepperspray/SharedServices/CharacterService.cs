@@ -285,49 +285,65 @@ namespace pepperspray.SharedServices
         throw new NotAuthorizedException();
       }
 
-      var character = this.FindAndAuthorize(token, id);
-      var spouse = this.Find(spouseId);
-
-      if (!this.actionsAuthenticator.AuthenticateAndFullfillMarryAgreement(character.Name, spouse.Name))
-      {
-        Log.Warning("Client from {id} failed to set character spouse of {spouseId} - not authenticated!", id, spouseId);
-        throw new NotAuthorizedException();
-      }
-
       uint currentCurrency = 0;
       try
       {
-        // Re-read both characters and the account balance inside one write
-        // transaction. This prevents charging twice and prevents an already
-        // married character from acquiring a second spouse.
-        this.db.Write((c) =>
+        lock (this.loggedCharacters)
         {
-          var account = c.UserFindByToken(token);
-          var storedCharacter = c.CharacterFindById(id);
-          var storedSpouse = c.CharacterFindById(spouseId);
+          var character = this.FindAndAuthorize(token, id);
+          var spouse = this.Find(spouseId);
+          var characterName = character.Name;
+          var spouseName = spouse.Name;
 
-          if (storedCharacter.UserId != account.Id
-            || storedCharacter.SpouseId != 0
-            || storedSpouse.SpouseId != 0)
+          if (!this.actionsAuthenticator.AuthenticateAndFullfillMarryAgreement(characterName, spouseName))
           {
+            Log.Warning("Client from {id} failed to set character spouse of {spouseId} - not authenticated!", id, spouseId);
             throw new NotAuthorizedException();
           }
 
-          var senderUser = c.UserFind(account.Id);
-          currentCurrency = senderUser.Currency;
-          if (senderUser.Currency < CharacterService.WeddingPrice)
+          this.db.Write((c) =>
           {
-            throw new NotEnoughCurrencyException();
+            var account = c.UserFindByToken(token);
+            var storedCharacter = c.CharacterFindById(id);
+            var storedSpouse = c.CharacterFindById(spouseId);
+
+            if (storedCharacter.UserId != account.Id
+              || storedCharacter.SpouseId != 0
+              || storedSpouse.SpouseId != 0
+              || !String.Equals(storedCharacter.Name, characterName, StringComparison.Ordinal)
+              || !String.Equals(storedSpouse.Name, spouseName, StringComparison.Ordinal))
+            {
+              throw new NotAuthorizedException();
+            }
+
+            var senderUser = c.UserFind(account.Id);
+            currentCurrency = senderUser.Currency;
+            if (senderUser.Currency < CharacterService.WeddingPrice)
+            {
+              throw new NotEnoughCurrencyException();
+            }
+
+            senderUser.Currency -= CharacterService.WeddingPrice;
+            storedSpouse.SpouseId = storedCharacter.Id;
+            storedCharacter.SpouseId = storedSpouse.Id;
+
+            c.UserUpdate(senderUser);
+            c.CharacterUpdate(storedCharacter);
+            c.CharacterUpdate(storedSpouse);
+          });
+
+          Character cachedCharacter;
+          if (this.loggedCharacters.TryGetValue(id, out cachedCharacter))
+          {
+            cachedCharacter.SpouseId = spouseId;
           }
 
-          senderUser.Currency -= CharacterService.WeddingPrice;
-          storedSpouse.SpouseId = storedCharacter.Id;
-          storedCharacter.SpouseId = storedSpouse.Id;
-
-          c.UserUpdate(senderUser);
-          c.CharacterUpdate(storedCharacter);
-          c.CharacterUpdate(storedSpouse);
-        });
+          Character cachedSpouse;
+          if (this.loggedCharacters.TryGetValue(spouseId, out cachedSpouse))
+          {
+            cachedSpouse.SpouseId = id;
+          }
+        }
       }
       catch (NotEnoughCurrencyException)
       {
@@ -342,65 +358,67 @@ namespace pepperspray.SharedServices
 
         throw;
       }
-
-      // Keep any in-memory logged character instances in sync with the
-      // committed database state.
-      character.SpouseId = spouseId;
-      spouse.SpouseId = id;
     }
 
     internal void UnsetCharacterSpouse(string token, uint id)
     {
       Log.Debug("Client removing character {id} spouse", id);
 
-      var character = this.FindAndAuthorize(token, id);
-      uint previousSpouseId = 0;
-      bool clearedSpouse = false;
-
-      this.db.Write((c) =>
+      lock (this.loggedCharacters)
       {
-        var account = c.UserFindByToken(token);
-        var storedCharacter = c.CharacterFindById(id);
-        if (storedCharacter.UserId != account.Id)
-        {
-          throw new NotAuthorizedException();
-        }
+        uint previousSpouseId = 0;
+        bool clearedSpouse = false;
 
-        if (storedCharacter.SpouseId != 0)
+        this.db.Write((c) =>
         {
-          previousSpouseId = storedCharacter.SpouseId;
-          try
+          var account = c.UserFindByToken(token);
+          var storedCharacter = c.CharacterFindById(id);
+          if (storedCharacter.UserId != account.Id)
           {
-            var spouse = c.CharacterFindById(previousSpouseId);
-            if (spouse.SpouseId == storedCharacter.Id)
-            {
-              spouse.SpouseId = 0;
-              c.CharacterUpdate(spouse);
-              clearedSpouse = true;
-            }
-            else
-            {
-              Log.Warning("Client of {id} found an inconsistent spouse link to {spouseId}", id, spouse.Id);
-            }
-          }
-          catch (Database.NotFoundException)
-          {
-            Log.Warning("Client of {id} - spouse {spouseId} not found during divorce", id, storedCharacter.SpouseId);
+            throw new NotAuthorizedException();
           }
 
-          storedCharacter.SpouseId = 0;
-          c.CharacterUpdate(storedCharacter);
-        }
-      });
+          if (storedCharacter.SpouseId != 0)
+          {
+            previousSpouseId = storedCharacter.SpouseId;
+            try
+            {
+              var spouse = c.CharacterFindById(previousSpouseId);
+              if (spouse.SpouseId == storedCharacter.Id)
+              {
+                spouse.SpouseId = 0;
+                c.CharacterUpdate(spouse);
+                clearedSpouse = true;
+              }
+              else
+              {
+                Log.Warning("Client of {id} found an inconsistent spouse link to {spouseId}", id, spouse.Id);
+              }
+            }
+            catch (Database.NotFoundException)
+            {
+              Log.Warning("Client of {id} - spouse {spouseId} not found during divorce", id, previousSpouseId);
+            }
 
-      character.SpouseId = 0;
-      if (clearedSpouse)
-      {
-        try
+            storedCharacter.SpouseId = 0;
+            c.CharacterUpdate(storedCharacter);
+          }
+        });
+
+        Character cachedCharacter;
+        if (this.loggedCharacters.TryGetValue(id, out cachedCharacter))
         {
-          this.Find(previousSpouseId).SpouseId = 0;
+          cachedCharacter.SpouseId = 0;
         }
-        catch (NotFoundException) { }
+
+        if (clearedSpouse)
+        {
+          Character cachedSpouse;
+          if (this.loggedCharacters.TryGetValue(previousSpouseId, out cachedSpouse))
+          {
+            cachedSpouse.SpouseId = 0;
+          }
+        }
       }
     }
 
