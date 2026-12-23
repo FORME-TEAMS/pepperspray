@@ -787,3 +787,11 @@ CharacterService now uses the logged-character cache lock to serialize LoginChar
 - Extracted the side-effect-free `AdminCommandParsing.TryParseInt32` helper and added `tools/Pepperspray.AdminCommandTest` to exercise zero, signed boundaries, whitespace/sign compatibility, positive and negative overflow, malformed input, and missing input.
 - Added the helper to the Windows .NET 8 server compile inventory and added build/run steps plus push and pull-request path filters for the test harness.
 - Result: source and regression tests added; Windows CI result is pending. No test is marked passed until execution succeeds.
+
+
+## Administrative room-priority race fix — 2026-12-23
+
+- Moved `/aroom priority` room lookup and priority toggle into `ChatManager.ToggleManagementRoomPriority`, protected by the same manager lock used by room close/removal and management room updates.
+- The operation now rejects empty/oversized identifiers and reports a missing room without mutating a stale or replacement room instance.
+- `/aroom close` now returns the standard usage response when its room identifier is omitted, rather than throwing from `ElementAt(1)`.
+- This is a source change; Windows CI validation is pending. No runtime test is claimed yet.

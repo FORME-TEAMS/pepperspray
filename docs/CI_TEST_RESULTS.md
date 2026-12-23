@@ -212,3 +212,11 @@ Workflow: https://github.com/FORME-TEAMS/pepperspray/actions/runs/51264687129
 - Assertions cover zero, Int32 min/max, whitespace and explicit sign compatibility, positive/negative overflow, malformed input and null input.
 - CI workflow now builds and runs this harness on Windows and includes it in both push and pull-request path filters.
 - Result: **PENDING CI**. These assertions are not counted as passed yet.
+
+
+## Administrative room-priority race fix — 2026-12-23
+
+- Moved `/aroom priority` room lookup and priority toggle into `ChatManager.ToggleManagementRoomPriority`, protected by the same manager lock used by room close/removal and management room updates.
+- The operation now rejects empty/oversized identifiers and reports a missing room without mutating a stale or replacement room instance.
+- `/aroom close` now returns the standard usage response when its room identifier is omitted, rather than throwing from `ElementAt(1)`.
+- This is a source change; Windows CI validation is pending. No runtime test is claimed yet.

@@ -529,6 +529,34 @@ namespace pepperspray.ChatServer
       return true;
     }
 
+    // Toggle room priority while holding the same world lock used by room close/removal.
+    // The lookup and mutation are one operation, so a stale room identifier cannot
+    // mutate a room instance after it has been removed or replaced.
+    internal bool ToggleManagementRoomPriority(string identifier, out bool prioritized, out string error)
+    {
+      prioritized = false;
+      if (String.IsNullOrWhiteSpace(identifier) || identifier.Length > 128)
+      {
+        error = "invalid_room_identifier";
+        return false;
+      }
+
+      lock (this)
+      {
+        var room = this.World.FindUserRoom(identifier);
+        if (room == null)
+        {
+          error = "room_not_found";
+          return false;
+        }
+
+        room.IsPrioritized = !room.IsPrioritized;
+        prioritized = room.IsPrioritized;
+        error = null;
+        return true;
+      }
+    }
+
     internal object UpdateManagementRoomSettings(string identifier, ManagementRoomSettingsRequest request, out string error)
     {
       if (request == null)

@@ -231,3 +231,11 @@ At the end of each work session, update completed tasks and evidence, blockers, 
 - The corresponding CI workflow also continues to run the disposable MariaDB 10.11 integration job. Run #519 passed both jobs; the later run for administrative parser changes is being validated separately.
 - No live server or game client was started for these source-only tests. The main-process login harness remains build-only in CI; live LoginServer/CoreServer/client compatibility is still a separate runtime gate.
 - Progress estimate: approximately **83% functional implementation**. This is not a test-pass percentage; the percentage is unchanged by regression-test additions and small input-hardening changes.
+
+
+## 2026-12-23 — Administrative room operation hardening
+
+- CI run [51272812320](https://github.com/FORME-TEAMS/pepperspray/actions/runs/51272812320), run #524, completed successfully: Windows build/test job and isolated MariaDB integration job both passed. The administrative command parsing harness build and execution passed; protocol parser/redaction, management audit, legacy compatibility, database adapter CRUD/locking/transactions and schema smoke checks also passed.
+- New follow-up source change makes `/aroom priority` lookup+toggle atomic under the ChatManager world lock and validates missing `/aroom close` arguments. Its CI result is pending.
+- Login integration harness remains build-only in hosted Windows CI; live LoginServer/MariaDB and real game-client sessions remain unverified.
+- Functional implementation readiness remains approximately **83%**; test completion is tracked separately.
