@@ -126,9 +126,14 @@ namespace pepperspray.ChatServer.Game
 
     internal PlayerHandle FindPlayerByUser(User user)
     {
+      if (user == null)
+      {
+        return null;
+      }
+
       foreach (PlayerHandle player in this.players.Values)
       {
-        if (player.User.Id == user.Id)
+        if (player != null && player.User != null && player.User.Id == user.Id)
         {
           return player;
         }
@@ -290,6 +295,21 @@ namespace pepperspray.ChatServer.Game
         if (current.IsLoginActive())
         {
           Log.Warning("Rejected duplicate active player registration for {name}.", player.Name);
+          return false;
+        }
+      }
+
+      // Character identifiers are unique independently of display names.
+      // Reject a second active handle for the same character even if a stale
+      // or differently-cased name would otherwise create another dictionary key.
+      foreach (var registered in this.players.Values)
+      {
+        if (registered != null && registered.Id == player.Id &&
+            !Object.ReferenceEquals(registered, player) &&
+            registered.IsLoginActive())
+        {
+          Log.Warning("Rejected duplicate active character session for {name} (character id {id}).",
+            player.Name, player.Id);
           return false;
         }
       }
