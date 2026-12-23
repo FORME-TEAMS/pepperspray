@@ -46,6 +46,17 @@ namespace pepperspray.SharedServices
       connection.CreateTable<User>();
       connection.CreateTable<PhotoSlot>();
       connection.CreateTable<FriendLiaison>();
+      // Friend relationships are undirected: normalize legacy rows and keep
+      // the oldest row before enforcing one row per unordered character pair.
+      connection.Execute(
+        "DELETE FROM FriendLiaison WHERE Id NOT IN (SELECT MIN(Id) FROM FriendLiaison GROUP BY MIN(InitiatorId, ReceiverId), MAX(InitiatorId, ReceiverId));");
+      connection.Execute(
+        "UPDATE FriendLiaison SET InitiatorId = MIN(InitiatorId, ReceiverId), ReceiverId = MAX(InitiatorId, ReceiverId);");
+      connection.CreateIndex(
+        "UX_FriendLiaison_CharacterPair",
+        "FriendLiaison",
+        new[] { "InitiatorId", "ReceiverId" },
+        true);
       connection.CreateTable<Gift>();
       connection.CreateTable<OfflineMessage>();
       connection.CreateTable<BlacklistRecord>();

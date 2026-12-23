@@ -9,7 +9,7 @@ This schema is derived from the original classes in `pepperspray/SharedServices/
 | `Character` | `Character` | `Id` | `UserId`, `SpouseId` |
 | `User` | `User` | `Id` | none declared |
 | `PhotoSlot` | `PhotoSlot` | `Id` | `CharacterId` |
-| `FriendLiaison` | `FriendLiaison` | `Id` | `InitiatorId`, `ReceiverId` |
+| `FriendLiaison` | `FriendLiaison` | `Id` | canonical unique pair `(InitiatorId, ReceiverId)` after migration 004 |
 | `Gift` | `Gift` | `Id` | `SenderId`, `RecepientId` |
 | `OfflineMessage` | `OfflineMessage` | `Id` | `SenderId`, `RecepientId` |
 | `BlacklistRecord` | `BlacklistRecord` | `Id` | `UserId`, `ViolatorId`; unique pair `(UserId, ViolatorId)` after migration 003 |

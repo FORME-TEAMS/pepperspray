@@ -38,7 +38,13 @@ namespace pepperspray.SharedServices
       string characterName = null;
       string characterSex = null;
       uint recipientId = friendId;
-      var liaison = new FriendLiaison { InitiatorId = id, ReceiverId = friendId };
+      // Friend links are undirected. Store a canonical pair so a concurrent
+      // request from the opposite character produces the same database key.
+      var liaison = new FriendLiaison
+      {
+        InitiatorId = Math.Min(id, friendId),
+        ReceiverId = Math.Max(id, friendId)
+      };
 
       try
       {
