@@ -71,7 +71,7 @@ namespace pepperspray.SharedServices
 
     internal void SendGift(string token, uint senderId, uint recipientId, string giftIdentifier, string message)
     {
-      Log.Debug("Client {token} of {sender} sending gift to {recipient}: {gift_idetnfier} {message}", token, senderId, recipientId, giftIdentifier, message);
+      Log.Debug("Character {sender} sending gift to {recipient}: {gift_identifier}", senderId, recipientId, giftIdentifier);
 
       try
       {
@@ -135,7 +135,7 @@ namespace pepperspray.SharedServices
 
     internal void DeleteGift(string token, uint characterId, string giftIdentifier)
     {
-      Log.Debug("Client {token} of {sender} deleting gift {id}", token, characterId, giftIdentifier);
+      Log.Debug("Character {characterId} deleting gift {gift_identifier}", characterId, giftIdentifier);
 
       try
       {
@@ -178,7 +178,7 @@ namespace pepperspray.SharedServices
 
     internal void BuySlot(string token, uint fromId, uint toId)
     {
-      Log.Debug("Client {token} of {sender} buying slot for {id}", token, fromId, toId);
+      Log.Debug("Character {sender} buying a photo slot for {recipient}", fromId, toId);
 
       try
       {

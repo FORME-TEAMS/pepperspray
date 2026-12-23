@@ -1,3 +1,4 @@
+- [x] Redact session tokens and private gift messages from gift-service diagnostics; gift send/delete/photo-slot purchase logs retain only non-secret character and operation identifiers. Build and runtime validation remain deferred to the dedicated test phase.
 - [x] Serialize friend-link accept/delete database commits and cache publication with character login/deletion; refresh current cached character instances after commit and emit notifications outside the cache lock.
 - [x] Map missing/stale photo-slot records during delete and avatar selection to the normal client failure response instead of leaking them as unexpected server errors.
 - [x] Make photo-slot replacement/deletion and avatar selection transactionally revalidate the account, character, and slot; calculate shared-hash references before committing deletion.
