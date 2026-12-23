@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -12,6 +12,7 @@ namespace pepperspray.SharedServices
 {
   internal class PhotoService: IDIService
   {
+    internal class SlotLimitException : Exception { }
     private Database db;
     private CharacterService characterService;
 
@@ -35,6 +36,20 @@ namespace pepperspray.SharedServices
           if (character.UserId != account.Id)
           {
             throw new CharacterService.NotAuthorizedException();
+          }
+
+          // Revalidate the slot against the current persisted entitlement in
+          // the same transaction as the photo-slot insert/update. The REST
+          // pre-check is only an early rejection and can become stale when
+          // slots are purchased or otherwise changed concurrently.
+          uint slotId;
+          if (!UInt32.TryParse(slot, out slotId))
+          {
+            throw new FormatException("Invalid photo slot identifier.");
+          }
+          if (slotId > character.NumberOfSlots)
+          {
+            throw new SlotLimitException();
           }
 
           PhotoSlot photoSlot = null;

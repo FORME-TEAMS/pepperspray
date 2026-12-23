@@ -13,6 +13,8 @@
 
 # Pepperspray Remastered — Roadmap
 
+- [x] Revalidate photo-upload slot entitlement inside the same MariaDB transaction as slot replacement; the early REST check is no longer the sole guard against a concurrent slot-count change.
+
 - [x] Revalidate gift recipient ownership, session token and gift record inside one MariaDB transaction before deletion; malformed gift identifiers fail closed without a pre-transaction authorization/read race.
 
 - [x] Separate photo upload commit failure cleanup from post-commit old-file garbage collection; a failed reference-count read can no longer delete the newly committed photo, and cleanup failures leave the old asset for later collection.
