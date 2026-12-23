@@ -419,6 +419,17 @@ namespace pepperspray.SharedServices
         .OrderBy(m => m.Id);
     }
 
+    internal IEnumerable<OfflineMessageDelivery> OfflineMessageFindForDelivery(uint recipientId)
+    {
+      return this.connection.Query<OfflineMessageDelivery>(
+        @"SELECT m.SenderId, c.Name AS SenderName, m.Message
+          FROM OfflineMessage m
+          INNER JOIN Character c ON c.Id = m.SenderId
+          WHERE m.RecepientId = ?
+          ORDER BY m.Id ASC;",
+        recipientId);
+    }
+
     internal void OfflineMessageDelete(uint recipientId)
     {
       this.connection.Table<OfflineMessage>().Where(m => m.RecepientId == recipientId).Delete();

@@ -28,4 +28,13 @@ namespace pepperspray.SharedServices
   {
     public uint RecepientId { get; set; }
   }
+
+  // Sender identity is projected with the queued body before the queue is
+  // deleted, avoiding per-message lookups after the destructive read.
+  internal class OfflineMessageDelivery
+  {
+    public uint SenderId { get; set; }
+    public string SenderName { get; set; }
+    public string Message { get; set; }
+  }
 }

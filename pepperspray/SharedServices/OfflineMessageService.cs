@@ -73,9 +73,9 @@ namespace pepperspray.SharedServices
       }
     }
 
-    internal IEnumerable<OfflineMessage> PopMessages(string token, uint recipientId)
+    internal IEnumerable<OfflineMessageDelivery> PopMessages(string token, uint recipientId)
     {
-      List<OfflineMessage> messages = new List<OfflineMessage>();
+      List<OfflineMessageDelivery> messages = new List<OfflineMessageDelivery>();
 
       // Serialize authorization and queue consumption with character deletion.
       // Revalidate the account and ownership inside the same transaction as
@@ -96,7 +96,7 @@ namespace pepperspray.SharedServices
 
           // Fetch and remove the queue in one transaction so concurrent polls
           // cannot both receive the same offline messages.
-          messages = c.OfflineMessageFind(character.Id).ToList();
+          messages = c.OfflineMessageFindForDelivery(character.Id).ToList();
           c.OfflineMessageDelete(character.Id);
         });
       });

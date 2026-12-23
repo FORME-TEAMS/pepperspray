@@ -644,6 +644,18 @@ namespace pepperspray.SharedServices
                 new { RecipientId = recipientId }).AsList();
         }
 
+        internal IEnumerable<OfflineMessageDelivery> OfflineMessageFindForDelivery(uint recipientId)
+        {
+            return this.Query<OfflineMessageDelivery>(
+                """
+                SELECT m.SenderId, c.Name AS SenderName, m.Message
+                FROM `OfflineMessage` m
+                INNER JOIN `Character` c ON c.Id=m.SenderId
+                WHERE m.RecepientId=@RecipientId
+                ORDER BY m.Id ASC;
+                """, new { RecipientId = recipientId }).AsList();
+        }
+
         internal void OfflineMessageDelete(uint recipientId)
         {
             this.Execute(
