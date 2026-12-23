@@ -13,24 +13,39 @@ namespace pepperspray.ChatServer.Services.Events
   {
     internal static void Dispatch(ServerEvent ev, IEnumerable<IDIService> services)
     {
+      var failures = new List<Exception>();
       foreach (var service in services)
       {
-        if (ev is PlayerLoggedInEvent && service is PlayerLoggedInEvent.IListener)
+        try
         {
-          (service as PlayerLoggedInEvent.IListener).PlayerLoggedIn(ev as PlayerLoggedInEvent);
+          if (ev is PlayerLoggedInEvent && service is PlayerLoggedInEvent.IListener)
+          {
+            (service as PlayerLoggedInEvent.IListener).PlayerLoggedIn(ev as PlayerLoggedInEvent);
+          }
+          else if (ev is PlayerLoggedOffEvent && service is PlayerLoggedOffEvent.IListener)
+          {
+            (service as PlayerLoggedOffEvent.IListener).PlayerLoggedOff(ev as PlayerLoggedOffEvent);
+          }
+          else if (ev is PlayerJoinedLobbyEvent && service is PlayerJoinedLobbyEvent.IListener)
+          {
+            (service as PlayerJoinedLobbyEvent.IListener).PlayerJoinedLobby(ev as PlayerJoinedLobbyEvent);
+          }
+          else if (ev is PlayerLeftLobbyEvent && service is PlayerLeftLobbyEvent.IListener)
+          {
+            (service as PlayerLeftLobbyEvent.IListener).PlayerLeftLobby(ev as PlayerLeftLobbyEvent);
+          }
         }
-        else if (ev is PlayerLoggedOffEvent && service is PlayerLoggedOffEvent.IListener)
+        catch (Exception exception)
         {
-          (service as PlayerLoggedOffEvent.IListener).PlayerLoggedOff(ev as PlayerLoggedOffEvent);
+          // One failing listener must not prevent other services from releasing
+          // their state for the same lifecycle transition.
+          failures.Add(exception);
         }
-        else if (ev is PlayerJoinedLobbyEvent && service is PlayerJoinedLobbyEvent.IListener)
-        {
-          (service as PlayerJoinedLobbyEvent.IListener).PlayerJoinedLobby(ev as PlayerJoinedLobbyEvent);
-        }
-        else if (ev is PlayerLeftLobbyEvent && service is PlayerLeftLobbyEvent.IListener)
-        {
-          (service as PlayerLeftLobbyEvent.IListener).PlayerLeftLobby(ev as PlayerLeftLobbyEvent);
-        }
+      }
+
+      if (failures.Count > 0)
+      {
+        throw new AggregateException("One or more server event listeners failed.", failures);
       }
     }
   }

@@ -337,7 +337,32 @@ namespace pepperspray.ChatServer
         }
 
         Log.Information("Player {player} logged in, connection {hash}/{endpoint}", player.Digest, player.Stream.ConnectionHash, player.Stream.ConnectionEndpoint);
-        this.DispatchEvent(new PlayerLoggedInEvent { Handle = player });
+        try
+        {
+          this.DispatchEvent(new PlayerLoggedInEvent { Handle = player });
+        }
+        catch (Exception exception)
+        {
+          // A listener failure (for example, a failed MariaDB LastLogin write)
+          // must not leave a partially initialized session published as online.
+          Log.Error("Player login initialization failed for {player}: {exceptionType}",
+            player.Digest, exception.GetType().Name);
+          try
+          {
+            this.PlayerLoggedOff(player);
+          }
+          catch (Exception cleanupException)
+          {
+            Log.Error("Player login rollback reported listener failures for {player}: {exceptionType}",
+              player.Digest, cleanupException.GetType().Name);
+          }
+          finally
+          {
+            this.World.RemovePlayer(player);
+            this.Sink(player.Terminate(new ErrorException("login_initialization_failed",
+              "The server could not initialize the player session.")));
+          }
+        }
       }
     }
 
@@ -353,8 +378,15 @@ namespace pepperspray.ChatServer
         }
 
         Log.Information("Player {digest} logged off (connection {hash}/{endpoint})", player.Digest, player.Stream.ConnectionHash, player.Stream.ConnectionEndpoint);
-        this.DispatchEvent(new PlayerLoggedOffEvent { Handle = player });
-        this.World.RemovePlayer(player);
+        try
+        {
+          this.DispatchEvent(new PlayerLoggedOffEvent { Handle = player });
+        }
+        finally
+        {
+          // A persistence/listener failure must not retain an offline handle.
+          this.World.RemovePlayer(player);
+        }
       }
     }
 
