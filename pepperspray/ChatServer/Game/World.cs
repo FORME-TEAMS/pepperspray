@@ -103,9 +103,10 @@ namespace pepperspray.ChatServer.Game
 
     internal PlayerHandle FindPlayer(string name, uint id = 0)
     {
-      if (this.players.ContainsKey(name))
+      PlayerHandle player;
+      if (!String.IsNullOrEmpty(name) && this.players.TryGetValue(name, out player))
       {
-        return this.players[name];
+        return player;
       }
 
       if (id == 0)
@@ -113,11 +114,11 @@ namespace pepperspray.ChatServer.Game
         return null;
       }
 
-      foreach (PlayerHandle player in this.players.Values)
+      foreach (PlayerHandle candidate in this.players.Values)
       {
-        if (player.Id == id)
+        if (candidate != null && candidate.Id == id)
         {
-          return player;
+          return candidate;
         }
       }
 

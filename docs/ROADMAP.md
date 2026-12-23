@@ -1,3 +1,4 @@
+- [x] Make World.FindPlayer tolerate null/empty names, use a single TryGetValue lookup, and safely skip null registry entries during character-ID fallback.
 - [x] Harden World account lookup and registration: FindPlayerByUser tolerates null users/handles, and AddPlayer rejects a second active session for the same character ID even when a different name key is supplied.
 
 - [x] Reject duplicate active character-name sessions during World registration and before login event dispatch; only an inactive stale registry entry may be replaced, and registration is serialized with logout by ChatManager's lifecycle lock.
