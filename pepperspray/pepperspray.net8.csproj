@@ -30,6 +30,7 @@
     <Compile Include="ChatServer\Services\ServerPromptService.cs" />
     <Compile Include="ChatServer\Shell\AdminConfigReload.cs" />
     <Compile Include="ChatServer\Shell\AdminMoney.cs" />
+    <Compile Include="ChatServer\Shell\AdminCommandParsing.cs" />
     <Compile Include="ChatServer\Shell\AdminPlayer.cs" />
     <Compile Include="ChatServer\Shell\AdminRoom.cs" />
     <Compile Include="ChatServer\Shell\Dice.cs" />
