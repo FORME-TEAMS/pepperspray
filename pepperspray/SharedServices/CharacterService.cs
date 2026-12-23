@@ -351,6 +351,12 @@ namespace pepperspray.SharedServices
       });
 
       character.SpouseId = 0;
+
+      // A deleted character must not remain discoverable through the
+      // in-memory login-character cache after the database transaction commits.
+      Character removedCharacter;
+      this.loggedCharacters.TryRemove(character.Id, out removedCharacter);
+
       if (clearedSpouse)
       {
         try

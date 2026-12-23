@@ -730,3 +730,7 @@ Token reconnect now inherits the previous client's character association and rep
 ### Preserve successful token handoff when old-socket cleanup throws
 
 The token owner is committed before the superseded socket is terminated. Wrapped that cleanup in an exception boundary so an unexpected synchronous close failure is logged without turning the already-completed token handoff into an apparent login failure. The identity-checked completion cleanup still prevents the old client from removing the new owner. Source-only change; build and tests remain deferred.
+
+### Evict deleted characters from the in-memory character index
+
+After the MariaDB transaction successfully removes a character and its dependent photo-slot and liaison records, CharacterService now evicts that character ID from the in-memory logged-character index. This prevents subsequent character lookups from returning a cached object for a record that no longer exists in MariaDB. Cache eviction occurs only after the transaction succeeds, so a failed database deletion does not discard the still-valid cached character. Source-only change; build and tests remain deferred.
