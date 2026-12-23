@@ -195,3 +195,11 @@ Workflow: https://github.com/FORME-TEAMS/pepperspray/actions/runs/51264687129
 - The MariaDB integration job used a disposable CI service database and synthetic CI credentials; no developer, shared, or production database was used.
 - This successful run supersedes the earlier TLS setup failure recorded under run 51268670175. That failure remains in the history and is not counted as a passing test.
 - Scope limitation: the login integration harness was built, not run as an end-to-end live server login test. A Windows server runtime session and its complete live login path remain unverified.
+
+
+## Protocol parser regression coverage added — 2026-12-23
+
+- Commit: `8d54c71253348f68776b09ef35efa54f2180a769`
+- Expanded `tools/Pepperspray.ProtocolTest` from message-log redaction checks to link and exercise the production protocol parser and legacy assembly resolver.
+- New assertions cover valid serialize/parse round-trip, event name and payload preservation, consumed-frame length, incomplete TCP frame retention, null input, negative offsets and offsets beyond the buffer.
+- Result: **PENDING CI**. These assertions are not counted as passed until the Windows workflow completes successfully.
