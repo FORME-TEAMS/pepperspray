@@ -1,3 +1,4 @@
+- [x] Normalize offline-message retrieval error handling: expired/invalid bearer tokens and overflowing character IDs now use the existing client failure response, and unexpected exceptions preserve their original stack traces.
 - [x] Make offline-message retrieval deterministic and FIFO by ordering queued records by their insertion ID in both MariaDB and legacy SQLite adapters; no wire-format changes.
 - [x] Restrict offline-message status projections to recipient IDs; do not materialize queued message bodies during status checks in either database adapter.
 - [x] Replace per-character offline-message status queries with one batched recipient lookup in both MariaDB and legacy SQLite adapters; return a set of recipient IDs with queued messages and preserve false entries for characters without pending messages. Build and runtime validation remain deferred to the planned test phase.

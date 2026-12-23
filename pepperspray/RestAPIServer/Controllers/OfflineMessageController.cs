@@ -51,7 +51,7 @@ namespace pepperspray.RestAPIServer.Controllers
         }
         else
         {
-          throw e;
+          throw;
         }
       }
     }
@@ -93,13 +93,17 @@ namespace pepperspray.RestAPIServer.Controllers
       {
         Request.HandleException(req, e);
 
-        if (e is CharacterService.NotFoundException || e is FormatException || e is CharacterService.NotAuthorizedException)
+        if (e is CharacterService.NotFoundException ||
+            e is FormatException ||
+            e is OverflowException ||
+            e is LoginService.InvalidTokenException ||
+            e is CharacterService.NotAuthorizedException)
         {
           return req.FailureResponse();
         }
         else
         {
-          throw e;
+          throw;
         }
       }
     }
