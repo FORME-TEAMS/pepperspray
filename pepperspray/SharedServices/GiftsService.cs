@@ -174,8 +174,15 @@ namespace pepperspray.SharedServices
         // spend the same balance or overwrite each other's slot increment.
         this.db.Write((c) =>
         {
-          var senderUser = c.UserFind(senderCharacter.UserId);
+          var senderUser = c.UserFindByToken(token);
+          var storedSender = c.CharacterFindById(fromId);
           var recipientCharacter = c.CharacterFindById(toId);
+
+          if (storedSender.UserId != senderUser.Id ||
+              storedSender.UserId != senderCharacter.UserId)
+          {
+            throw new NotFoundException();
+          }
 
           if (recipientCharacter.NumberOfSlots >= this.config.PlayerMaxPhotoSlots)
           {

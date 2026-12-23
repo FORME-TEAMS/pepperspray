@@ -264,7 +264,13 @@ namespace pepperspray.SharedServices
 
       this.db.Write((c) =>
       {
+        var account = c.UserFindByToken(token);
         var storedCharacter = c.CharacterFindById(id);
+        if (storedCharacter.UserId != account.Id)
+        {
+          throw new NotAuthorizedException();
+        }
+
         if (storedCharacter.SpouseId != 0)
         {
           previousSpouseId = storedCharacter.SpouseId;
@@ -313,7 +319,13 @@ namespace pepperspray.SharedServices
 
       this.db.Write(c =>
       {
+        var account = c.UserFindByToken(token);
         var storedCharacter = c.CharacterFindById(character.Id);
+        if (storedCharacter.UserId != account.Id)
+        {
+          throw new NotAuthorizedException();
+        }
+
         if (storedCharacter.SpouseId != 0)
         {
           previousSpouseId = storedCharacter.SpouseId;
