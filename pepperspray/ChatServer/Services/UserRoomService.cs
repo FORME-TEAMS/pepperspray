@@ -491,17 +491,46 @@ namespace pepperspray.ChatServer.Services
         userRooms = new List<UserRoom>(this.server.World.UserRooms);
       }
 
-      foreach (var userRoom in userRooms.Where((r) => r.IsDangling))
+      foreach (var userRoom in userRooms)
       {
-        var elapsed = DateTime.UtcNow - userRoom.OwnerLastSeen;
-        if (elapsed > this.config.DanglingRoom.Timeout)
-        {
-          Log.Debug("Room {identifier} is dangling and owner last seen on {date} ({ago} ago) - closing", userRoom.Identifier, userRoom.OwnerLastSeen, elapsed);
-          // CloseRoom revalidates the room reference under the world lock.
-          // Sink observes asynchronous notification failures.
-          this.server.Sink(this.CloseRoom(userRoom));
-        }
+        // Re-check dangling state and expiry atomically with room removal.
+        // An owner may log back in after the initial snapshot was taken.
+        this.server.Sink(this.CloseDanglingRoomIfExpired(userRoom, DateTime.UtcNow));
       }
+    }
+
+    private IPromise<Nothing> CloseDanglingRoomIfExpired(UserRoom room, DateTime now)
+    {
+      PlayerHandle[] lobbyPlayers;
+      DateTime ownerLastSeen;
+      TimeSpan elapsed;
+
+      lock (this.server)
+      {
+        if (room == null ||
+            !Object.ReferenceEquals(this.server.World.FindUserRoom(room.Identifier), room) ||
+            !room.IsDangling)
+        {
+          return Nothing.Resolved();
+        }
+
+        ownerLastSeen = room.OwnerLastSeen;
+        elapsed = now - ownerLastSeen;
+        if (elapsed <= this.config.DanglingRoom.Timeout)
+        {
+          return Nothing.Resolved();
+        }
+
+        Log.Debug("Room {identifier} is dangling and owner last seen on {date} ({ago} ago) - closing",
+          room.Identifier, ownerLastSeen, elapsed);
+        lobbyPlayers = this.CloseRoomUnderWorldLock(room);
+      }
+
+      // Never start socket writes while holding the world lock.
+      return lobbyPlayers.Length > 0
+        ? new CombinedPromise<Nothing>(lobbyPlayers.Select(player =>
+            player.Stream.Write(Responses.UserRoomClosed(room))))
+        : Nothing.Resolved();
     }
 
     private List<ExpelRecord> expelRecordsFor(uint id)
