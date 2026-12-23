@@ -422,6 +422,13 @@ namespace pepperspray.SharedServices
       this.connection.Table<OfflineMessage>().Where(m => m.RecepientId == recipientId).Delete();
     }
 
+    internal void OfflineMessageDeleteByParticipant(uint characterId)
+    {
+      this.connection.Table<OfflineMessage>()
+        .Where(m => m.RecepientId == characterId || m.SenderId == characterId)
+        .Delete();
+    }
+
     internal IEnumerable<Character> BlacklistFindById(uint userId)
     {
       return this.connection.Query<Character>("SELECT * FROM BlacklistRecord JOIN Character ON BlacklistRecord.ViolatorId = Character.Id WHERE BlacklistRecord.UserId = ?", userId);

@@ -651,6 +651,13 @@ namespace pepperspray.SharedServices
                 new { RecipientId = recipientId });
         }
 
+        internal void OfflineMessageDeleteByParticipant(uint characterId)
+        {
+            this.Execute(
+                "DELETE FROM `OfflineMessage` WHERE RecepientId=@CharacterId OR SenderId=@CharacterId;",
+                new { CharacterId = characterId });
+        }
+
         internal IEnumerable<Character> BlacklistFindById(uint userId)
         {
             return this.Query<CharacterRow>(

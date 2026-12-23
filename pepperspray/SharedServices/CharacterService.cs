@@ -485,6 +485,7 @@ namespace pepperspray.SharedServices
 
         c.PhotoSlotDeleteByCharacterId(character.Id);
         c.LiaisonDeleteByParticipant(character.Id);
+        c.OfflineMessageDeleteByParticipant(character.Id);
         c.CharacterDeleteById(character.Id);
       });
 
