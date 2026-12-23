@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
+using System.Runtime.CompilerServices;
 
 using RSG;
 using Serilog;
@@ -19,6 +20,15 @@ namespace pepperspray.ChatServer.Services
   {
     private ChatManager server;
     private Random random;
+
+    private sealed class MembershipVersion
+    {
+      internal long Value;
+    }
+
+    // Weak keys prevent the ordering guard from retaining disconnected players.
+    private ConditionalWeakTable<PlayerHandle, MembershipVersion> membershipVersions =
+      new ConditionalWeakTable<PlayerHandle, MembershipVersion>();
 
     public void Inject()
     {
@@ -57,10 +67,16 @@ namespace pepperspray.ChatServer.Services
         return Nothing.Resolved();
       }
 
+      if (player == null)
+      {
+        return Nothing.Resolved();
+      }
+
       PlayerHandle[] previousGroupPlayers = new PlayerHandle[] { };
       PlayerHandle[] otherPlayers;
       PlayerHandle[] groupPlayersSnapshot;
       bool alreadyMember = false;
+      long membershipVersion;
 
       lock (this.server)
       {
@@ -108,30 +124,63 @@ namespace pepperspray.ChatServer.Services
           player.CurrentGroup = group;
           groupPlayersSnapshot = group.Players.ToArray();
         }
+
+        // Capture the generation while membership and CurrentGroup are locked.
+        // A later leave/join invalidates this response before it reaches the socket.
+        membershipVersion = this.AdvanceMembershipVersionUnderWorldLock(player);
       }
 
-      var promises = new List<IPromise<Nothing>>();
-      promises.AddRange(previousGroupPlayers.Select(a => a.Stream.Write(Responses.GroupLeave(player))));
+      var notifications = new List<IPromise<Nothing>>();
+      notifications.AddRange(previousGroupPlayers.Select(a => a.Stream.Write(Responses.GroupLeave(player))));
       if (!alreadyMember)
       {
-        promises.AddRange(otherPlayers.Select(a => a.Stream.Write(Responses.GroupAdd(player))));
+        notifications.AddRange(otherPlayers.Select(a => a.Stream.Write(Responses.GroupAdd(player))));
       }
 
-      // Login still needs the authoritative MyGroup response even though
-      // ResetGroup has already placed the player in this private group.
-      promises.Add(player.Stream.Write(Responses.MyGroup(group)));
-      if (onLogin == false)
+      return new CombinedPromise<Nothing>(notifications).Then(_ =>
       {
-        promises.Add(player.Stream.Write(Responses.GroupList(groupPlayersSnapshot)));
-      }
+        lock (this.server)
+        {
+          if (this.GetMembershipVersionUnderWorldLock(player) != membershipVersion ||
+              !Object.ReferenceEquals(player.CurrentGroup, group))
+          {
+            return Nothing.Resolved();
+          }
+        }
 
-      return new CombinedPromise<Nothing>(promises);
+        // Login still needs the authoritative MyGroup response even though
+        // ResetGroup has already placed the player in this private group.
+        return player.Stream.Write(Responses.MyGroup(group)).Then(__ =>
+        {
+          if (onLogin)
+          {
+            return Nothing.Resolved();
+          }
+
+          lock (this.server)
+          {
+            if (this.GetMembershipVersionUnderWorldLock(player) != membershipVersion ||
+                !Object.ReferenceEquals(player.CurrentGroup, group))
+            {
+              return Nothing.Resolved();
+            }
+          }
+
+          return player.Stream.Write(Responses.GroupList(groupPlayersSnapshot));
+        });
+      });
     }
 
     internal IPromise<Nothing> LeaveGroup(PlayerHandle player, bool onLogout = false)
     {
+      if (player == null)
+      {
+        return Nothing.Resolved();
+      }
+
       PlayerHandle[] remainingPlayers;
       Group privateGroup = null;
+      long membershipVersion;
 
       lock (this.server)
       {
@@ -164,28 +213,63 @@ namespace pepperspray.ChatServer.Services
           privateGroup.AddPlayer(player);
           player.CurrentGroup = privateGroup;
         }
+
+        membershipVersion = this.AdvanceMembershipVersionUnderWorldLock(player);
       }
 
-      var promises = new List<IPromise<Nothing>>();
-      if (privateGroup != null)
+      var notifications = new CombinedPromise<Nothing>(
+        remainingPlayers.Select(a => a.Stream.Write(Responses.GroupLeave(player))));
+
+      if (privateGroup == null)
       {
-        promises.Add(player.Stream.Write(Responses.MyGroup(privateGroup)));
+        return notifications;
       }
-      promises.AddRange(remainingPlayers.Select(a => a.Stream.Write(Responses.GroupLeave(player))));
-      return new CombinedPromise<Nothing>(promises);
+
+      return notifications.Then(_ =>
+      {
+        lock (this.server)
+        {
+          if (this.GetMembershipVersionUnderWorldLock(player) != membershipVersion ||
+              !Object.ReferenceEquals(player.CurrentGroup, privateGroup))
+          {
+            return Nothing.Resolved();
+          }
+        }
+
+        return player.Stream.Write(Responses.MyGroup(privateGroup));
+      });
     }
 
     internal void ResetGroup(PlayerHandle sender)
     {
       // Keep identifier allocation and publication of the new group atomic.
       // Otherwise two simultaneous logins can both observe an unused ID.
+      if (sender == null)
+      {
+        return;
+      }
+
       lock (this.server)
       {
         var group = new Group(this.NextGroupIdentifier());
         group.AddPlayer(sender);
 
         sender.CurrentGroup = group;
+        this.AdvanceMembershipVersionUnderWorldLock(sender);
       }
+    }
+
+    private long AdvanceMembershipVersionUnderWorldLock(PlayerHandle player)
+    {
+      var version = this.membershipVersions.GetOrCreateValue(player);
+      version.Value = version.Value == Int64.MaxValue ? 1 : version.Value + 1;
+      return version.Value;
+    }
+
+    private long GetMembershipVersionUnderWorldLock(PlayerHandle player)
+    {
+      MembershipVersion version;
+      return this.membershipVersions.TryGetValue(player, out version) ? version.Value : 0;
     }
 
     internal int NextGroupIdentifier()
