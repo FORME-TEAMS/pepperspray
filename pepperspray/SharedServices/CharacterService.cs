@@ -475,20 +475,26 @@ namespace pepperspray.SharedServices
 
     internal Character Find(uint id)
     {
-      Character character;
-      if (!this.loggedCharacters.TryGetValue(id, out character))
+      // Keep cache lookup and database fallback ordered with login publication
+      // and deletion. Without this lock, a read can observe a cached character
+      // while DeleteCharacter is committing its removal from MariaDB.
+      lock (this.loggedCharacters)
       {
-        try
+        Character character;
+        if (!this.loggedCharacters.TryGetValue(id, out character))
         {
-          character = this.db.Read((c) => c.CharacterFindById(id));
+          try
+          {
+            character = this.db.Read((c) => c.CharacterFindById(id));
+          }
+          catch (Database.NotFoundException)
+          {
+            throw new NotFoundException();
+          }
         }
-        catch (Database.NotFoundException)
-        {
-          throw new NotFoundException();
-        }
-      }
 
-      return character;
+        return character;
+      }
     }
 
     internal Character Find(string name)

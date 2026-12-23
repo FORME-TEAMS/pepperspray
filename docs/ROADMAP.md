@@ -13,6 +13,8 @@
 
 # Pepperspray Remastered — Roadmap
 
+- [x] Serialize character lookup cache reads and database fallback with login publication and deletion, preventing a concurrent lookup from observing a cached character during its removal transaction.
+
 - [x] Make room access checks identity-safe: expulsion records apply only to the exact room instance, group-only access requires a live shared group, and dangling-room timestamps use UTC. Logout and dangling cleanup now close rooms outside the outer world lock and observe notification promises through ChatManager.Sink.
 
 - [x] Prevent World.AddUserRoom from silently replacing a registered room with the same identifier; duplicate registrations are rejected without orphaning the existing lobby. Expulsion expiry now uses UTC timestamps and removes empty per-account cache buckets to prevent unbounded key retention.
