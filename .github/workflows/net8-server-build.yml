@@ -21,6 +21,7 @@ on:
   pull_request:
     paths:
       - "pepperspray/**"
+      - "tools/Pepperspray.DatabaseAdapterTest/**"
       - "tools/Pepperspray.ProtocolTest/**"
       - "tools/Pepperspray.LegacyAssemblyTest/**"
       - "tools/Pepperspray.DatabaseSmokeTest/**"

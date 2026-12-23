@@ -125,3 +125,6 @@ Workflow: https://github.com/FORME-TEAMS/pepperspray/actions/runs/51264092822
 - No integration test result is marked passed; this run only confirms the main server compilation before the harness compilation failure.
 
 Workflow: https://github.com/FORME-TEAMS/pepperspray/actions/runs/51264687129
+
+
+- CI trigger follow-up: added `tools/Pepperspray.DatabaseAdapterTest/**` to pull-request path filters as well as push filters, so changes to the isolated adapter harness are validated on both event types.
