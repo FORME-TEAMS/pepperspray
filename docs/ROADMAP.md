@@ -779,3 +779,11 @@ CharacterService now uses the logged-character cache lock to serialize LoginChar
 - Added deterministic checks for production serialize/parse round-trip, event name and payload preservation, exact consumed-frame length, incomplete TCP frame retention, null input, negative offset, and offset beyond the input buffer.
 - Existing payload-redaction assertions remain in the same harness.
 - This is source/test coverage added, not a passing test result. Windows CI must compile and execute the harness before any checks are marked PASS.
+
+
+## Administrative currency input hardening — 2026-12-23
+
+- Fixed `/amoney` amount parsing so malformed values and values outside the signed 32-bit range return the command's normal invalid-usage response instead of allowing `Convert.ToInt32` to throw an uncaught `OverflowException`.
+- Extracted the side-effect-free `AdminCommandParsing.TryParseInt32` helper and added `tools/Pepperspray.AdminCommandTest` to exercise zero, signed boundaries, whitespace/sign compatibility, positive and negative overflow, malformed input, and missing input.
+- Added the helper to the Windows .NET 8 server compile inventory and added build/run steps plus push and pull-request path filters for the test harness.
+- Result: source and regression tests added; Windows CI result is pending. No test is marked passed until execution succeeds.
