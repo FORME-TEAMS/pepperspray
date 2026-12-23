@@ -28,7 +28,7 @@ namespace pepperspray.SharedServices
 
   internal void AcceptFriendRequest(string token, uint id, uint friendId)
     {
-      Log.Debug("Client {token} of {id} accepting friend request of {friendId}", token, id, friendId);
+      Log.Debug("Client character {id} accepting friend request of {friendId}", id, friendId);
 
       if (id == friendId)
       {
@@ -107,7 +107,7 @@ namespace pepperspray.SharedServices
 
     internal void DeleteFriend(string token, uint id, uint friendId)
     {
-      Log.Debug("Client {token} of user id {id} deleting friend {friendId}", token, id, friendId);
+      Log.Debug("Client character {id} deleting friend {friendId}", id, friendId);
       uint recipientId = friendId;
 
       try
@@ -173,7 +173,7 @@ namespace pepperspray.SharedServices
 
     internal string GetFriends(string token, uint id)
     {
-      Log.Debug("Client {token} requesting friends of user id {id} ", token, id);
+      Log.Debug("Client character {id} requesting friends", id);
       try
       {
         Character character = null;
