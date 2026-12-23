@@ -453,6 +453,13 @@ namespace pepperspray.SharedServices
     {
       this.connection.Delete(ch);
     }
+
+    internal void BlacklistDeleteByViolator(uint characterId)
+    {
+      this.connection.Table<BlacklistRecord>()
+        .Where(record => record.ViolatorId == characterId)
+        .Delete();
+    }
   }
 
   internal static class Extension

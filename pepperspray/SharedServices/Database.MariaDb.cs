@@ -705,6 +705,13 @@ namespace pepperspray.SharedServices
             this.Execute("DELETE FROM `BlacklistRecord` WHERE Id=@Id;", new { record.Id });
         }
 
+        internal void BlacklistDeleteByViolator(uint characterId)
+        {
+            this.Execute(
+                "DELETE FROM `BlacklistRecord` WHERE ViolatorId=@CharacterId;",
+                new { CharacterId = characterId });
+        }
+
         private T FindFirst<T>(string sql, object parameters) where T : class
         {
             var result = this.QueryFirstOrDefault<T>(sql, parameters);
