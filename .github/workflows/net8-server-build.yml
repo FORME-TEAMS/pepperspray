@@ -26,6 +26,7 @@ on:
       - "tools/Pepperspray.DatabaseAdapterTest/**"
       - "tools/Pepperspray.LoginIntegrationTest/**"
       - "tools/Pepperspray.ProtocolTest/**"
+      - "tools/Pepperspray.AdminCommandTest/**"
       - "tools/Pepperspray.LegacyAssemblyTest/**"
       - "tools/Pepperspray.DatabaseSmokeTest/**"
       - "tools/Pepperspray.ManagementAuditTest/**"
