@@ -34,25 +34,39 @@ namespace pepperspray.SharedServices
       try
       {
         Log.Debug("Offline message queue: from {sender} to {recipientName}", sender.Digest, recipientName);
-        var recipient = this.characterService.Find(recipientName);
-        var dateString = DateTime.Now.ToShortDateString();
-        var timeString = DateTime.Now.ToShortTimeString();
+        Character recipient = null;
 
-        var message = new OfflineMessage
+        // Serialize recipient resolution and queue insertion with character
+        // deletion. Otherwise a recipient can be deleted after Find returns
+        // but before the offline-message row is committed.
+        this.characterService.ExecuteWithCharacterCacheLock(() =>
         {
-          SenderId = sender.Id,
-          RecepientId = recipient.Id,
-          Message = String.Format("{0} {1}: {2}", dateString, timeString, messageText),
-        };
+          recipient = this.characterService.Find(recipientName);
+          var dateString = DateTime.Now.ToShortDateString();
+          var timeString = DateTime.Now.ToShortTimeString();
 
-        this.db.Write((c) => c.OfflineMessageInsert(message));
+          var message = new OfflineMessage
+          {
+            SenderId = sender.Id,
+            RecepientId = recipient.Id,
+            Message = String.Format("{0} {1}: {2}", dateString, timeString, messageText),
+          };
+
+          this.db.Write((c) => c.OfflineMessageInsert(message));
+        });
+
         return sender.Stream.Write(Responses.ServerPrivateChatMessage(
-          recipient.Name, 
-          recipient.Id, 
+          recipient.Name,
+          recipient.Id,
           Strings.PLAYER_IS_OFFLINE_MESSAGES_WILL_BE_DELIVERED
           ));
       }
-      catch (Database.NotFoundException) 
+      catch (CharacterService.NotFoundException)
+      {
+        Log.Warning("Failed to queue offline message from {sender} - {recipientName} not found!", sender.Digest, recipientName);
+        return Nothing.Resolved();
+      }
+      catch (Database.NotFoundException)
       {
         Log.Warning("Failed to queue offline message from {sender} - {recipientName} not found!", sender.Digest, recipientName);
         return Nothing.Resolved();
