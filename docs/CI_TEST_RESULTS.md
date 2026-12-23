@@ -128,3 +128,20 @@ Workflow: https://github.com/FORME-TEAMS/pepperspray/actions/runs/51264687129
 
 
 - CI trigger follow-up: added `tools/Pepperspray.DatabaseAdapterTest/**` to pull-request path filters as well as push filters, so changes to the isolated adapter harness are validated on both event types.
+
+
+## Runs 51265142622 and 51265149469
+
+- Date: 2026-12-23
+- Branch: `feature/chat-runtime-reliability`
+- Commit tested: `c6ed59d51db56ef460839b5d8b9a5780be3b7995`
+- Workflow: `Pepperspray .NET 8 server build`
+- Result: **Failed** while compiling the MariaDB adapter integration harness; push and pull-request runs failed at the same step.
+- Passed: checkout, .NET SDK setup (8.0.428), PowerShell syntax validation, authentication/chat log secret checks, dependency restore, and the main .NET 8 server build.
+- Failed compiler diagnostic: `tools/Pepperspray.DatabaseAdapterTest/Program.cs(288,8): CS1061` — the harness called `BlacklistInsert`, but the production adapter exposes the legacy-compatible `BlacklistInsertIfAbsent` and `BlacklistDeleteIfExists` methods.
+- Not run: main-process login harness build, MariaDB connectivity smoke harness build, management audit harness build/run, protocol redaction tests, and legacy compatibility probe. These were skipped after the adapter harness build failure.
+- Fix: align the adapter harness with the implemented production API; exercise successful insert, duplicate-pair rejection, lookups, successful delete, and missing-pair delete. Add the unique (UserId, ViolatorId) key to the connection-local temporary blacklist table so the duplicate test matches the production schema constraint.
+- This was a compile failure in test harness code, not a failure of the main server build. No database runtime integration result is marked passed.
+
+- Push workflow: https://github.com/FORME-TEAMS/pepperspray/actions/runs/51265142622
+- Pull-request workflow: https://github.com/FORME-TEAMS/pepperspray/actions/runs/51265149469
