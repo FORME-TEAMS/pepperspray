@@ -12,6 +12,7 @@ on:
       - "tools/Pepperspray.DatabaseAdapterTest/**"
       - "tools/Pepperspray.LoginIntegrationTest/**"
       - "tools/Pepperspray.ProtocolTest/**"
+      - "tools/Pepperspray.AdminCommandTest/**"
       - "tools/Pepperspray.LegacyAssemblyTest/**"
       - "tools/Pepperspray.DatabaseSmokeTest/**"
       - "tools/Pepperspray.ManagementAuditTest/**"
@@ -124,6 +125,14 @@ jobs:
       - name: Run management audit rotation tests
         shell: pwsh
         run: dotnet run --project .\\tools\\Pepperspray.ManagementAuditTest\\Pepperspray.ManagementAuditTest.csproj --configuration Debug
+
+      - name: Build administrative command parsing tests
+        shell: pwsh
+        run: dotnet build .\tools\Pepperspray.AdminCommandTest\Pepperspray.AdminCommandTest.csproj --configuration Debug
+
+      - name: Run administrative command parsing tests
+        shell: pwsh
+        run: dotnet run --project .\tools\Pepperspray.AdminCommandTest\Pepperspray.AdminCommandTest.csproj --configuration Debug
 
       - name: Run protocol payload redaction tests
         shell: pwsh
