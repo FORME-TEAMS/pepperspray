@@ -1,3 +1,4 @@
+- [x] Map missing/stale photo-slot records during delete and avatar selection to the normal client failure response instead of leaking them as unexpected server errors.
 - [x] Make photo-slot replacement/deletion and avatar selection transactionally revalidate the account, character, and slot; calculate shared-hash references before committing deletion.
 - [x] Revalidate account ownership and both character records inside friend-link accept/delete transactions before mutating relationships.
 - [x] Revalidate token ownership inside MariaDB transactions for photo-slot purchases, divorce, and character deletion; authorization cannot go stale between the preliminary check and the write.
