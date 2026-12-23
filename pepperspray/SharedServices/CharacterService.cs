@@ -509,7 +509,6 @@ namespace pepperspray.SharedServices
     }
 
 
-    }
 
     internal string GetCharacterProfile(uint id)
     {
