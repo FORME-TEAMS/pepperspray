@@ -64,6 +64,21 @@ namespace pepperspray.SharedServices
         public string Message { get; set; } = null!;
     }
 
+    // Projection DTOs used by the production MariaDB adapter. Keep these
+    // aligned with SharedServices/Models/OfflineMessage.cs without pulling
+    // the legacy SQLite attributes into this isolated harness.
+    internal class OfflineMessageRecipient
+    {
+        public uint RecepientId { get; set; }
+    }
+
+    internal class OfflineMessageDelivery
+    {
+        public uint SenderId { get; set; }
+        public string SenderName { get; set; } = null!;
+        public string Message { get; set; } = null!;
+    }
+
     public class BlacklistRecord
     {
         public uint Id { get; set; }

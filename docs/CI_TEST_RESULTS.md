@@ -109,3 +109,19 @@ Workflow: https://github.com/FORME-TEAMS/pepperspray/actions/runs/51262592665
 - Diagnosis and follow-up: the event-stream `Map` callbacks wrap promises as values. Explicitly flatten those nested promises before attaching typed Catch/Then handlers, and keep the message-processing completion chain typed as `IPromise<Nothing>`. No test is marked passed based on this failed run.
 
 Workflow: https://github.com/FORME-TEAMS/pepperspray/actions/runs/51264092822
+
+
+## Run 51264687129
+
+- Date: 2026-12-23
+- Branch: `feature/chat-runtime-reliability`
+- Commit tested: `15d19634e42e88285499c0415a65e1a87e28a98e`
+- Workflow: `Pepperspray .NET 8 server build`
+- Result: **Failed** in the MariaDB adapter integration harness build. The main .NET 8 server project compiled successfully.
+- Passed: checkout, .NET SDK setup (8.0.428), PowerShell syntax validation, authentication/chat log secret checks, dependency restore, and main server build.
+- Failed compiler diagnostic: `SharedServices/Database.MariaDb.cs(647,30)` could not resolve `OfflineMessageDelivery` when the adapter source was linked into its isolated harness. The companion `OfflineMessageRecipient` projection was also absent from the harness model set.
+- Not run: main-process login harness build, MariaDB connectivity smoke harness build, management audit harness build/run, protocol redaction tests, and legacy compatibility probe. These were skipped because the adapter harness build failed.
+- Fix: add the two production-compatible offline-message projection DTOs to the adapter harness's `LegacyModels.cs`; this keeps the isolated test model set aligned with the linked production adapter without importing SQLite-only model attributes.
+- No integration test result is marked passed; this run only confirms the main server compilation before the harness compilation failure.
+
+Workflow: https://github.com/FORME-TEAMS/pepperspray/actions/runs/51264687129
