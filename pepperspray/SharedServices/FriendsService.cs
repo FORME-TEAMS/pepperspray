@@ -50,11 +50,21 @@ namespace pepperspray.SharedServices
         // prevents simultaneous accept requests from creating duplicate links.
         this.db.Write((c) =>
         {
-          if (c.LiaisonFindByParticipants(character, friendCharacter).Any())
+          var account = c.UserFindByToken(token);
+          var storedCharacter = c.CharacterFindById(id);
+          var storedFriend = c.CharacterFindById(friendId);
+          if (storedCharacter.UserId != account.Id)
+          {
+            throw new NotAuthorizedException();
+          }
+
+          if (c.LiaisonFindByParticipants(storedCharacter, storedFriend).Any())
           {
             throw new InvalidOperationException("These characters are already friends.");
           }
 
+          liaison.InitiatorId = storedCharacter.Id;
+          liaison.ReceiverId = storedFriend.Id;
           c.LiaisonInsert(liaison);
         });
 
@@ -93,7 +103,18 @@ namespace pepperspray.SharedServices
       try
       {
         Character character = this.characterService.FindAndAuthorize(token, id);
-        this.db.Write((c) => c.LiaisonDeleteByParticipants(character.Id, friendId));
+        this.db.Write((c) =>
+        {
+          var account = c.UserFindByToken(token);
+          var storedCharacter = c.CharacterFindById(id);
+          c.CharacterFindById(friendId);
+          if (storedCharacter.UserId != account.Id)
+          {
+            throw new NotAuthorizedException();
+          }
+
+          c.LiaisonDeleteByParticipants(storedCharacter.Id, friendId);
+        });
         character.RemoveLiaison(friendId);
 
         try
