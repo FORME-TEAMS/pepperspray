@@ -15,6 +15,7 @@ using Microsoft.Extensions.Hosting;
 using RSG;
 using Serilog;
 using pepperspray.SharedServices;
+using pepperspray.CIO;
 using pepperspray.ChatServer;
 
 namespace pepperspray.Management
