@@ -137,7 +137,11 @@ namespace pepperspray.ChatServer.Services
         notifications.AddRange(otherPlayers.Select(a => a.Stream.Write(Responses.GroupAdd(player))));
       }
 
-      return new CombinedPromise<Nothing>(notifications).Then(_ =>
+      var notificationPromise = notifications.Count > 0
+        ? (IPromise<Nothing>)new CombinedPromise<Nothing>(notifications)
+        : Nothing.Resolved();
+
+      return notificationPromise.Then(_ =>
       {
         lock (this.server)
         {
@@ -217,8 +221,12 @@ namespace pepperspray.ChatServer.Services
         membershipVersion = this.AdvanceMembershipVersionUnderWorldLock(player);
       }
 
-      var notifications = new CombinedPromise<Nothing>(
-        remainingPlayers.Select(a => a.Stream.Write(Responses.GroupLeave(player))));
+      var leaveNotifications = remainingPlayers
+        .Select(a => a.Stream.Write(Responses.GroupLeave(player)))
+        .ToList();
+      IPromise<Nothing> notifications = leaveNotifications.Count > 0
+        ? (IPromise<Nothing>)new CombinedPromise<Nothing>(leaveNotifications)
+        : Nothing.Resolved();
 
       if (privateGroup == null)
       {
